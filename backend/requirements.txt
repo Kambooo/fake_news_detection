@@ -6,7 +6,9 @@ psycopg[binary]
 python-dotenv
 pandas
 numpy
-scikit-learn
+# Pinned: the saved .pkl models must be loaded with the version that trained them.
+# Retrain the models (python -m train.train_all) when changing it.
+scikit-learn==1.10.0
 joblib
 nltk
 python-multipart
