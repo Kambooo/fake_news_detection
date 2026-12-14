@@ -1,89 +1,28 @@
-import pandas as pd
-import joblib
+"""Train TF-IDF + calibrated LinearSVC. Run from backend/: python -m train.train_svm
 
-from sklearn.model_selection import train_test_split
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.svm import SVC
-from sklearn.metrics import (
-    accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score
-)
+LinearSVC has no predict_proba, so it is wrapped in CalibratedClassifierCV
+(Platt/sigmoid scaling, 5-fold) to output real probabilities.
+"""
 
-from app.services.preprocessing import clean_text
+from sklearn.calibration import CalibratedClassifierCV
+from sklearn.svm import LinearSVC
 
-# Load datasets
+from train.common import RANDOM_STATE, train_and_save
 
-fake_df = pd.read_csv("data/Fake.csv")
-true_df = pd.read_csv("data/True.csv")
+MODEL_NAME = "svm"
 
-fake_df["label"] = 1
-true_df["label"] = 0
 
-df = pd.concat(
-    [fake_df, true_df],
-    ignore_index=True
-)
+def build_classifier():
+    return CalibratedClassifierCV(
+        LinearSVC(C=1.0, random_state=RANDOM_STATE),
+        method="sigmoid",
+        cv=5,
+    )
 
-df["text"] = df["text"].apply(clean_text)
 
-X = df["text"]
-y = df["label"]
+def main(df=None):
+    return train_and_save(MODEL_NAME, build_classifier(), df)
 
-X_train, X_test, y_train, y_test = train_test_split(
-    X,
-    y,
-    test_size=0.2,
-    random_state=42
-)
 
-vectorizer = TfidfVectorizer(
-    max_features=10000
-)
-
-X_train_tfidf = vectorizer.fit_transform(X_train)
-X_test_tfidf = vectorizer.transform(X_test)
-
-model = SVC(
-    probability=True,
-    kernel="linear"
-)
-
-model.fit(
-    X_train_tfidf,
-    y_train
-)
-
-predictions = model.predict(
-    X_test_tfidf
-)
-
-print("\n===== SVM =====")
-
-print(
-    "Accuracy:",
-    accuracy_score(y_test, predictions)
-)
-
-print(
-    "Precision:",
-    precision_score(y_test, predictions)
-)
-
-print(
-    "Recall:",
-    recall_score(y_test, predictions)
-)
-
-print(
-    "F1:",
-    f1_score(y_test, predictions)
-)
-
-joblib.dump(
-    model,
-    "ml_models/svm.pkl"
-)
-
-print("Model saved.")
+if __name__ == "__main__":
+    main()
