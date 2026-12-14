@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import API from "../api";
+import CrossDataset from "../components/CrossDataset";
 import { apiErrorMessage, formatMetric, MODEL_LABELS } from "../format";
 
 function ConfusionMatrix({ matrix }) {
@@ -150,6 +151,11 @@ function Models() {
                 </p>
               </div>
             ))}
+          </div>
+
+          <h2 className="text-2xl font-bold mb-4">Generalisation to other sources</h2>
+          <div className="mb-8">
+            <CrossDataset data={data.cross_dataset} />
           </div>
 
           <h2 className="text-2xl font-bold mb-4">Dataset</h2>
