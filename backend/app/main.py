@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import CORS_ORIGINS
 from app.database.db import init_db
+from app.routes.analytics import router as analytics_router
 from app.routes.prediction import router
 from app.services.model_manager import LOAD_ERRORS, MODELS, load_models
 
@@ -60,6 +61,7 @@ async def unhandled_error_handler(request: Request, exc: Exception):
 
 
 app.include_router(router)
+app.include_router(analytics_router)
 
 
 @app.get("/")
