@@ -19,7 +19,7 @@ uvicorn app.main:app --reload            # API on http://127.0.0.1:8000 (fronten
 python test_db.py                        # check the PostgreSQL connection
 ```
 
-`train_lstm.py`, `train_bert.py`, `tests/test_prediction.py`, `README.md` and `models_result.json` are empty; there is no test suite yet.
+`train_lstm.py`, `train_bert.py`, `tests/test_prediction.py` and `README.md` are empty; there is no test suite yet. Node is at `C:\Program Files\nodejs` if it is not on PATH.
 
 Frontend (run from `frontend/`):
 
@@ -32,15 +32,16 @@ npm run lint      # ESLint
 
 ## Architecture
 
-**Request flow:** `POST /predict {text, model}` → schema validation (`schemas/prediction.py`: 20–50,000 chars, `model` ∈ `logistic|svm|random_forest`) → `services/predictor.predict_news` → `preprocessing.clean_text` → model pipeline `predict_proba` → route saves a `Prediction` row via the injected session → `{prediction: "FAKE"|"REAL", confidence, model}`. Label 1 = FAKE, 0 = REAL.
+**Request flow:** `POST /predict {text, model}` → schema validation (`schemas/prediction.py`: 20–50,000 chars, `model` ∈ `logistic|svm|random_forest`) → `services/predictor.predict_news` → `preprocessing.clean_text` → model pipeline `predict_proba` → route saves a `Prediction` row via the injected session → `{prediction: "FAKE"|"REAL", confidence, fake_probability, model, explanation}`. Label 1 = FAKE, 0 = REAL.
 
-- **Training** (`train/common.py`): loads both CSVs, cleans text, drops empty, conflicting-label and duplicate articles, then makes one stratified 80/20 split (`random_state=42`) used by every model. Each model is saved as an sklearn `Pipeline(tfidf, clf)` in `ml_models/<name>.pkl`, so the TF-IDF vectorizer is fitted only on that model's train split and travels with it. SVM is `CalibratedClassifierCV(LinearSVC, sigmoid)` so every model has `predict_proba`. `ml_models/tfidf_vectorizer.pkl`, `backend/models/*.pkl` and `lstm_model.h5` are legacy and unused.
+- **Training** (`train/common.py`): loads both CSVs, cleans text, drops empty, conflicting-label and duplicate articles, then makes one stratified 80/20 split (`random_state=42`) used by every model. Each model is saved as an sklearn `Pipeline(tfidf, clf)` in `ml_models/<name>.pkl`, so the TF-IDF vectorizer is fitted only on that model's train split and travels with it. SVM is `CalibratedClassifierCV(LinearSVC, sigmoid)` so every model has `predict_proba`. Training also writes test-set metrics (accuracy/precision/recall/F1/ROC-AUC, confusion matrix, per-class, train time, batch inference ms) plus dataset cleaning stats to `ml_models/metrics.json`, keyed by API model name; retrain to refresh it. `ml_models/tfidf_vectorizer.pkl`, `backend/models/*.pkl` and `lstm_model.h5` are legacy and unused.
 - **Preprocessing** (`services/preprocessing.py`): strips the leading `CITY (Reuters) - ` dateline (a dataset artifact present on almost all True.csv articles), lowercases, removes URLs/non-letters, drops NLTK stopwords. Used identically at training and inference; changing it requires retraining.
 - **Models** (`services/model_manager.py`): loaded once in the FastAPI lifespan from absolute paths. A model that fails to load is skipped and its `/predict` calls return 503; `GET /health` lists loaded models and load errors.
 - **Config/DB**: `app/config.py` reads `backend/.env` (git-ignored). `database/db.py` provides `get_db()` for `Depends`; tables are created at startup (`init_db`). `SQLAlchemyError` anywhere → 503 via the handler in `main.py`.
-- Other endpoints: `GET /history?limit=` (includes `model`), `DELETE /history`, `GET /stats` (counts + avg confidence as a percentage), `GET /model-stats` (count per model).
+- **Explainability** (`services/explainer.py`): linear models → TF-IDF value × coefficient per term (signed, FAKE/REAL; calibrated SVM averages its fold estimators' coefficients); Random Forest → TF-IDF value × feature importance (no direction). Coefficients are cached per loaded model.
+- Other endpoints: `POST /compare {text}` (all loaded models + agreement; **not** saved to the DB), `GET /models` (metrics.json + load status), `GET /history?limit=` (includes `model`), `DELETE /history`, `GET /stats` (counts + avg confidence as a percentage), `GET /model-stats` (count per model).
 
-**Frontend:** `src/api.js` is an axios instance with base URL `http://127.0.0.1:8000`. `App.jsx` sets up react-router pages in `src/pages/` (Home = predict form, Dashboard → `/stats`, History → `/history`, Analytics → `/model-stats` with recharts, Models = static metrics table hardcoded in the component). Styling is Tailwind v4 via `@tailwindcss/vite`.
+**Frontend:** `src/api.js` is an axios instance with base URL `http://127.0.0.1:8000`. `App.jsx` sets up react-router pages in `src/pages/` (Home = predict form + explanation, Compare → `/compare`, Models → `/models`, Dashboard → `/stats`, History → `/history`, Analytics → `/model-stats` with recharts). `src/format.js` holds shared formatters (probabilities never render as 100%/0%) and model labels; `components/Explanation.jsx` always shows the not-a-fact-check disclaimer. The React Compiler ESLint rules forbid calling setState synchronously in effects: fetch with `API.get(...).then(set...)` inside `useEffect`. Styling is Tailwind v4 via `@tailwindcss/vite`.
 
 ## Engineering Rules
 1. **Inspect before editing:** Read existing files and verify dependencies before modifying code; preserve working features.
