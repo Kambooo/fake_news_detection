@@ -5,14 +5,22 @@ from sqlalchemy.orm import Session
 from app.database.db import get_db
 from app.database.models import Prediction
 from app.schemas.prediction import (
+    CompareRequest,
+    CompareResponse,
     HistoryItem,
     ModelCount,
     PredictionRequest,
     PredictionResponse,
     StatsResponse,
 )
-from app.services.model_manager import ModelUnavailableError
-from app.services.predictor import EmptyTextError, predict_news
+from app.services.model_manager import (
+    LOAD_ERRORS,
+    MODEL_FILES,
+    MODELS,
+    ModelUnavailableError,
+    read_metrics,
+)
+from app.services.predictor import EmptyTextError, compare_models, predict_news
 
 router = APIRouter()
 
@@ -39,6 +47,40 @@ def predict(request: PredictionRequest, db: Session = Depends(get_db)):
     db.commit()
 
     return result
+
+
+@router.post("/compare", response_model=CompareResponse)
+def compare(request: CompareRequest):
+    """Run every loaded model on one article. Not saved to history."""
+    try:
+        return compare_models(request.text)
+    except EmptyTextError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except ModelUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        )
+
+
+@router.get("/models")
+def list_models():
+    """Real test-set metrics from ml_models/metrics.json plus load status."""
+    metrics = read_metrics()
+    saved = (metrics or {}).get("models", {})
+
+    return {
+        "metrics_available": metrics is not None,
+        "dataset": (metrics or {}).get("dataset"),
+        "models": [
+            {
+                "key": name,
+                "loaded": name in MODELS,
+                "load_error": LOAD_ERRORS.get(name),
+                "metrics": saved.get(name),
+            }
+            for name in MODEL_FILES
+        ],
+    }
 
 
 @router.get("/history", response_model=list[HistoryItem])
