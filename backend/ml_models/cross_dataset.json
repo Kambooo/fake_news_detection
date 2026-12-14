@@ -1,0 +1,413 @@
+{
+  "generated_at": "2026-12-14T20:59:07+00:00",
+  "setups": {
+    "A": "Train on ISOT",
+    "B": "Train on ISOT + external",
+    "C": "Train on external only"
+  },
+  "test_sets": {
+    "isot": {
+      "name": "ISOT test split",
+      "size": 7661
+    },
+    "external": {
+      "name": "WELFake non-ISOT test split",
+      "size": 4778
+    }
+  },
+  "split": {
+    "test_size": 0.2,
+    "random_state": 42,
+    "stratified": true
+  },
+  "external_dataset": {
+    "name": "WELFake (Verma et al., 2021), articles not in ISOT",
+    "source": "https://doi.org/10.5281/zenodo.4561253",
+    "license": "CC BY 4.0",
+    "raw_articles": 72134,
+    "after_empty_removed": 71201,
+    "isot_overlap_removed": 44220,
+    "conflicting_dropped": 0,
+    "duplicates_dropped": 3092,
+    "unique_articles": 23889,
+    "fake_articles": 10467,
+    "real_articles": 13422
+  },
+  "models": {
+    "logistic": {
+      "display_name": "Logistic Regression",
+      "setups": {
+        "A": {
+          "train_size": 30641,
+          "training_seconds": 21.4,
+          "test": {
+            "isot": {
+              "accuracy": 0.978071,
+              "precision": 0.983061,
+              "recall": 0.968354,
+              "f1": 0.975652,
+              "roc_auc": 0.997424,
+              "confusion_matrix": [
+                [
+                  4127,
+                  58
+                ],
+                [
+                  110,
+                  3366
+                ]
+              ]
+            },
+            "external": {
+              "accuracy": 0.566764,
+              "precision": 0.503082,
+              "recall": 0.896799,
+              "f1": 0.644574,
+              "roc_auc": 0.685715,
+              "confusion_matrix": [
+                [
+                  831,
+                  1854
+                ],
+                [
+                  216,
+                  1877
+                ]
+              ]
+            }
+          }
+        },
+        "B": {
+          "train_size": 49752,
+          "training_seconds": 48.4,
+          "test": {
+            "isot": {
+              "accuracy": 0.958622,
+              "precision": 0.988556,
+              "recall": 0.919448,
+              "f1": 0.95275,
+              "roc_auc": 0.994756,
+              "confusion_matrix": [
+                [
+                  4148,
+                  37
+                ],
+                [
+                  280,
+                  3196
+                ]
+              ]
+            },
+            "external": {
+              "accuracy": 0.898075,
+              "precision": 0.844931,
+              "recall": 0.939799,
+              "f1": 0.889844,
+              "roc_auc": 0.965632,
+              "confusion_matrix": [
+                [
+                  2324,
+                  361
+                ],
+                [
+                  126,
+                  1967
+                ]
+              ]
+            }
+          }
+        },
+        "C": {
+          "train_size": 19111,
+          "training_seconds": 27.6,
+          "test": {
+            "isot": {
+              "accuracy": 0.721055,
+              "precision": 0.772044,
+              "recall": 0.546605,
+              "f1": 0.640054,
+              "roc_auc": 0.806876,
+              "confusion_matrix": [
+                [
+                  3624,
+                  561
+                ],
+                [
+                  1576,
+                  1900
+                ]
+              ]
+            },
+            "external": {
+              "accuracy": 0.944747,
+              "precision": 0.935269,
+              "recall": 0.938844,
+              "f1": 0.937053,
+              "roc_auc": 0.984826,
+              "confusion_matrix": [
+                [
+                  2549,
+                  136
+                ],
+                [
+                  128,
+                  1965
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "svm": {
+      "display_name": "Linear SVM (calibrated)",
+      "setups": {
+        "A": {
+          "train_size": 30641,
+          "training_seconds": 22.2,
+          "test": {
+            "isot": {
+              "accuracy": 0.984467,
+              "precision": 0.985256,
+              "recall": 0.980437,
+              "f1": 0.982841,
+              "roc_auc": 0.998607,
+              "confusion_matrix": [
+                [
+                  4134,
+                  51
+                ],
+                [
+                  68,
+                  3408
+                ]
+              ]
+            },
+            "external": {
+              "accuracy": 0.549812,
+              "precision": 0.492658,
+              "recall": 0.929766,
+              "f1": 0.644051,
+              "roc_auc": 0.702253,
+              "confusion_matrix": [
+                [
+                  681,
+                  2004
+                ],
+                [
+                  147,
+                  1946
+                ]
+              ]
+            }
+          }
+        },
+        "B": {
+          "train_size": 49752,
+          "training_seconds": 50.5,
+          "test": {
+            "isot": {
+              "accuracy": 0.964757,
+              "precision": 0.983998,
+              "recall": 0.937572,
+              "f1": 0.960224,
+              "roc_auc": 0.994399,
+              "confusion_matrix": [
+                [
+                  4132,
+                  53
+                ],
+                [
+                  217,
+                  3259
+                ]
+              ]
+            },
+            "external": {
+              "accuracy": 0.913144,
+              "precision": 0.854607,
+              "recall": 0.966077,
+              "f1": 0.90693,
+              "roc_auc": 0.972792,
+              "confusion_matrix": [
+                [
+                  2341,
+                  344
+                ],
+                [
+                  71,
+                  2022
+                ]
+              ]
+            }
+          }
+        },
+        "C": {
+          "train_size": 19111,
+          "training_seconds": 28.5,
+          "test": {
+            "isot": {
+              "accuracy": 0.728887,
+              "precision": 0.768728,
+              "recall": 0.575662,
+              "f1": 0.658332,
+              "roc_auc": 0.804048,
+              "confusion_matrix": [
+                [
+                  3583,
+                  602
+                ],
+                [
+                  1475,
+                  2001
+                ]
+              ]
+            },
+            "external": {
+              "accuracy": 0.958769,
+              "precision": 0.944653,
+              "recall": 0.962255,
+              "f1": 0.953373,
+              "roc_auc": 0.990146,
+              "confusion_matrix": [
+                [
+                  2567,
+                  118
+                ],
+                [
+                  79,
+                  2014
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "random_forest": {
+      "display_name": "Random Forest",
+      "setups": {
+        "A": {
+          "train_size": 30641,
+          "training_seconds": 39.9,
+          "test": {
+            "isot": {
+              "accuracy": 0.964757,
+              "precision": 0.969812,
+              "recall": 0.951956,
+              "f1": 0.960801,
+              "roc_auc": 0.994128,
+              "confusion_matrix": [
+                [
+                  4082,
+                  103
+                ],
+                [
+                  167,
+                  3309
+                ]
+              ]
+            },
+            "external": {
+              "accuracy": 0.604437,
+              "precision": 0.529968,
+              "recall": 0.857621,
+              "f1": 0.655109,
+              "roc_auc": 0.737423,
+              "confusion_matrix": [
+                [
+                  1093,
+                  1592
+                ],
+                [
+                  298,
+                  1795
+                ]
+              ]
+            }
+          }
+        },
+        "B": {
+          "train_size": 49752,
+          "training_seconds": 107.2,
+          "test": {
+            "isot": {
+              "accuracy": 0.941653,
+              "precision": 0.990606,
+              "recall": 0.879747,
+              "f1": 0.931891,
+              "roc_auc": 0.993646,
+              "confusion_matrix": [
+                [
+                  4156,
+                  29
+                ],
+                [
+                  418,
+                  3058
+                ]
+              ]
+            },
+            "external": {
+              "accuracy": 0.848472,
+              "precision": 0.799039,
+              "recall": 0.873865,
+              "f1": 0.834779,
+              "roc_auc": 0.933434,
+              "confusion_matrix": [
+                [
+                  2225,
+                  460
+                ],
+                [
+                  264,
+                  1829
+                ]
+              ]
+            }
+          }
+        },
+        "C": {
+          "train_size": 19111,
+          "training_seconds": 41.4,
+          "test": {
+            "isot": {
+              "accuracy": 0.653048,
+              "precision": 0.673452,
+              "recall": 0.456847,
+              "f1": 0.544395,
+              "roc_auc": 0.748499,
+              "confusion_matrix": [
+                [
+                  3415,
+                  770
+                ],
+                [
+                  1888,
+                  1588
+                ]
+              ]
+            },
+            "external": {
+              "accuracy": 0.904353,
+              "precision": 0.926931,
+              "recall": 0.848543,
+              "f1": 0.886006,
+              "roc_auc": 0.971265,
+              "confusion_matrix": [
+                [
+                  2545,
+                  140
+                ],
+                [
+                  317,
+                  1776
+                ]
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
