@@ -10,6 +10,7 @@ import History from "./pages/History";
 import Dashboard from "./pages/Dashboard";
 import Models from "./pages/Models";
 import Analytics from "./pages/Analytics";
+import Compare from "./pages/Compare";
 
 function App() {
   return (
@@ -37,6 +38,10 @@ function App() {
         History
       </Link>
 
+      <Link to="/compare">
+        Compare
+      </Link>
+
       <Link to="/models">
         Models
       </Link>
@@ -55,6 +60,7 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/history" element={<History />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/compare" element={<Compare />} />
         <Route path="/models" element={<Models />} />
         <Route path="/analytics" element={<Analytics />} />
       </Routes>

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import API from "../api";
+import Explanation from "../components/Explanation";
+import { apiErrorMessage, formatProbability, MODEL_LABELS } from "../format";
 
 function Home() {
   const [text, setText] = useState("");
@@ -21,11 +23,7 @@ function Home() {
       setResult(response.data);
     } catch (error) {
       console.error(error);
-      const detail = error.response?.data?.detail;
-      const message = Array.isArray(detail)
-        ? detail.map((d) => d.msg.replace(/^Value error, /, "")).join("\n")
-        : detail || "Prediction failed. Is the backend running?";
-      alert(message);
+      alert(apiErrorMessage(error, "Prediction failed. Is the backend running?"));
     } finally {
       setLoading(false);
     }
@@ -90,7 +88,7 @@ function Home() {
 
             <p className="mb-4 text-gray-600">
                 Model Used:
-                <strong> {result.model}</strong>
+                <strong> {MODEL_LABELS[result.model] ?? result.model}</strong>
             </p>
 
             <p
@@ -104,7 +102,7 @@ function Home() {
             </p>
 
             <p className="mt-3 text-lg">
-              Confidence: {(result.confidence * 100).toFixed(2)}%
+              Confidence: {formatProbability(result.confidence)}
             </p>
 
             <div className="mt-4 w-full bg-gray-200 rounded-full h-4">
@@ -119,6 +117,8 @@ function Home() {
                 }}
               />
             </div>
+
+            <Explanation explanation={result.explanation} />
 
           </div>
         )}
