@@ -25,6 +25,8 @@ function About() {
   }, []);
 
   const dataset = info?.dataset ?? {};
+  const isot = dataset.isot ?? {};
+  const external = dataset.external;
   const trained = (info?.models ?? []).filter((m) => m.metrics);
   const sample = trained[0]?.metrics;
   const cross = info?.cross_dataset;
@@ -55,38 +57,54 @@ function About() {
           </p>
         </Section>
 
-        <Section title="Dataset">
+        <Section title="Datasets">
           <p>
-            Two CSV files of news articles, mostly about US politics and world news
-            from 2016–2017: <code>True.csv</code> (articles from the Reuters news
-            agency) and <code>Fake.csv</code> (articles from websites flagged as
-            unreliable).
+            <strong>ISOT Fake News dataset</strong> (University of Victoria): two CSV
+            files of articles, mostly US politics and world news from 2016–2017.{" "}
+            <code>True.csv</code> holds articles from the Reuters news agency,{" "}
+            <code>Fake.csv</code> articles from websites flagged as unreliable.{" "}
+            {n(isot.raw_articles)} articles; after removing {n(isot.empty_dropped)} with
+            no text left after cleaning and {n(isot.duplicates_dropped)} duplicates,{" "}
+            <strong>{n(isot.unique_articles)}</strong> remain ({n(isot.fake_articles)} fake,{" "}
+            {n(isot.real_articles)} real).
           </p>
-          <ul className="list-disc space-y-1 pl-6">
-            <li>{n(dataset.raw_articles)} articles in total</li>
-            <li>{n(dataset.empty_dropped)} removed because no text was left after cleaning</li>
-            <li>{n(dataset.duplicates_dropped)} exact duplicates removed (after cleaning)</li>
-            <li>{n(dataset.conflicting_dropped)} texts removed for appearing with both labels</li>
-            <li>
-              <strong>{n(dataset.unique_articles)}</strong> unique articles used:{" "}
-              {n(dataset.fake_articles)} fake, {n(dataset.real_articles)} real
-            </li>
-          </ul>
+          {external && (
+            <>
+              <p>
+                <strong>WELFake</strong> (Verma et al., 2021, {external.license}) merges
+                Kaggle, McIntire, Reuters and BuzzFeed Political articles. Its Reuters part
+                is ISOT, so the {n(external.isot_overlap_removed)} articles whose text or
+                title also appears in ISOT are removed; after deduplication{" "}
+                <strong>{n(external.unique_articles)}</strong> articles from other sources
+                remain ({n(external.fake_articles)} fake, {n(external.real_articles)} real).
+              </p>
+              <p className="muted">
+                Two quirks: WELFake&apos;s documentation states label 0 = fake, but its
+                labels are actually 1 = fake (checked against the ~44,000 articles it shares
+                with ISOT). And its &quot;real&quot; class includes many Breitbart articles,
+                a labelling choice inherited from its source data.
+              </p>
+            </>
+          )}
         </Section>
 
         <Section title="Text preprocessing">
           <p>The same cleaning runs during training and for every prediction:</p>
           <ol className="list-decimal space-y-1 pl-6">
             <li>
-              Remove the leading wire-service dateline (e.g. &quot;WASHINGTON
-              (Reuters) –&quot;), present in almost every real article.
+              Remove leading datelines (e.g. &quot;WASHINGTON (Reuters) –&quot;,
+              &quot;RIO DE JANEIRO —&quot;) and date stamps, present in many real
+              articles.
             </li>
             <li>
               Remove publishing boilerplate that identifies the source rather than the
               story: image credits (&quot;Featured image via … Getty Images&quot;),
               &quot;Via:&quot; / &quot;Read more:&quot; attributions, embedded tweets and
-              @handles, &quot;Reporting/Editing by&quot; credits and the word
-              &quot;Reuters&quot;. Each of these occurs almost only in one class.
+              @handles, &quot;Reporting/Editing by&quot; and &quot;contributed to this
+              report&quot; credits, author footers, share buttons and site navigation
+              (&quot;Share on Facebook&quot;, &quot;You are here: Home&quot;), and outlet
+              names such as &quot;Reuters&quot; and &quot;Breitbart&quot;. Each of these
+              occurs almost only in one class.
             </li>
             <li>Lowercase, remove URLs, replace non-letters with spaces.</li>
             <li>Remove English stopwords (NLTK list).</li>
@@ -128,12 +146,13 @@ function About() {
 
         <Section title="Evaluation">
           <p>
-            The cleaned articles are split once into{" "}
+            Each dataset is split once ({dataset.test_size ? dataset.test_size * 100 : "…"}%
+            test, stratified by label, random seed {dataset.random_state ?? "…"}) and the
+            training parts are combined:{" "}
             {sample ? `${n(sample.train_size)} training and ${n(sample.test_size)} test` : "training and test"}{" "}
-            articles ({dataset.test_size ? dataset.test_size * 100 : "…"}% test,
-            stratified by label, random seed {dataset.random_state ?? "…"}). The
-            vectorizer is fitted on the training part only, and every model is scored
-            on the same unseen test articles. FAKE is the positive class:
+            articles in total. The vectorizer is fitted on the training part only, and
+            every model is scored on the same unseen test articles, both together and
+            per dataset. FAKE is the positive class:
           </p>
           <ul className="list-disc space-y-1 pl-6">
             <li><strong>Accuracy</strong>: share of test articles labelled correctly.</li>
@@ -202,8 +221,10 @@ function About() {
               other outlets are labelled FAKE: the models learned what Reuters
               articles look like rather than what makes news reliable. Adding
               external articles to the training data recovers most of the
-              external accuracy at a small cost on ISOT, but external sources not
-              represented in training would again be harder.
+              external accuracy at a small cost on ISOT, so{" "}
+              <strong>the app uses the combined models</strong>. Their external test
+              articles still come from the same outlets as their external training
+              articles; sources absent from both datasets would again be harder.
             </p>
           </Section>
         )}
@@ -232,9 +253,9 @@ function About() {
               likely much lower.
             </li>
             <li>
-              <strong>Style, not truth.</strong> The real articles all come from one
-              wire service and the fake ones from a set of partisan sites. The models
-              largely learn that difference in writing style (e.g. &quot;said&quot;,
+              <strong>Style, not truth.</strong> The real and fake articles come from
+              different sets of outlets (in ISOT, a single wire service versus partisan
+              sites). The models largely learn that difference in writing style (e.g. &quot;said&quot;,
               weekday names vs. informal, opinionated wording), so a true opinion piece
               may be labelled FAKE and a fabricated story written in wire-service style
               may be labelled REAL.

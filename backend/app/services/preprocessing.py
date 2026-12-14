@@ -47,14 +47,53 @@ BOILERPLATE_PATTERNS = [
     # Wire-service credits ("Reporting by Jane Doe; Editing by ...") and name
     r"(?i:\b(?:additional\s+)?(?:reporting|editing|writing)\s+by)\s+[A-Z][^\n.;)]{0,80}",
     r"(?i:\breuters\b)",
+    # --- WELFake sources (found by scanning its non-ISOT articles) ---
+    # Real side: NYT briefing furniture, credit lines, author footers, and the
+    # outlet name Breitbart (labelled "real" in WELFake).
+    r"(?i:\(want\s+to\s+get\s+this\s+briefing\s+by\s+email\?)[^)\n]{0,80}\)?",
+    r"(?i:good\s+morning\.\s+here\S{0,3}s\s+what\s+you\s+need\s+to\s+know)[^\n.:]{0,40}:?",
+    r"(?:[A-Z][\w'’-]*\.?\s+(?:and\s+)?){1,8}(?i:contributed\s+(?:reporting|research|to\s+this\s+report))[^\n.]{0,60}",
+    r"(?i:\bfollow\s+(?:us|him|her|me|[a-z][\w.'-]*(?:\s+[a-z][\w.'-]*){0,3})\s+on\s+(?:twitter|facebook|instagram))[^\n.]{0,60}",
+    r"(?:[A-Z][a-z]+\s+){1,3}on\s+Twitter[^\n]{0,40}\s*$",  # "Pam Key on Twitter @x" footer
+    r"\b[\w.+-]+@[\w-]+\.[\w.]+",                          # e-mail addresses
+    r"(?i:\bat\s+[\w-]+\s*\.\s*(?:com|org|net)\b)",       # "at briefing . com"
+    r"(?i:\bbreitbart(?:\s+news)?\b)",
+    # Fake side: share buttons, site navigation, republishing notes, appeals.
+    r"(?i:this\s+(?:post|article)\s+(?:was\s+)?(?:originally\s+)?(?:published|appeared)\s+(?:on|at|in|by))[^\n.]{0,80}",
+    r"(?i:\bget\s+short\s+url\b)",
+    r"(?i:\bshare\s+on\s+(?:facebook|twitter|google\+?|linkedin|reddit|pinterest|whatsapp|email)\b)",
+    r"(?i:\bshare\s+this(?:\s+(?:article|story|post))?\s*[:!]?)",
+    r"(?i:\byou\s+are\s+here\s*:\s*home\b)",
+    r"(?i:\bnext\s+prev\s+swipe\s+left\s*/\s*right\b)",
+    r"(?i:\bwe\s+are\s+change\b)",
+    r"(?i:\bdonate\s*!)",
+    r"(?i:\bentire\s+article\s+click\s+link\b)",
+    r"(?i:\bclick\s+here\b)[^\n.]{0,60}",
+    r"(?i:\bsource\s*:)\s*[^\n.]{0,40}",
+    r"(?i:\bemail\s+newsletter\s*:)",
+    r"(?i:\b(?:sign\s+up\s+for|subscribe\s+to)\s+(?:our|the)\s+(?:free\s+)?(?:e-?mail\s+)?newsletter\b)[^\n.]{0,40}",
+    r"(?i:\brelated\s*:)",
+    r"(?i:\bposted\s+(?:on|at))\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}",
+    r"(?i:\bposts?\s+by)\s+[A-Z][^\n.]{0,40}",
+    r"(?i:\bcopyright\b|\ball\s+rights\s+reserved\b)",
 ]
 BOILERPLATE = re.compile("|".join(BOILERPLATE_PATTERNS))
 URL_PATTERN = re.compile(r"http\S+|www\.\S+")
 NON_LETTERS = re.compile(r"[^a-z\s]")
 
 
+# Other leading datelines/stamps: "WASHINGTON — ", "RIO DE JANEIRO — " (NYT
+# style; the dash is often mis-decoded as U+FFFD) and "Wed, 26 Oct 2016".
+OTHER_DATELINE = re.compile(
+    r"^\s*(?:[A-Z][A-Z .,'’/-]{1,40}?\s*[—–�]\s*"
+    r"|(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+\d{1,2}\s+"
+    r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4})"
+)
+
+
 def strip_dateline(text):
-    return REUTERS_DATELINE.sub("", text, count=1)
+    text = REUTERS_DATELINE.sub("", text, count=1)
+    return OTHER_DATELINE.sub("", text, count=1)
 
 
 def strip_boilerplate(text):
