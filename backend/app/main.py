@@ -1,25 +1,75 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+import logging
+from contextlib import asynccontextmanager
 
+from fastapi import FastAPI, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.config import CORS_ORIGINS
+from app.database.db import init_db
 from app.routes.prediction import router
+from app.services.model_manager import LOAD_ERRORS, MODELS, load_models
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    load_models()
+    try:
+        init_db()
+    except SQLAlchemyError as exc:
+        # Start anyway so /health can report it; DB routes will return 503.
+        logger.error("Database initialisation failed: %s", exc)
+    yield
+
 
 app = FastAPI(
     title="Fake News Detector API",
-    version="1.0"
+    version="1.1",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
 
+
+@app.exception_handler(SQLAlchemyError)
+async def database_error_handler(request: Request, exc: SQLAlchemyError):
+    logger.exception("Database error on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": "Database unavailable. Please try again later."},
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_error_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Internal server error."},
+    )
+
+
 app.include_router(router)
+
 
 @app.get("/")
 def root():
+    return {"status": "running"}
+
+
+@app.get("/health")
+def health():
     return {
-        "status": "running"
+        "models_loaded": sorted(MODELS),
+        "model_errors": LOAD_ERRORS,
     }

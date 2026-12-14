@@ -1,140 +1,86 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
+from sqlalchemy.orm import Session
 
-from app.schemas.prediction import (
-    PredictionRequest,
-    PredictionResponse
-)
-
-from app.services.predictor import (
-    predict_news
-)
-
-from app.database.db import SessionLocal
+from app.database.db import get_db
 from app.database.models import Prediction
+from app.schemas.prediction import (
+    HistoryItem,
+    ModelCount,
+    PredictionRequest,
+    PredictionResponse,
+    StatsResponse,
+)
+from app.services.model_manager import ModelUnavailableError
+from app.services.predictor import EmptyTextError, predict_news
 
 router = APIRouter()
 
 
-@router.post(
-    "/predict",
-    response_model=PredictionResponse
-)
-def predict(
-        request: PredictionRequest
-):
-    return predict_news(
-        request.text,
-        request.model
-    )
+@router.post("/predict", response_model=PredictionResponse)
+def predict(request: PredictionRequest, db: Session = Depends(get_db)):
+    try:
+        result = predict_news(request.text, request.model)
+    except EmptyTextError as exc:
+        raise HTTPException(
+            status_code=422, detail=str(exc)
+        )
+    except ModelUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        )
 
-@router.get("/history")
-def get_history():
-
-    db = SessionLocal()
-
-    records = db.query(
-        Prediction
-    ).order_by(
-        Prediction.created_at.desc()
-    ).all()
-
-    result = []
-
-    for record in records:
-
-        result.append({
-            "id": record.id,
-            "article": record.article,
-            "prediction": record.prediction,
-            "confidence": record.confidence,
-            "created_at": record.created_at
-        })
-
-    db.close()
+    db.add(Prediction(
+        article=request.text,
+        prediction=result["prediction"],
+        confidence=result["confidence"],
+        model=result["model"],
+    ))
+    db.commit()
 
     return result
 
-@router.get("/stats")
-def get_stats():
 
-    db = SessionLocal()
-
-    total_predictions = db.query(
-        Prediction
-    ).count()
-
-    fake_count = db.query(
-        Prediction
-    ).filter(
-        Prediction.prediction == "FAKE"
-    ).count()
-
-    real_count = db.query(
-        Prediction
-    ).filter(
-        Prediction.prediction == "REAL"
-    ).count()
-
-    avg_confidence = (
-        db.query(
-            func.avg(
-                Prediction.confidence
-            )
-        ).scalar()
-    )
-
-    db.close()
-
-    return {
-        "total_predictions": total_predictions,
-        "fake_count": fake_count,
-        "real_count": real_count,
-        "avg_confidence": round(
-            float(avg_confidence or 0) * 100,
-            2
-        )
-    }
-
-from app.database.db import SessionLocal
-from app.database.models import Prediction
-
-@router.delete("/history")
-def clear_history():
-
-    db = SessionLocal()
-
-    deleted = db.query(Prediction).delete()
-
-    db.commit()
-    db.close()
-
-    return {
-        "message": "History cleared"
-    }
-
-@router.get("/model-stats")
-def model_stats():
-
-    db = SessionLocal()
-
-    results = (
-        db.query(
-            Prediction.model,
-            func.count(Prediction.id)
-        )
-        .group_by(
-            Prediction.model
-        )
+@router.get("/history", response_model=list[HistoryItem])
+def get_history(limit: int = 100, db: Session = Depends(get_db)):
+    limit = max(1, min(limit, 1000))
+    return (
+        db.query(Prediction)
+        .order_by(Prediction.created_at.desc())
+        .limit(limit)
         .all()
     )
 
-    db.close()
 
-    return [
-        {
-            "model": model,
-            "count": count
-        }
-        for model, count in results
-    ]
+@router.delete("/history")
+def clear_history(db: Session = Depends(get_db)):
+    deleted = db.query(Prediction).delete()
+    db.commit()
+    return {"message": "History cleared", "deleted": deleted}
+
+
+@router.get("/stats", response_model=StatsResponse)
+def get_stats(db: Session = Depends(get_db)):
+    total, fake_count, real_count, avg_confidence = db.query(
+        func.count(Prediction.id),
+        func.count(Prediction.id).filter(Prediction.prediction == "FAKE"),
+        func.count(Prediction.id).filter(Prediction.prediction == "REAL"),
+        func.avg(Prediction.confidence),
+    ).one()
+
+    return {
+        "total_predictions": total,
+        "fake_count": fake_count,
+        "real_count": real_count,
+        "avg_confidence": round(float(avg_confidence or 0) * 100, 2),
+    }
+
+
+@router.get("/model-stats", response_model=list[ModelCount])
+def model_stats(db: Session = Depends(get_db)):
+    results = (
+        db.query(Prediction.model, func.count(Prediction.id))
+        .group_by(Prediction.model)
+        .all()
+    )
+    return [{"model": model, "count": count} for model, count in results]

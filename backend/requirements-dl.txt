@@ -1,0 +1,6 @@
+# Only needed for the (not yet implemented) LSTM / BERT training scripts.
+-r requirements.txt
+torch
+transformers
+tensorflow
+keras
