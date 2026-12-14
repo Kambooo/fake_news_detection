@@ -21,7 +21,11 @@ function Home() {
       setResult(response.data);
     } catch (error) {
       console.error(error);
-      alert("Prediction failed");
+      const detail = error.response?.data?.detail;
+      const message = Array.isArray(detail)
+        ? detail.map((d) => d.msg.replace(/^Value error, /, "")).join("\n")
+        : detail || "Prediction failed. Is the backend running?";
+      alert(message);
     } finally {
       setLoading(false);
     }
@@ -87,7 +91,7 @@ function Home() {
             <p className="mb-4 text-gray-600">
                 Model Used:
                 <strong> {result.model}</strong>
-<           /p>
+            </p>
 
             <p
               className={`text-3xl font-bold ${
