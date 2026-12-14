@@ -1,0 +1,12 @@
+venv/
+.venv/
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+models/
+tests/
+train/
+ml_models/lstm_model.h5
+ml_models/tfidf_vectorizer.pkl
