@@ -1,13 +1,17 @@
 """Shared data loading, splitting, training and evaluation for all models.
 
-Every model is trained on the same deduplicated, stratified train split and
-saved as a single sklearn Pipeline (TF-IDF + classifier), so the vectorizer
-used at inference is always the one fitted on that model's training data.
-Test-set metrics are written to ml_models/metrics.json, which the API serves.
+Served models are trained on ISOT plus the external (non-ISOT WELFake)
+articles when data/external/WELFake_Dataset.csv exists, otherwise on ISOT
+only. Each dataset gets its own stratified train/test split; the train parts
+are combined and every model is saved as a single sklearn Pipeline (TF-IDF +
+classifier), so the vectorizer used at inference is always the one fitted on
+that model's training data. Test-set metrics (combined and per dataset) are
+written to ml_models/metrics.json, which the API serves.
 """
 
 import json
 import time
+from functools import lru_cache
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -41,21 +45,25 @@ FAKE_LABEL = 1
 REAL_LABEL = 0
 
 
+@lru_cache(maxsize=1)
+def _isot_cleaned():
+    """Fake.csv + True.csv with cleaned text (cached: cleaning is the slow part)."""
+    fake = pd.read_csv(DATA_DIR / "Fake.csv")
+    real = pd.read_csv(DATA_DIR / "True.csv")
+    fake["label"] = FAKE_LABEL
+    real["label"] = REAL_LABEL
+    df = pd.concat([fake, real], ignore_index=True)
+    df["text"] = df["text"].fillna("").astype(str).apply(clean_text)
+    return df[["title", "text", "label"]]
+
+
 def load_dataset():
-    """Load, clean and deduplicate Fake.csv + True.csv.
+    """Load, clean and deduplicate ISOT (Fake.csv + True.csv).
 
     Cleaning statistics are stored in df.attrs["stats"] for metrics.json.
     """
-    fake = pd.read_csv(DATA_DIR / "Fake.csv")
-    real = pd.read_csv(DATA_DIR / "True.csv")
-
-    fake["label"] = FAKE_LABEL
-    real["label"] = REAL_LABEL
-
-    df = pd.concat([fake, real], ignore_index=True)
+    df = _isot_cleaned().copy()
     raw_count = len(df)
-
-    df["text"] = df["text"].fillna("").astype(str).apply(clean_text)
 
     # Drop articles with no usable text after cleaning.
     df = df[df["text"].str.strip() != ""]
@@ -151,33 +159,72 @@ def evaluate(pipeline, X_test, y_test):
     }
 
 
-def save_metrics(key, entry, dataset_stats):
+def load_training_data():
+    """{"isot": df, "external": df or None} - external if WELFake is downloaded."""
+    from train.external import external_available, isot_reference, load_external
+
+    isot = load_dataset()
+    if not external_available():
+        print("WELFake not found (python -m data.download_welfake): "
+              "training on ISOT only.")
+        return {"isot": isot, "external": None}
+
+    external, stats = load_external(isot_reference())
+    external.attrs["stats"] = stats
+    return {"isot": isot, "external": external}
+
+
+def save_metrics(key, entry, data):
     """Merge one model's entry into ml_models/metrics.json."""
     if METRICS_PATH.exists():
-        data = json.loads(METRICS_PATH.read_text(encoding="utf-8"))
+        data_json = json.loads(METRICS_PATH.read_text(encoding="utf-8"))
     else:
-        data = {"models": {}}
+        data_json = {"models": {}}
 
-    data["dataset"] = {
-        **dataset_stats,
+    external = data["external"]
+    data_json["dataset"] = {
+        "isot": data["isot"].attrs.get("stats", {}),
+        "external": (
+            {
+                "name": "WELFake (Verma et al., 2021), articles not in ISOT",
+                "source": "https://doi.org/10.5281/zenodo.4561253",
+                "license": "CC BY 4.0",
+                **external.attrs.get("stats", {}),
+            }
+            if external is not None
+            else None
+        ),
         "test_size": TEST_SIZE,
         "random_state": RANDOM_STATE,
         "stratified": True,
         "positive_class": "FAKE",
     }
-    data["models"][key] = entry
+    data_json["models"][key] = entry
 
-    METRICS_PATH.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    METRICS_PATH.write_text(json.dumps(data_json, indent=2), encoding="utf-8")
 
 
-def train_and_save(key, filename, display_name, classifier, df=None):
-    """Fit TF-IDF + classifier on the train split, evaluate on the test split,
-    save the pipeline to ml_models/<filename>.pkl and its metrics under
-    models[<key>] in ml_models/metrics.json. <key> is the API model name."""
-    if df is None:
-        df = load_dataset()
+def _summary(metrics):
+    return {k: metrics[k] for k in ("accuracy", "precision", "recall", "f1",
+                                     "roc_auc", "confusion_matrix")}
 
-    X_train, X_test, y_train, y_test = split_dataset(df)
+
+def train_and_save(key, filename, display_name, classifier, data=None):
+    """Fit TF-IDF + classifier on the combined train splits, evaluate on the
+    combined and per-dataset test splits, save the pipeline to
+    ml_models/<filename>.pkl and its metrics under models[<key>] in
+    ml_models/metrics.json. <key> is the API model name."""
+    if data is None:
+        data = load_training_data()
+
+    splits = {"isot": split_dataset(data["isot"])}
+    if data["external"] is not None:
+        splits["external"] = split_dataset(data["external"])
+
+    X_train = pd.concat([s[0] for s in splits.values()])
+    y_train = pd.concat([s[2] for s in splits.values()])
+    X_test = pd.concat([s[1] for s in splits.values()])
+    y_test = pd.concat([s[3] for s in splits.values()])
 
     pipeline = Pipeline([
         ("tfidf", make_vectorizer()),
@@ -189,13 +236,18 @@ def train_and_save(key, filename, display_name, classifier, df=None):
     train_seconds = time.perf_counter() - start
 
     metrics = evaluate(pipeline, X_test, y_test)
+    by_test_set = {
+        name: _summary(evaluate(pipeline, s[1], s[3])) | {"size": int(len(s[1]))}
+        for name, s in splits.items()
+    }
 
     print(f"\n===== {display_name} =====")
     print(f"Train: {len(X_train)}  Test: {len(X_test)}  "
           f"Training time: {train_seconds:.1f}s  "
           f"Inference: {metrics['inference_ms_per_article']:.3f} ms/article")
     for name in ("accuracy", "precision", "recall", "f1", "roc_auc"):
-        print(f"{name:<10} {metrics[name]:.4f}")
+        per_set = "  ".join(f"{k} {v[name]:.4f}" for k, v in by_test_set.items())
+        print(f"{name:<10} {metrics[name]:.4f}   ({per_set})")
     print("Confusion matrix [rows=true REAL,FAKE; cols=pred REAL,FAKE]:")
     print(metrics["confusion_matrix"])
 
@@ -211,14 +263,16 @@ def train_and_save(key, filename, display_name, classifier, df=None):
             "display_name": display_name,
             "file": out_path.name,
             "classifier": type(classifier).__name__,
+            "training_data": ["ISOT"] + (["WELFake (non-ISOT)"] if "external" in splits else []),
             "train_size": int(len(X_train)),
             "test_size": int(len(X_test)),
             "training_seconds": train_seconds,
             "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "sklearn_version": sklearn.__version__,
             **metrics,
+            "by_test_set": by_test_set,
         },
-        df.attrs.get("stats", {}),
+        data,
     )
 
     return pipeline, metrics

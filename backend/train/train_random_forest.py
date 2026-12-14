@@ -17,8 +17,8 @@ def build_classifier():
     )
 
 
-def main(df=None):
-    return train_and_save(MODEL_KEY, MODEL_FILE, DISPLAY_NAME, build_classifier(), df)
+def main(data=None):
+    return train_and_save(MODEL_KEY, MODEL_FILE, DISPLAY_NAME, build_classifier(), data)
 
 
 if __name__ == "__main__":

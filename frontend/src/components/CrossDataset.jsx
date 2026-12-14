@@ -13,7 +13,7 @@ function ScoreCell({ value, highlight }) {
   );
 }
 
-function CrossDataset({ data }) {
+function CrossDataset({ data, servedSetup = "A" }) {
   if (!data) {
     return (
       <p className="notice">
@@ -26,7 +26,7 @@ function CrossDataset({ data }) {
   const ext = data.external_dataset;
   const models = Object.entries(data.models);
 
-  // Headline: the served setup (A) on its own test set vs. unseen sources.
+  // Headline: ISOT-only training (A) on its own test set vs. unseen sources.
   const gaps = models.map(([, m]) => {
     const a = m.setups.A.test;
     return a.isot.f1 - a.external.f1;
@@ -44,7 +44,10 @@ function CrossDataset({ data }) {
         </a>{" "}
         that do not appear in ISOT (other fake and real news sources; {ext.isot_overlap_removed.toLocaleString()}{" "}
         overlapping articles removed). Trained on ISOT only, F1 drops by{" "}
-        <strong>{(avgGap * 100).toFixed(1)} points</strong> on average on these unseen sources.
+        <strong>{(avgGap * 100).toFixed(1)} points</strong> on average on these unseen sources
+        {servedSetup === "B"
+          ? ", which is why the app's models are trained on ISOT + external data."
+          : "."}
       </p>
 
       <div className="card overflow-x-auto p-0">
@@ -74,11 +77,11 @@ function CrossDataset({ data }) {
                   <td className="p-3 font-semibold">{i === 0 ? model.display_name : ""}</td>
                   <td className="p-3">
                     {data.setups[setup]}
-                    {setup === "A" && <span className="ml-2 text-xs muted">(used by the app)</span>}
+                    {setup === servedSetup && <span className="ml-2 text-xs muted">(used by the app)</span>}
                   </td>
                   <td className="p-3 text-right tabular-nums muted">{r.train_size.toLocaleString()}</td>
-                  <ScoreCell value={r.test.isot.f1} highlight={setup === "A"} />
-                  <ScoreCell value={r.test.external.f1} highlight={setup === "A"} />
+                  <ScoreCell value={r.test.isot.f1} highlight={setup === servedSetup} />
+                  <ScoreCell value={r.test.external.f1} highlight={setup === servedSetup} />
                 </tr>
               ))
             )}

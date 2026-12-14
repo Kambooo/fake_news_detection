@@ -12,14 +12,13 @@ Note: WELFake's documentation says label 0 = fake, but checked against the
 ~44k articles it shares with ISOT, 1 = fake and 0 = real (as in this project).
 
 Each training setup is evaluated on both held-out test sets:
-    A  ISOT train                  (= the models served by the app)
-    B  ISOT train + external train
+    A  ISOT train                  (the app's earlier models)
+    B  ISOT train + external train (= the models served by the app)
     C  external train only
 Results go to ml_models/cross_dataset.json. Served models are not changed.
 """
 
 import json
-import re
 import time
 from datetime import datetime, timezone
 
@@ -29,20 +28,16 @@ from sklearn.pipeline import Pipeline
 
 from train import train_logistic, train_random_forest, train_svm
 from train.common import (
-    DATA_DIR,
-    FAKE_LABEL,
     MODELS_DIR,
     RANDOM_STATE,
-    REAL_LABEL,
     TEST_SIZE,
     evaluate,
     load_dataset,
     make_vectorizer,
     split_dataset,
 )
-from app.services.preprocessing import clean_text
+from train.external import isot_reference, load_external
 
-WELFAKE_PATH = DATA_DIR / "external" / "WELFake_Dataset.csv"
 RESULTS_PATH = MODELS_DIR / "cross_dataset.json"
 
 MODEL_MODULES = (train_logistic, train_svm, train_random_forest)
@@ -52,62 +47,6 @@ SETUPS = {
     "B": "Train on ISOT + external",
     "C": "Train on external only",
 }
-
-
-def _normalise_title(title):
-    return re.sub(r"[^a-z0-9]+", " ", str(title).lower()).strip()
-
-
-def load_external(isot_raw):
-    """WELFake minus anything that also appears in ISOT."""
-    if not WELFAKE_PATH.exists():
-        raise SystemExit(
-            f"{WELFAKE_PATH} not found. Run: python -m data.download_welfake"
-        )
-
-    df = pd.read_csv(WELFAKE_PATH)
-    stats = {"raw_articles": int(len(df))}
-
-    df = df.dropna(subset=["text"]).copy()
-    df["label"] = df["label"].astype(int)
-    df["text"] = df["text"].astype(str).apply(clean_text)
-    df = df[df["text"].str.strip() != ""]
-    stats["after_empty_removed"] = int(len(df))
-
-    isot_texts = set(isot_raw["text"])
-    isot_titles = set(isot_raw["title_norm"]) - {""}
-    df["title_norm"] = df["title"].fillna("").apply(_normalise_title)
-    in_isot = df["text"].isin(isot_texts) | df["title_norm"].isin(isot_titles)
-    stats["isot_overlap_removed"] = int(in_isot.sum())
-    df = df[~in_isot]
-
-    label_counts = df.groupby("text")["label"].nunique()
-    conflicting = label_counts[label_counts > 1].index
-    df = df[~df["text"].isin(conflicting)]
-    stats["conflicting_dropped"] = int(len(conflicting))
-
-    before = len(df)
-    df = df.drop_duplicates(subset="text").reset_index(drop=True)
-    stats["duplicates_dropped"] = int(before - len(df))
-
-    stats.update({
-        "unique_articles": int(len(df)),
-        "fake_articles": int((df["label"] == FAKE_LABEL).sum()),
-        "real_articles": int((df["label"] == REAL_LABEL).sum()),
-    })
-    print("External set:", stats)
-    return df[["text", "label"]], stats
-
-
-def isot_reference():
-    """Cleaned ISOT texts and normalised titles, for overlap removal."""
-    fake = pd.read_csv(DATA_DIR / "Fake.csv")
-    real = pd.read_csv(DATA_DIR / "True.csv")
-    raw = pd.concat([fake, real], ignore_index=True)
-    return pd.DataFrame({
-        "text": raw["text"].fillna("").astype(str).apply(clean_text),
-        "title_norm": raw["title"].fillna("").apply(_normalise_title),
-    })
 
 
 def _round(metrics):

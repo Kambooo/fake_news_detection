@@ -4,6 +4,8 @@ import API from "../api";
 import CrossDataset from "../components/CrossDataset";
 import { apiErrorMessage, formatMetric, MODEL_LABELS } from "../format";
 
+const TEST_SET_LABELS = { isot: "ISOT", external: "external" };
+
 function ConfusionMatrix({ matrix }) {
   // rows = true [REAL, FAKE], columns = predicted [REAL, FAKE]
   const [[tn, fp], [fn, tp]] = matrix;
@@ -57,6 +59,8 @@ function Models() {
 
   const trained = data.models.filter((m) => m.metrics);
   const dataset = data.dataset;
+  const sample = trained[0]?.metrics;
+  const testSets = Object.entries(sample?.by_test_set ?? {});
   const best = trained.length
     ? trained.reduce((a, b) => (b.metrics.f1 > a.metrics.f1 ? b : a)).key
     : null;
@@ -74,11 +78,13 @@ function Models() {
       ) : (
         <>
           <p className="page-subtitle">
-            Measured on a held-out test set of{" "}
-            {trained[0]?.metrics.test_size.toLocaleString()} articles (
-            {dataset.test_size * 100}% stratified split, seed{" "}
-            {dataset.random_state}). FAKE is the positive class for
-            precision, recall and F1.
+            Trained on {sample?.training_data.join(" + ")}. Measured on{" "}
+            {sample?.test_size.toLocaleString()} held-out test articles
+            {testSets.length > 1 &&
+              ` (${testSets.map(([name, t]) => `${t.size.toLocaleString()} ${TEST_SET_LABELS[name]}`).join(" + ")})`}
+            , a {dataset.test_size * 100}% stratified split of each dataset (seed{" "}
+            {dataset.random_state}). FAKE is the positive class for precision,
+            recall and F1.
           </p>
 
           <div className="card mb-8 overflow-x-auto p-0">
@@ -90,6 +96,10 @@ function Models() {
                   <th className="p-4">Precision</th>
                   <th className="p-4">Recall</th>
                   <th className="p-4">F1 Score</th>
+                  {testSets.length > 1 &&
+                    testSets.map(([name]) => (
+                      <th key={name} className="p-4">F1 {TEST_SET_LABELS[name]}</th>
+                    ))}
                   <th className="p-4">ROC-AUC</th>
                   <th className="p-4">Training time</th>
                   <th className="p-4" title="Average over the whole test set, predicted in one batch">Inference / article</th>
@@ -113,6 +123,12 @@ function Models() {
                         <td className="p-4 text-center">{formatMetric(metrics.precision)}</td>
                         <td className="p-4 text-center">{formatMetric(metrics.recall)}</td>
                         <td className="p-4 text-center">{formatMetric(metrics.f1)}</td>
+                        {testSets.length > 1 &&
+                          testSets.map(([name]) => (
+                            <td key={name} className="p-4 text-center muted">
+                              {formatMetric(metrics.by_test_set?.[name]?.f1)}
+                            </td>
+                          ))}
                         <td className="p-4 text-center">{metrics.roc_auc.toFixed(4)}</td>
                         <td className="p-4 text-center">{metrics.training_seconds.toFixed(1)} s</td>
                         <td className="p-4 text-center">
@@ -120,7 +136,7 @@ function Models() {
                         </td>
                       </>
                     ) : (
-                      <td colSpan={7} className="p-4 text-center muted">
+                      <td colSpan={7 + (testSets.length > 1 ? testSets.length : 0)} className="p-4 text-center muted">
                         No evaluation results for this model
                       </td>
                     )}
@@ -155,34 +171,49 @@ function Models() {
 
           <h2 className="text-2xl font-bold mb-4">Generalisation to other sources</h2>
           <div className="mb-8">
-            <CrossDataset data={data.cross_dataset} />
+            <CrossDataset
+              data={data.cross_dataset}
+              servedSetup={sample?.training_data.length > 1 ? "B" : "A"}
+            />
           </div>
 
-          <h2 className="text-2xl font-bold mb-4">Dataset</h2>
-          <div className="card grid gap-4 sm:grid-cols-2 md:grid-cols-4">
+          <h2 className="text-2xl font-bold mb-4">Datasets</h2>
+          <div className="grid gap-6 md:grid-cols-2">
             {[
-              ["Raw articles", dataset.raw_articles],
-              ["Empty after cleaning", dataset.empty_dropped],
-              ["Duplicates removed", dataset.duplicates_dropped],
-              ["Conflicting labels removed", dataset.conflicting_dropped],
-              ["Unique articles", dataset.unique_articles],
-              ["Fake", dataset.fake_articles],
-              ["Real", dataset.real_articles],
-              ["Train / test", trained[0] ? `${trained[0].metrics.train_size.toLocaleString()} / ${trained[0].metrics.test_size.toLocaleString()}` : "–"],
-            ].map(([label, value]) => (
-              <div key={label}>
-                <div className="text-sm muted">{label}</div>
-                <div className="text-xl font-semibold">
-                  {typeof value === "number" ? value.toLocaleString() : value}
+              ["ISOT (Fake.csv + True.csv)", dataset.isot],
+              ["External: WELFake articles not in ISOT", dataset.external],
+            ]
+              .filter(([, stats]) => stats)
+              .map(([title, stats]) => (
+                <div key={title} className="card">
+                  <h3 className="mb-4 font-semibold">{title}</h3>
+                  <dl className="grid grid-cols-2 gap-4">
+                    {[
+                      ["Raw articles", stats.raw_articles],
+                      ["Empty after cleaning", stats.empty_dropped ?? stats.raw_articles - stats.after_empty_removed],
+                      ["Overlap with ISOT removed", stats.isot_overlap_removed],
+                      ["Duplicates removed", stats.duplicates_dropped],
+                      ["Unique articles", stats.unique_articles],
+                      ["Fake / real", `${stats.fake_articles.toLocaleString()} / ${stats.real_articles.toLocaleString()}`],
+                    ]
+                      .filter(([, value]) => value !== undefined)
+                      .map(([label, value]) => (
+                        <div key={label}>
+                          <dt className="text-sm muted">{label}</dt>
+                          <dd className="text-xl font-semibold">
+                            {typeof value === "number" ? value.toLocaleString() : value}
+                          </dd>
+                        </div>
+                      ))}
+                  </dl>
                 </div>
-              </div>
-            ))}
+              ))}
           </div>
           <p className="mt-3 text-xs muted">
-            The leading “CITY (Reuters) –” dateline and source boilerplate (image
-            credits, “Via:” attributions, tweet embeds, the word “Reuters”) are
-            removed before training, so models cannot classify by publisher
-            formatting. See{" "}
+            Datelines and source boilerplate (image credits, share buttons,
+            “Via:” attributions, tweet embeds, author footers, outlet names such
+            as “Reuters”) are removed before training, so models cannot classify
+            by publisher formatting. See{" "}
             <Link to="/about" className="text-accent hover:underline">
               About &amp; methodology
             </Link>
