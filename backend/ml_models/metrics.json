@@ -1,0 +1,137 @@
+{
+  "models": {
+    "logistic": {
+      "display_name": "Logistic Regression",
+      "file": "logistic_regression.pkl",
+      "classifier": "LogisticRegression",
+      "train_size": 30649,
+      "test_size": 7663,
+      "training_seconds": 22.33036340000035,
+      "trained_at": "2026-12-14T20:15:51+00:00",
+      "sklearn_version": "1.10.0",
+      "accuracy": 0.980555918047762,
+      "precision": 0.9908581539368918,
+      "recall": 0.9660724554341575,
+      "f1": 0.9783083418255932,
+      "roc_auc": 0.9980308379759306,
+      "confusion_matrix": [
+        [
+          4154,
+          31
+        ],
+        [
+          118,
+          3360
+        ]
+      ],
+      "per_class": {
+        "REAL": {
+          "precision": 0.9723782771535581,
+          "recall": 0.9925925925925926,
+          "f1": 0.9823814591462694,
+          "support": 4185
+        },
+        "FAKE": {
+          "precision": 0.9908581539368918,
+          "recall": 0.9660724554341575,
+          "f1": 0.9783083418255932,
+          "support": 3478
+        }
+      },
+      "inference_ms_per_article": 0.32570709904742534
+    },
+    "svm": {
+      "display_name": "Linear SVM (calibrated)",
+      "file": "svm.pkl",
+      "classifier": "CalibratedClassifierCV",
+      "train_size": 30649,
+      "test_size": 7663,
+      "training_seconds": 23.648764500000652,
+      "trained_at": "2026-12-14T20:16:18+00:00",
+      "sklearn_version": "1.10.0",
+      "accuracy": 0.9878637609291401,
+      "precision": 0.9901534897190849,
+      "recall": 0.9830362277170788,
+      "f1": 0.9865820227961333,
+      "roc_auc": 0.9990462665822996,
+      "confusion_matrix": [
+        [
+          4151,
+          34
+        ],
+        [
+          59,
+          3419
+        ]
+      ],
+      "per_class": {
+        "REAL": {
+          "precision": 0.9859857482185274,
+          "recall": 0.9918757467144564,
+          "f1": 0.9889219773674807,
+          "support": 4185
+        },
+        "FAKE": {
+          "precision": 0.9901534897190849,
+          "recall": 0.9830362277170788,
+          "f1": 0.9865820227961333,
+          "support": 3478
+        }
+      },
+      "inference_ms_per_article": 0.3257439906042364
+    },
+    "random_forest": {
+      "display_name": "Random Forest",
+      "file": "random_forest.pkl",
+      "classifier": "RandomForestClassifier",
+      "train_size": 30649,
+      "test_size": 7663,
+      "training_seconds": 39.532913399999416,
+      "trained_at": "2026-12-14T20:17:02+00:00",
+      "sklearn_version": "1.10.0",
+      "accuracy": 0.9759885162469006,
+      "precision": 0.9919354838709677,
+      "recall": 0.9548591144335825,
+      "f1": 0.9730442426018165,
+      "roc_auc": 0.9975645858624582,
+      "confusion_matrix": [
+        [
+          4158,
+          27
+        ],
+        [
+          157,
+          3321
+        ]
+      ],
+      "per_class": {
+        "REAL": {
+          "precision": 0.9636152954808807,
+          "recall": 0.9935483870967742,
+          "f1": 0.9783529411764705,
+          "support": 4185
+        },
+        "FAKE": {
+          "precision": 0.9919354838709677,
+          "recall": 0.9548591144335825,
+          "f1": 0.9730442426018165,
+          "support": 3478
+        }
+      },
+      "inference_ms_per_article": 0.3637265692287608
+    }
+  },
+  "dataset": {
+    "raw_articles": 44898,
+    "empty_dropped": 716,
+    "conflicting_dropped": 0,
+    "duplicates_dropped": 5870,
+    "unique_articles": 38312,
+    "fake_articles": 17391,
+    "real_articles": 20921,
+    "test_size": 0.2,
+    "random_state": 42,
+    "stratified": true,
+    "positive_class": "FAKE"
+  }
+}

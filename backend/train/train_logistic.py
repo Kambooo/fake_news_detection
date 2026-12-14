@@ -4,7 +4,9 @@ from sklearn.linear_model import LogisticRegression
 
 from train.common import RANDOM_STATE, train_and_save
 
-MODEL_NAME = "logistic_regression"
+MODEL_KEY = "logistic"  # name used by the API
+MODEL_FILE = "logistic_regression"
+DISPLAY_NAME = "Logistic Regression"
 
 
 def build_classifier():
@@ -12,7 +14,7 @@ def build_classifier():
 
 
 def main(df=None):
-    return train_and_save(MODEL_NAME, build_classifier(), df)
+    return train_and_save(MODEL_KEY, MODEL_FILE, DISPLAY_NAME, build_classifier(), df)
 
 
 if __name__ == "__main__":
