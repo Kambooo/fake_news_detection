@@ -34,17 +34,10 @@ function Dashboard() {
   : [];
 
   useEffect(() => {
-    fetchStats();
+    API.get("/stats")
+      .then((response) => setStats(response.data))
+      .catch((error) => console.error(error));
   }, []);
-
-  const fetchStats = async () => {
-    try {
-      const response = await API.get("/stats");
-      setStats(response.data);
-    } catch (error) {
-      console.error(error);
-    }
-  };
 
   if (!stats) {
     return (
