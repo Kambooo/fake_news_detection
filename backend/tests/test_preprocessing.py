@@ -1,0 +1,68 @@
+import pytest
+
+from app.services.preprocessing import clean_text, strip_boilerplate, strip_dateline
+
+
+@pytest.mark.parametrize(
+    "raw, expected_start",
+    [
+        ("WASHINGTON (Reuters) - The Senate voted.", "The Senate voted."),
+        ("SEOUL/BEIJING (Reuters) - Talks resumed.", "Talks resumed."),
+        ("RIO DE JANEIRO \u2014 The Games began.", "The Games began."),
+        ("WASHINGTON \ufffd President Trump said.", "President Trump said."),
+        ("Wed, 26 Oct 2016 The FBI announced.", "The FBI announced."),
+    ],
+)
+def test_strip_dateline(raw, expected_start):
+    assert strip_dateline(raw).strip() == expected_start
+
+
+def test_dateline_only_stripped_at_start():
+    # The dateline prefix is capped at 120 characters, so a tag deep in the
+    # article body is left alone.
+    text = "The council met today and voted on the budget. " * 3 + "WASHINGTON (Reuters) - tag."
+    assert strip_dateline(text) == text
+
+
+@pytest.mark.parametrize(
+    "boilerplate",
+    [
+        "Featured image via Getty Images",
+        "Via: NYP",
+        "Read more: pjmedia",
+        "pic.twitter.com/abc123",
+        "@SomeHandle",
+        "(Reporting by Jane Doe; Editing by John Smith)",
+        "Share on Facebook Share on Twitter",
+        "This post was originally published on Example News",
+        "Follow Pam Key on Twitter",
+        "Breitbart News",
+    ],
+)
+def test_boilerplate_removed(boilerplate):
+    cleaned = clean_text(f"The council met today. {boilerplate}")
+    assert cleaned == clean_text("The council met today.")
+
+
+@pytest.mark.parametrize(
+    "prose",
+    [
+        "Police said the photo by the witness was key.",
+        "Many groups contributed to this report on climate.",
+        "The reporting by the paper was wrong.",
+    ],
+)
+def test_ordinary_prose_kept(prose):
+    assert strip_boilerplate(prose) == prose
+
+
+def test_reuters_word_removed_anywhere():
+    assert "reuters" not in clean_text("A source told Reuters on Monday.")
+
+
+def test_clean_text_normalises():
+    assert clean_text("The U.S. economy GREW 3%! See https://x.com/a") == "u economy grew see"
+
+
+def test_clean_text_empty_for_noise():
+    assert clean_text("!!! 123 ??? ...") == ""
