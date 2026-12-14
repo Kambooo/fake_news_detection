@@ -1,4 +1,10 @@
-from app.services.model_manager import get_model
+from app.services.explainer import explain
+from app.services.model_manager import (
+    MODEL_FILES,
+    MODELS,
+    ModelUnavailableError,
+    get_model,
+)
 from app.services.preprocessing import clean_text
 
 FAKE_LABEL = 1
@@ -8,19 +14,18 @@ class EmptyTextError(ValueError):
     pass
 
 
-def predict_news(text, model_name):
-    """Return {prediction, confidence, model}. Does not touch the database."""
+def _clean(text):
     cleaned = clean_text(text)
     if not cleaned:
         raise EmptyTextError(
             "The text contains no usable words after cleaning."
         )
+    return cleaned
 
-    model = get_model(model_name)
 
+def _classify(model, cleaned, model_name):
     probabilities = model.predict_proba([cleaned])[0]
-    classes = list(model.classes_)
-    fake_probability = float(probabilities[classes.index(FAKE_LABEL)])
+    fake_probability = float(probabilities[list(model.classes_).index(FAKE_LABEL)])
 
     is_fake = fake_probability >= 0.5
     confidence = fake_probability if is_fake else 1.0 - fake_probability
@@ -28,5 +33,58 @@ def predict_news(text, model_name):
     return {
         "prediction": "FAKE" if is_fake else "REAL",
         "confidence": round(confidence, 4),
+        "fake_probability": round(fake_probability, 4),
         "model": model_name,
+    }
+
+
+def predict_news(text, model_name, with_explanation=True):
+    """Classify one article with one model. Does not touch the database."""
+    cleaned = _clean(text)
+    model = get_model(model_name)
+
+    result = _classify(model, cleaned, model_name)
+    result["explanation"] = explain(model, cleaned) if with_explanation else None
+    return result
+
+
+def compare_models(text):
+    """Classify one article with every loaded model and summarise agreement."""
+    cleaned = _clean(text)
+
+    results = [
+        _classify(MODELS[name], cleaned, name)
+        for name in MODEL_FILES
+        if name in MODELS
+    ]
+    if not results:
+        raise ModelUnavailableError("No models are loaded.")
+
+    fake_votes = sum(r["prediction"] == "FAKE" for r in results)
+    real_votes = len(results) - fake_votes
+
+    if fake_votes == 0 or real_votes == 0:
+        agreement = "unanimous"
+    elif fake_votes != real_votes:
+        agreement = "majority"
+    else:
+        agreement = "split"
+
+    if fake_votes > real_votes:
+        consensus = "FAKE"
+    elif real_votes > fake_votes:
+        consensus = "REAL"
+    else:
+        consensus = None
+
+    return {
+        "results": results,
+        "agreement": agreement,
+        "consensus": consensus,
+        "fake_votes": fake_votes,
+        "real_votes": real_votes,
+        "mean_fake_probability": round(
+            sum(r["fake_probability"] for r in results) / len(results), 4
+        ),
+        "unavailable_models": [n for n in MODEL_FILES if n not in MODELS],
     }

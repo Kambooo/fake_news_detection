@@ -4,6 +4,7 @@ Each .pkl is a full sklearn Pipeline, so it carries the exact vectorizer
 fitted on its own training split (no shared/mismatched vectorizer).
 """
 
+import json
 import logging
 
 import joblib
@@ -27,8 +28,11 @@ class ModelUnavailableError(RuntimeError):
 
 
 def load_models():
+    from app.services import explainer
+
     MODELS.clear()
     LOAD_ERRORS.clear()
+    explainer._weights_cache.clear()
 
     for name, filename in MODEL_FILES.items():
         path = MODELS_DIR / filename
@@ -53,3 +57,17 @@ def get_model(name):
         reason = LOAD_ERRORS.get(name, "not loaded")
         raise ModelUnavailableError(f"Model '{name}' is unavailable ({reason}).")
     return model
+
+
+METRICS_FILE = MODELS_DIR / "metrics.json"
+
+
+def read_metrics():
+    """Test-set metrics written by train/common.py, or None if missing/invalid."""
+    try:
+        return json.loads(METRICS_FILE.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        logger.error("Could not read %s: %s", METRICS_FILE, exc)
+        return None
