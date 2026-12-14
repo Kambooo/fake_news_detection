@@ -60,14 +60,24 @@ def get_model(name):
 
 
 METRICS_FILE = MODELS_DIR / "metrics.json"
+CROSS_DATASET_FILE = MODELS_DIR / "cross_dataset.json"
+
+
+def _read_json(path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        logger.error("Could not read %s: %s", path, exc)
+        return None
 
 
 def read_metrics():
     """Test-set metrics written by train/common.py, or None if missing/invalid."""
-    try:
-        return json.loads(METRICS_FILE.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return None
-    except (OSError, ValueError) as exc:
-        logger.error("Could not read %s: %s", METRICS_FILE, exc)
-        return None
+    return _read_json(METRICS_FILE)
+
+
+def read_cross_dataset():
+    """Results of train/cross_dataset.py, or None if it has not been run."""
+    return _read_json(CROSS_DATASET_FILE)

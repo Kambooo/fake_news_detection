@@ -18,6 +18,7 @@ from app.services.model_manager import (
     MODEL_FILES,
     MODELS,
     ModelUnavailableError,
+    read_cross_dataset,
     read_metrics,
 )
 from app.services.predictor import EmptyTextError, compare_models, predict_news
@@ -71,6 +72,7 @@ def list_models():
     return {
         "metrics_available": metrics is not None,
         "dataset": (metrics or {}).get("dataset"),
+        "cross_dataset": read_cross_dataset(),
         "models": [
             {
                 "key": name,

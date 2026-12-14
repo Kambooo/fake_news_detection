@@ -27,6 +27,9 @@ function About() {
   const dataset = info?.dataset ?? {};
   const trained = (info?.models ?? []).filter((m) => m.metrics);
   const sample = trained[0]?.metrics;
+  const cross = info?.cross_dataset;
+  const crossRows = cross ? Object.values(cross.models) : [];
+  const pct = (v) => `${(v * 100).toFixed(1)}%`;
 
   return (
     <div className="page max-w-4xl">
@@ -157,6 +160,54 @@ function About() {
           )}
         </Section>
 
+        {cross && (
+          <Section title="Generalisation to other sources">
+            <p>
+              Because the ISOT test articles come from the same sources as the
+              training articles, the scores above say little about unseen sources.
+              The models are therefore also tested on{" "}
+              {cross.external_dataset.unique_articles.toLocaleString()} articles from
+              the WELFake dataset (Verma et al., 2021; Kaggle, McIntire and BuzzFeed
+              Political sources) after removing every article that also appears in
+              ISOT. Three training setups are compared, each scored on both held-out
+              test sets:
+            </p>
+            <div className="overflow-x-auto rounded-lg border border-line">
+              <table className="w-full text-sm tabular-nums">
+                <thead className="table-head">
+                  <tr>
+                    <th className="p-2">Model</th>
+                    <th className="p-2">Setup</th>
+                    <th className="p-2 text-right">Accuracy ISOT</th>
+                    <th className="p-2 text-right">Accuracy external</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {crossRows.map((m) =>
+                    Object.entries(m.setups).map(([setup, r], i) => (
+                      <tr key={`${m.display_name}-${setup}`} className="border-t border-line">
+                        <td className="p-2">{i === 0 ? m.display_name : ""}</td>
+                        <td className="p-2">{cross.setups[setup]}</td>
+                        <td className="p-2 text-right">{pct(r.test.isot.accuracy)}</td>
+                        <td className="p-2 text-right">{pct(r.test.external.accuracy)}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Trained on ISOT only, accuracy on the external articles falls to
+              roughly the level of always answering REAL. Most real articles from
+              other outlets are labelled FAKE: the models learned what Reuters
+              articles look like rather than what makes news reliable. Adding
+              external articles to the training data recovers most of the
+              external accuracy at a small cost on ISOT, but external sources not
+              represented in training would again be harder.
+            </p>
+          </Section>
+        )}
+
         <Section title="Explanations">
           <p>
             For the linear models, each word in the article contributes its TF-IDF
@@ -196,7 +247,9 @@ function About() {
             </li>
             <li>
               <strong>High test scores overstate real-world performance.</strong> The
-              test articles come from the same sources as the training articles.
+              test articles come from the same sources as the training articles; on
+              articles from other sources the accuracy is far lower (see
+              &quot;Generalisation to other sources&quot; above).
             </li>
             <li>
               <strong>Confidence is model confidence.</strong> A 95% confidence means
