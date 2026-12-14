@@ -1,5 +1,6 @@
 import { useState } from "react";
 import API from "../api";
+import Verdict from "../components/Verdict";
 import { apiErrorMessage, formatProbability, MODEL_LABELS } from "../format";
 
 const AGREEMENT_TEXT = {
@@ -10,9 +11,9 @@ const AGREEMENT_TEXT = {
 };
 
 const AGREEMENT_STYLE = {
-  unanimous: "bg-green-50 border-green-300 text-green-800",
-  majority: "bg-amber-50 border-amber-300 text-amber-800",
-  split: "bg-red-50 border-red-300 text-red-800",
+  unanimous: "bg-green-50 border-green-300 text-green-800 dark:bg-green-950/40 dark:border-green-800 dark:text-green-200",
+  majority: "bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200",
+  split: "bg-red-50 border-red-300 text-red-800 dark:bg-red-950/40 dark:border-red-800 dark:text-red-200",
 };
 
 function Compare() {
@@ -40,17 +41,17 @@ function Compare() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 p-8">
-      <div className="max-w-6xl mx-auto">
-        <h1 className="text-4xl font-bold mb-2">Compare Models</h1>
-        <p className="text-gray-600 mb-6">
+    <div className="page">
+      <div>
+        <h1 className="page-title">Compare models</h1>
+        <p className="page-subtitle">
           Run every model on the same article and see where they agree.
           Comparisons are not saved to history.
         </p>
 
-        <div className="bg-white rounded-2xl shadow p-6">
+        <div className="card">
           <textarea
-            className="w-full h-48 border border-gray-300 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="field h-48 w-full p-4"
             placeholder="Paste a news article here..."
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -59,13 +60,13 @@ function Compare() {
           <button
             onClick={runComparison}
             disabled={loading}
-            className="w-full mt-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-semibold py-3 rounded-xl transition"
+            className="btn-primary mt-4 w-full"
           >
             {loading ? "Comparing..." : "Compare All Models"}
           </button>
 
           {error && (
-            <p className="mt-4 text-red-700 whitespace-pre-line">{error}</p>
+            <p className="notice mt-4 whitespace-pre-line">{error}</p>
           )}
         </div>
 
@@ -83,30 +84,25 @@ function Compare() {
 
             <div className="mt-6 grid md:grid-cols-3 gap-6">
               {result.results.map((r) => {
-                const isFake = r.prediction === "FAKE";
                 return (
-                  <div key={r.model} className="bg-white rounded-xl shadow p-6">
+                  <div key={r.model} className="card">
                     <h2 className="text-lg font-bold mb-3">
                       {MODEL_LABELS[r.model] ?? r.model}
                     </h2>
-                    <p
-                      className={`text-3xl font-bold ${isFake ? "text-red-600" : "text-green-600"}`}
-                    >
-                      {r.prediction}
-                    </p>
+                    <Verdict value={r.prediction} size="lg" />
                     <p className="mt-2">
                       Confidence: {formatProbability(r.confidence)}
                     </p>
 
                     <div className="mt-4">
-                      <div className="flex justify-between text-xs text-gray-500 mb-1">
+                      <div className="mb-1 flex justify-between text-xs muted">
                         <span>REAL</span>
                         <span>P(FAKE) = {formatProbability(r.fake_probability)}</span>
                         <span>FAKE</span>
                       </div>
-                      <div className="relative w-full bg-gradient-to-r from-green-200 to-red-200 rounded-full h-3">
+                      <div className="relative h-3 w-full rounded-full bg-gradient-to-r from-real/40 to-fake/40">
                         <div
-                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-5 bg-slate-800 rounded"
+                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-5 rounded bg-ink ring-2 ring-surface"
                           style={{ left: `${r.fake_probability * 100}%` }}
                         />
                       </div>
@@ -117,7 +113,7 @@ function Compare() {
             </div>
 
             {result.unavailable_models.length > 0 && (
-              <p className="mt-4 text-sm text-gray-600">
+              <p className="mt-4 text-sm muted">
                 Not loaded:{" "}
                 {result.unavailable_models
                   .map((m) => MODEL_LABELS[m] ?? m)
@@ -125,7 +121,7 @@ function Compare() {
               </p>
             )}
 
-            <p className="mt-6 text-xs text-gray-500">
+            <p className="mt-6 text-xs muted">
               Model agreement is not proof: all models learned from the same
               dataset and can share the same blind spots.
             </p>
