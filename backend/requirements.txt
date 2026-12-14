@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+pandas
+numpy
+scikit-learn
+joblib
+nltk
+python-multipart
+
+torch
+transformers
+
+tensorflow
+keras
