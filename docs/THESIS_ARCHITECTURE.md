@@ -301,6 +301,7 @@ flowchart LR
 |---|---|---|
 | Backend | pytest + FastAPI `TestClient`, temporary SQLite database | Every endpoint (success, validation errors, empty-after-cleaning), history and analytics aggregation with known data, CORS, dateline and boilerplate removal, explanation signs |
 | Frontend | Vitest + Testing Library (jsdom) | Formatters, Verdict, Explanation disclaimer, chart table toggle, theme persistence, Compare page with mocked API (success and error) |
+| System | GitHub Actions + Docker Compose | Builds the full stack on every push; checks all models load, a prediction is persisted in PostgreSQL and the SPA is served |
 
 ## 12. Limitations
 

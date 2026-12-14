@@ -34,7 +34,7 @@ npm run lint      # ESLint
 npm test          # Vitest + Testing Library (jsdom); one file: npx vitest run src/format.test.js
 ```
 
-Docker: `docker compose up --build` from the repo root (postgres:17, backend on :8000, nginx frontend on :5173; `VITE_API_URL` is a frontend build arg). Docker Desktop (WSL2 backend) is installed; `docker.exe` is in `C:\Program Files\Docker\Docker\resources\bin` if not on PATH. The compose DB has no host port, so it does not clash with the local PostgreSQL service on 5432. User-facing docs: `README.md`, `docs/THESIS_ARCHITECTURE.md` (Mermaid); keep their numbers in sync with `metrics.json` after retraining.
+Docker: `docker compose up --build` from the repo root (postgres:17, backend on :8000, nginx frontend on :5173; `VITE_API_URL` is a frontend build arg). Docker Desktop (WSL2 backend) is installed; `docker.exe` is in `C:\Program Files\Docker\Docker\resources\bin` if not on PATH. The compose DB has no host port, so it does not clash with the local PostgreSQL service on 5432. CI: `.github/workflows/ci.yml` (pytest, lint + Vitest + build, then a compose smoke test). User-facing docs: `README.md`, `docs/THESIS_ARCHITECTURE.md` (Mermaid); keep their numbers in sync with `metrics.json` after retraining.
 
 ## Architecture
 
