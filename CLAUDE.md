@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Fake news classifier: a FastAPI backend (`backend/`) serves scikit-learn models trained on the `data/Fake.csv` / `data/True.csv` dataset, logs every prediction to PostgreSQL, and a React + Vite frontend (`frontend/`) shows predictions, history and stats.
+Fake news classifier: a FastAPI backend (`backend/`) serves scikit-learn models trained on ISOT (`data/Fake.csv` / `data/True.csv`) plus the non-ISOT part of WELFake, logs every prediction to PostgreSQL, and a React + Vite frontend (`frontend/`) shows predictions, history and stats.
 
 ## Commands
 
@@ -13,15 +13,16 @@ Backend (run from `backend/`; the `app.` and `train.` package imports assume it)
 ```bash
 venv\Scripts\activate                    # Python 3.13 venv in backend/venv (git-ignored)
 cp .env.example .env                     # set DATABASE_URL (required) and CORS_ORIGINS; driver is psycopg v3
-pip install -r requirements.txt          # requirements-dl.txt adds torch/tensorflow for future LSTM/BERT
-python -m train.train_all                # retrain all models on one shared split (or train.train_logistic / train_svm / train_random_forest)
-uvicorn app.main:app --reload            # API on http://127.0.0.1:8000 (frontend hardcodes this URL)
+pip install -r requirements-dev.txt      # runtime deps + pytest/httpx; requirements-dl.txt adds torch/tensorflow for future LSTM/BERT
+python -m train.train_all                # retrain all models (needs WELFake downloaded, else ISOT only)
+uvicorn app.main:app --reload            # API on http://127.0.0.1:8000
+python -m pytest                         # backend tests; one: python -m pytest tests/test_api.py::test_stats
 python test_db.py                        # check the PostgreSQL connection
 python -m data.download_welfake          # fetch WELFake (245 MB, md5-checked) into data/external/ (git-ignored)
 python -m train.cross_dataset            # cross-dataset experiment -> ml_models/cross_dataset.json (~6 min)
 ```
 
-`train_lstm.py`, `train_bert.py`, `tests/test_prediction.py` and `README.md` are empty; there is no test suite yet. Node is at `C:\Program Files\nodejs` if it is not on PATH.
+Tests use a temporary SQLite DB (`tests/conftest.py` sets `DATABASE_URL` before importing the app) and the real `.pkl` models, so no PostgreSQL is needed. `train_lstm.py` and `train_bert.py` are empty. Node is at `C:\Program Files\nodejs` if it is not on PATH.
 
 Frontend (run from `frontend/`):
 
@@ -30,21 +31,24 @@ npm install
 npm run dev       # Vite dev server
 npm run build
 npm run lint      # ESLint
+npm test          # Vitest + Testing Library (jsdom); one file: npx vitest run src/format.test.js
 ```
+
+Docker: `docker compose up --build` from the repo root (postgres:17, backend on :8000, nginx frontend on :5173; `VITE_API_URL` is a frontend build arg). Docker is not installed on this machine, so the compose setup is untested here. User-facing docs: `README.md`, `docs/THESIS_ARCHITECTURE.md` (Mermaid); keep their numbers in sync with `metrics.json` after retraining.
 
 ## Architecture
 
 **Request flow:** `POST /predict {text, model}` → schema validation (`schemas/prediction.py`: 20–50,000 chars, `model` ∈ `logistic|svm|random_forest`) → `services/predictor.predict_news` → `preprocessing.clean_text` → model pipeline `predict_proba` → route saves a `Prediction` row via the injected session → `{prediction: "FAKE"|"REAL", confidence, fake_probability, model, explanation}`. Label 1 = FAKE, 0 = REAL.
 
-- **Training** (`train/common.py`): loads both CSVs, cleans text, drops empty, conflicting-label and duplicate articles, then makes one stratified 80/20 split (`random_state=42`) used by every model. Each model is saved as an sklearn `Pipeline(tfidf, clf)` in `ml_models/<name>.pkl`, so the TF-IDF vectorizer is fitted only on that model's train split and travels with it. SVM is `CalibratedClassifierCV(LinearSVC, sigmoid)` so every model has `predict_proba`. Training also writes test-set metrics (accuracy/precision/recall/F1/ROC-AUC, confusion matrix, per-class, train time, batch inference ms) plus dataset cleaning stats to `ml_models/metrics.json`, keyed by API model name; retrain to refresh it. `ml_models/tfidf_vectorizer.pkl`, `backend/models/*.pkl` and `lstm_model.h5` are legacy and unused.
-- **Cross-dataset experiment** (`train/cross_dataset.py`): external set = WELFake minus every article whose cleaned text or normalised title is in ISOT. WELFake's docs say 0 = fake, but its labels are actually 1 = fake (verified against the ISOT overlap), same as this project. Setups A (ISOT train, = served models), B (ISOT + external train), C (external only), each scored on the ISOT and external test splits; served models are unchanged. `/models` returns it as `cross_dataset`, shown on the Models and About pages.
-- **Preprocessing** (`services/preprocessing.py`): strips the leading `CITY (Reuters) - ` dateline and source/publishing boilerplate (`BOILERPLATE_PATTERNS`: image credits like "Featured image via … Getty Images", "Via:"/"Read more:" attributions, tweet embeds and @handles, "Reporting/Editing by" credits, the word "Reuters"), each of which occurs almost only in one class of this dataset; then lowercases, removes URLs/non-letters, drops NLTK stopwords. Used identically at training and inference; changing it requires retraining.
+- **Training** (`train/common.py`): `load_training_data()` loads ISOT and the external set (`train/external.py`), each cleaned and stripped of empty, conflicting-label and duplicate articles, and splits each stratified 80/20 (`random_state=42`); models train on the concatenated train splits and are scored on the combined test set and on each test set (`by_test_set` in metrics.json, plus `training_data`). Each model is saved as an sklearn `Pipeline(tfidf, clf)` in `ml_models/<name>.pkl`, so the TF-IDF vectorizer is fitted only on that model's train split and travels with it. SVM is `CalibratedClassifierCV(LinearSVC, sigmoid)` so every model has `predict_proba`. Training also writes test-set metrics (accuracy/precision/recall/F1/ROC-AUC, confusion matrix, per-class, train time, batch inference ms) plus dataset cleaning stats to `ml_models/metrics.json`, keyed by API model name; retrain to refresh it. `ml_models/tfidf_vectorizer.pkl`, `backend/models/*.pkl` and `lstm_model.h5` are legacy and unused.
+- **Cross-dataset experiment** (`train/cross_dataset.py`): external set = WELFake minus every article whose cleaned text or normalised title is in ISOT. WELFake's docs say 0 = fake, but its labels are actually 1 = fake (verified against the ISOT overlap), same as this project. Setups A (ISOT only), B (ISOT + external, = served models), C (external only), each scored on the ISOT and external test splits. `/models` returns it as `cross_dataset`, shown on the Models and About pages.
+- **Preprocessing** (`services/preprocessing.py`): strips the leading `CITY (Reuters) - ` dateline and source/publishing boilerplate (`BOILERPLATE_PATTERNS`: image credits like "Featured image via … Getty Images", "Via:"/"Read more:" attributions, tweet embeds and @handles, "Reporting/Editing by" credits, the word "Reuters", plus WELFake markers such as NYT briefing lines, newsletter/share prompts and Breitbart footers), each of which occurs almost only in one class; then lowercases, removes URLs/non-letters, drops NLTK stopwords. Used identically at training and inference; changing it requires retraining.
 - **Models** (`services/model_manager.py`): loaded once in the FastAPI lifespan from absolute paths. A model that fails to load is skipped and its `/predict` calls return 503; `GET /health` lists loaded models and load errors.
 - **Config/DB**: `app/config.py` reads `backend/.env` (git-ignored). `database/db.py` provides `get_db()` for `Depends`; tables are created at startup (`init_db`). `SQLAlchemyError` anywhere → 503 via the handler in `main.py`.
 - **Explainability** (`services/explainer.py`): linear models → TF-IDF value × coefficient per term (signed, FAKE/REAL; calibrated SVM averages its fold estimators' coefficients); Random Forest → TF-IDF value × feature importance (no direction). Coefficients are cached per loaded model.
 - Other endpoints: `POST /compare {text}` (all loaded models + agreement; **not** saved to the DB), `GET /models` (metrics.json + load status), `GET /history?limit=` (includes `model`), `DELETE /history`, `GET /analytics?start=&end=&model=` (`routes/analytics.py`: summary, gap-filled daily FAKE/REAL counts, per-model breakdown, confidence bands; UTC dates; portable SQL only, no `date_trunc`/`floor`, so it also runs on SQLite), `GET /stats` (counts + avg confidence as a percentage), `GET /model-stats` (count per model).
 
-**Frontend:** `src/api.js` is an axios instance with base URL `http://127.0.0.1:8000`. `App.jsx` nests all pages under `components/Layout.jsx` (sidebar nav, collapsible on mobile, theme toggle). Pages in `src/pages/`: Home (predict + explanation), Compare → `/compare`, Dashboard → `/stats` + `/history?limit=5`, Analytics → `/analytics` with preset/custom date range and model filters, History → `/history`, Models → `/models`, About (methodology; its numbers come from `/models`).
+**Frontend:** `src/api.js` is an axios instance with base URL `VITE_API_URL` or `http://127.0.0.1:8000`. `App.jsx` nests all pages under `components/Layout.jsx` (sidebar nav, collapsible on mobile, theme toggle). Pages in `src/pages/`: Home (predict + explanation), Compare → `/compare`, Dashboard → `/stats` + `/history?limit=5`, Analytics → `/analytics` with preset/custom date range and model filters, History → `/history`, Models → `/models`, About (methodology; its numbers come from `/models`).
 
 - **Theme:** class-based dark mode (`@custom-variant dark` in `index.css`); `theme/ThemeProvider.jsx` toggles `<html class="dark">` and persists to `localStorage`, and an inline script in `index.html` applies it before first paint. Colours are CSS variables exposed as Tailwind colours (`bg-surface`, `text-ink`, `text-ink-2`, `border-line`, `bg-real`, `bg-fake`, `bg-accent`), so most markup needs no `dark:` variants; shared classes (`.page`, `.card`, `.field`, `.btn-primary`, `.notice`, ...) live in `@layer components`. Recharts needs hex values: `theme/tokens.js` mirrors the variables (keep both in sync) and `useChartTokens()` picks the current set.
 - **Charts** follow the dataviz palette: REAL = blue, FAKE = orange (validated colour-blind safe in both modes; red/green is avoided). Every chart sits in `ChartCard` (`components/charts.jsx`) with a legend and a "Show table" view; `components/chartUtils.jsx` has `roundedBar` (4px rounded data-end, square base) and `useAxisProps`. Verdicts render via `components/Verdict.jsx` (coloured dot + ink text, never coloured text).
