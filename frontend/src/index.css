@@ -1,1 +1,89 @@
 @import "tailwindcss";
+
+/* Class-based dark mode: <html class="dark"> (set by ThemeProvider). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Chart colours follow the dataviz reference palette:
+ * REAL = categorical slot 1 (blue), FAKE = slot 2 (orange), each with its
+ * own validated dark-mode step. Keep in sync with src/theme/tokens.js.
+ */
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --surface-2: #f3f4f6;
+  --ink: #191919;
+  --ink-2: #666666;
+  --line: #e7e7e7;
+  --real: #257de0;
+  --fake: #f47230;
+  --accent: #2370cd;
+}
+
+.dark {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface: #191919;
+  --surface-2: #232323;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --line: #303030;
+  --real: #338ced;
+  --fake: #e76624;
+  --accent: #338ced;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-line: var(--line);
+  --color-real: var(--real);
+  --color-fake: var(--fake);
+  --color-accent: var(--accent);
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@layer components {
+  .page {
+    @apply mx-auto w-full max-w-7xl p-6 md:p-8;
+  }
+  .page-title {
+    @apply mb-2 text-3xl font-bold md:text-4xl;
+  }
+  .page-subtitle {
+    @apply mb-8 text-ink-2;
+  }
+  .card {
+    @apply rounded-xl border border-line bg-surface p-6 shadow-sm;
+  }
+  .muted {
+    @apply text-ink-2;
+  }
+  .field {
+    @apply rounded-lg border border-line bg-surface px-3 py-2 text-ink focus:outline-none focus:ring-2 focus:ring-accent;
+  }
+  .btn-primary {
+    @apply rounded-xl bg-accent px-4 py-3 font-semibold text-white transition hover:opacity-90 disabled:opacity-60;
+  }
+  .btn-secondary {
+    @apply rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium text-ink transition hover:bg-surface-2;
+  }
+  .btn-danger {
+    @apply rounded-lg bg-red-600 px-4 py-2 font-medium text-white transition hover:bg-red-700;
+  }
+  .table-head {
+    @apply bg-surface-2 text-left text-sm font-semibold text-ink-2;
+  }
+  .notice {
+    @apply rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200;
+  }
+}
