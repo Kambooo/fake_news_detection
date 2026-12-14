@@ -5,17 +5,10 @@ function History() {
   const [history, setHistory] = useState([]);
 
   useEffect(() => {
-    loadHistory();
+    API.get("/history")
+      .then((response) => setHistory(response.data))
+      .catch((error) => console.error(error));
   }, []);
-
-  const loadHistory = async () => {
-    try {
-      const response = await API.get("/history");
-      setHistory(response.data);
-    } catch (error) {
-      console.error(error);
-    }
-  };
 
   const clearHistory = async () => {
     const confirmed = window.confirm(

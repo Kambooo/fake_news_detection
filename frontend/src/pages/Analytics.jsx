@@ -15,16 +15,10 @@ function Analytics() {
   const [data, setData] = useState([]);
 
   useEffect(() => {
-    loadAnalytics();
+    API.get("/model-stats")
+      .then((response) => setData(response.data))
+      .catch((error) => console.error(error));
   }, []);
-
-  const loadAnalytics = async () => {
-
-    const response =
-      await API.get("/model-stats");
-
-    setData(response.data);
-  };
 
   return (
     <div className="p-8">
