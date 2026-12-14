@@ -4,7 +4,9 @@ from sklearn.ensemble import RandomForestClassifier
 
 from train.common import RANDOM_STATE, train_and_save
 
-MODEL_NAME = "random_forest"
+MODEL_KEY = "random_forest"  # name used by the API
+MODEL_FILE = "random_forest"
+DISPLAY_NAME = "Random Forest"
 
 
 def build_classifier():
@@ -16,7 +18,7 @@ def build_classifier():
 
 
 def main(df=None):
-    return train_and_save(MODEL_NAME, build_classifier(), df)
+    return train_and_save(MODEL_KEY, MODEL_FILE, DISPLAY_NAME, build_classifier(), df)
 
 
 if __name__ == "__main__":

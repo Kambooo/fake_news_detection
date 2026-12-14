@@ -9,7 +9,9 @@ from sklearn.svm import LinearSVC
 
 from train.common import RANDOM_STATE, train_and_save
 
-MODEL_NAME = "svm"
+MODEL_KEY = "svm"  # name used by the API
+MODEL_FILE = "svm"
+DISPLAY_NAME = "Linear SVM (calibrated)"
 
 
 def build_classifier():
@@ -21,7 +23,7 @@ def build_classifier():
 
 
 def main(df=None):
-    return train_and_save(MODEL_NAME, build_classifier(), df)
+    return train_and_save(MODEL_KEY, MODEL_FILE, DISPLAY_NAME, build_classifier(), df)
 
 
 if __name__ == "__main__":
