@@ -1,120 +1,92 @@
 import { useEffect, useState } from "react";
+
 import API from "../api";
+import Verdict from "../components/Verdict";
+import { apiErrorMessage, formatProbability, MODEL_LABELS } from "../format";
 
 function History() {
-  const [history, setHistory] = useState([]);
+  const [history, setHistory] = useState(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     API.get("/history")
       .then((response) => setHistory(response.data))
-      .catch((error) => console.error(error));
+      .catch((err) => {
+        console.error(err);
+        setError(apiErrorMessage(err, "Could not load history. Is the backend running?"));
+      });
   }, []);
 
   const clearHistory = async () => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete all history?"
-    );
-
-    if (!confirmed) return;
+    if (!window.confirm("Are you sure you want to delete all history?")) return;
 
     try {
       await API.delete("/history");
       setHistory([]);
-    } catch (error) {
-      console.error(error);
+    } catch (err) {
+      console.error(err);
+      alert(apiErrorMessage(err, "Could not clear history."));
     }
   };
 
-  if (history.length === 0) {
-    return (
-      <div className="min-h-screen bg-slate-100 p-8">
-        <div className="max-w-6xl mx-auto bg-white rounded-xl shadow-lg p-6">
-          <h1 className="text-4xl font-bold mb-6">
-            Prediction History
-          </h1>
-
-          <button
-            onClick={clearHistory}
-            className="mb-6 bg-red-600 text-white px-4 py-2 rounded-lg"
-          >
-            Clear History
-          </button>
-
-          <p className="text-gray-500">
-            No predictions yet.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-slate-100 p-8">
-      <div className="max-w-6xl mx-auto bg-white rounded-xl shadow-lg p-6">
-
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-4xl font-bold">
-            Prediction History
-          </h1>
-
-          <button
-            onClick={clearHistory}
-            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg"
-          >
-            Clear History
-          </button>
+    <div className="page">
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="page-title">Prediction History</h1>
+          <p className="muted">The 100 most recent saved predictions.</p>
         </div>
-
-        <table className="w-full overflow-hidden rounded-xl">
-
-          <thead>
-            <tr className="bg-slate-800 text-white">
-              <th className="border p-3">Article</th>
-              <th className="border p-3">Prediction</th>
-              <th className="border p-3">Confidence</th>
-              <th className="border p-3">Date</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {history.map((item) => (
-              <tr key={item.id}>
-
-                <td className="border p-3 max-w-xs">
-                  <div className="truncate">
-                    {item.article}
-                  </div>
-                </td>
-
-                <td className="border p-3">
-                  <span
-                    className={`px-3 py-1 rounded-full font-bold ${
-                      item.prediction === "FAKE"
-                        ? "bg-red-100 text-red-700"
-                        : "bg-green-100 text-green-700"
-                    }`}
-                  >
-                    {item.prediction}
-                  </span>
-                </td>
-
-                <td className="border p-3">
-                  <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full">
-                    {(item.confidence * 100).toFixed(2)}%
-                  </span>
-                </td>
-
-                <td className="border p-3">
-                  {new Date(item.created_at).toLocaleString()}
-                </td>
-
-              </tr>
-            ))}
-          </tbody>
-
-        </table>
-
+        {history?.length > 0 && (
+          <button onClick={clearHistory} className="btn-danger">
+            Clear history
+          </button>
+        )}
       </div>
+
+      {error ? (
+        <p className="notice whitespace-pre-line">{error}</p>
+      ) : !history ? (
+        <p className="muted">Loading…</p>
+      ) : history.length === 0 ? (
+        <div className="card muted">No predictions yet.</div>
+      ) : (
+        <div className="card overflow-x-auto p-0">
+          <table className="w-full text-sm">
+            <thead className="table-head">
+              <tr>
+                <th className="p-3">Article</th>
+                <th className="p-3">Verdict</th>
+                <th className="p-3">Model</th>
+                <th className="p-3 text-right">Confidence</th>
+                <th className="p-3">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {history.map((item) => (
+                <tr key={item.id} className="border-t border-line">
+                  <td className="max-w-md p-3">
+                    <div className="truncate" title={item.article}>
+                      {item.article}
+                    </div>
+                  </td>
+                  <td className="p-3">
+                    <Verdict value={item.prediction} />
+                  </td>
+                  <td className="whitespace-nowrap p-3 muted">
+                    {MODEL_LABELS[item.model] ?? item.model ?? "–"}
+                  </td>
+                  <td className="p-3 text-right tabular-nums">
+                    {formatProbability(item.confidence)}
+                  </td>
+                  <td className="whitespace-nowrap p-3 muted">
+                    {new Date(`${item.created_at}Z`).toLocaleString()}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

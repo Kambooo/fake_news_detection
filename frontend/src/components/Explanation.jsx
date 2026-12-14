@@ -12,7 +12,7 @@ function TermList({ title, terms, colorClass }) {
             <span className="w-36 truncate" title={t.term}>
               {t.term}
             </span>
-            <div className="flex-1 bg-gray-100 rounded h-3">
+            <div className="h-3 flex-1 rounded bg-surface-2">
               <div
                 className={`h-3 rounded ${colorClass.bar}`}
                 style={{ width: `${(Math.abs(t.weight) / max) * 100}%` }}
@@ -31,16 +31,16 @@ function Explanation({ explanation }) {
   const { directional, terms } = explanation;
 
   return (
-    <div className="mt-6 border-t pt-6">
+    <div className="mt-6 border-t border-line pt-6">
       <h3 className="text-xl font-bold mb-1">Why this result?</h3>
-      <p className="text-sm text-gray-600 mb-4">
+      <p className="mb-4 text-sm muted">
         {directional
           ? "Terms in this article that pushed the model towards each label (TF-IDF weight × model coefficient)."
           : "Terms in this article the Random Forest relied on most (TF-IDF weight × feature importance). This model does not say which label a term points to."}
       </p>
 
       {terms.length === 0 ? (
-        <p className="text-sm text-gray-500">
+        <p className="text-sm muted">
           None of the article's words are in the model's vocabulary.
         </p>
       ) : directional ? (
@@ -48,23 +48,23 @@ function Explanation({ explanation }) {
           <TermList
             title="Towards FAKE"
             terms={terms.filter((t) => t.direction === "FAKE")}
-            colorClass={{ text: "text-red-600", bar: "bg-red-400" }}
+            colorClass={{ text: "text-ink", bar: "bg-fake" }}
           />
           <TermList
             title="Towards REAL"
             terms={terms.filter((t) => t.direction === "REAL")}
-            colorClass={{ text: "text-green-600", bar: "bg-green-400" }}
+            colorClass={{ text: "text-ink", bar: "bg-real" }}
           />
         </div>
       ) : (
         <TermList
           title="Most influential terms"
           terms={terms}
-          colorClass={{ text: "text-slate-700", bar: "bg-slate-400" }}
+          colorClass={{ text: "text-ink", bar: "bg-ink-2" }}
         />
       )}
 
-      <p className="mt-4 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+      <p className="notice mt-4 text-xs">
         These terms are statistical signals the model learned from its
         training dataset, not evidence about whether the article is true.
         The result is not a fact-check: verify claims with reliable sources.

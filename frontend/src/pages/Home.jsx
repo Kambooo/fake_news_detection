@@ -1,6 +1,8 @@
 import { useState } from "react";
+
 import API from "../api";
 import Explanation from "../components/Explanation";
+import Verdict from "../components/Verdict";
 import { apiErrorMessage, formatProbability, MODEL_LABELS } from "../format";
 
 function Home() {
@@ -8,122 +10,95 @@ function Home() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [model, setModel] = useState("logistic");
+  const [error, setError] = useState("");
 
   const analyzeNews = async () => {
     if (!text.trim()) return;
 
     setLoading(true);
+    setError("");
 
     try {
-      const response = await API.post("/predict", {
-        text,
-        model
-      });
-
+      const response = await API.post("/predict", { text, model });
       setResult(response.data);
-    } catch (error) {
-      console.error(error);
-      alert(apiErrorMessage(error, "Prediction failed. Is the backend running?"));
+    } catch (err) {
+      console.error(err);
+      setResult(null);
+      setError(apiErrorMessage(err, "Prediction failed. Is the backend running?"));
     } finally {
       setLoading(false);
     }
   };
 
+  const isFake = result?.prediction === "FAKE";
+
   return (
-    <div className="min-h-screen bg-slate-100 flex justify-center items-center p-6">
-      <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-4xl">
+    <div className="page max-w-4xl">
+      <h1 className="page-title">Analyze an article</h1>
+      <p className="page-subtitle">
+        Paste a news article and pick a model. The result is a statistical
+        estimate based on writing patterns, not a fact-check.
+      </p>
 
-        <h1 className="text-4xl font-bold text-center mb-6">
-          Fake News Detector
-        </h1>
-
-        <select
+      <div className="card">
+        <label className="mb-4 block text-sm muted">
+          Model
+          <select
             value={model}
-            onChange={(e) =>
-                setModel(e.target.value)
-            }
-            className="border rounded-lg p-2"
-        >
-
-            <option value="logistic">
-                Logistic Regression
-            </option>
-
-            <option value="svm">
-                SVM
-            </option>
-
-            <option value="random_forest">
-                Random Forest
-            </option>
-
-        </select>
+            onChange={(e) => setModel(e.target.value)}
+            className="field mt-1 block"
+          >
+            {Object.entries(MODEL_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <textarea
-          className="w-full h-64 border border-gray-300 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="field h-64 w-full p-4"
           placeholder="Paste a news article here..."
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
 
-        <button
-          onClick={analyzeNews}
-          className="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-xl transition"
-        >
-          Analyze Article
+        <button onClick={analyzeNews} disabled={loading} className="btn-primary mt-4 w-full">
+          {loading ? "Analyzing…" : "Analyze article"}
         </button>
 
-        {loading && (
-          <div className="text-center mt-6">
-            <p className="text-lg">Analyzing...</p>
-          </div>
-        )}
-
-        {result && (
-          <div className="mt-8 border rounded-xl p-6">
-
-            <h2 className="text-2xl font-bold mb-4">
-              Result
-            </h2>
-
-            <p className="mb-4 text-gray-600">
-                Model Used:
-                <strong> {MODEL_LABELS[result.model] ?? result.model}</strong>
-            </p>
-
-            <p
-              className={`text-3xl font-bold ${
-                result.prediction === "FAKE"
-                  ? "text-red-600"
-                  : "text-green-600"
-              }`}
-            >
-              {result.prediction}
-            </p>
-
-            <p className="mt-3 text-lg">
-              Confidence: {formatProbability(result.confidence)}
-            </p>
-
-            <div className="mt-4 w-full bg-gray-200 rounded-full h-4">
-              <div
-                className={`h-4 rounded-full ${
-                  result.prediction === "FAKE"
-                    ? "bg-red-500"
-                    : "bg-green-500"
-                }`}
-                style={{
-                  width: `${result.confidence * 100}%`,
-                }}
-              />
-            </div>
-
-            <Explanation explanation={result.explanation} />
-
-          </div>
-        )}
-
+        {error && <p className="notice mt-4 whitespace-pre-line">{error}</p>}
       </div>
+
+      {result && (
+        <div className="card mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-sm muted">
+                {MODEL_LABELS[result.model] ?? result.model} says
+              </p>
+              <div className="mt-2">
+                <Verdict value={result.prediction} size="lg" />
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-sm muted">Confidence</p>
+              <p className="text-3xl font-semibold tabular-nums">
+                {formatProbability(result.confidence)}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 h-3 w-full rounded-full bg-surface-2">
+            <div
+              className={`h-3 rounded-full ${isFake ? "bg-fake" : "bg-real"}`}
+              style={{ width: `${result.confidence * 100}%` }}
+            />
+          </div>
+
+          <Explanation explanation={result.explanation} />
+        </div>
+      )}
     </div>
   );
 }
