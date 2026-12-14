@@ -1,5 +1,7 @@
 # Fake News Detection
 
+[![CI](https://github.com/kambooo/fake_news_detection/actions/workflows/ci.yml/badge.svg)](https://github.com/kambooo/fake_news_detection/actions/workflows/ci.yml)
+
 A web application that classifies English news articles as **FAKE** or **REAL** using classical machine-learning models (TF-IDF + Logistic Regression, calibrated Linear SVM, Random Forest). It explains each prediction with the terms that pushed the model, compares all models on one article, logs every prediction to PostgreSQL and shows analytics over that history.
 
 > The models learn the **writing style** of their training data, not facts. A prediction is a statistical signal, not a fact check.
@@ -97,6 +99,8 @@ cd backend && python -m pytest     # API, preprocessing and explainer tests (tem
 cd frontend && npm test            # Vitest + Testing Library
 cd frontend && npm run lint
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and the build on every push and pull request, then builds the Docker Compose stack and checks that the models load, a prediction is saved to PostgreSQL and the frontend is served.
 
 ## API
 
