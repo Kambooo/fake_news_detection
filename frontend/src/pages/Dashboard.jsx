@@ -1,197 +1,133 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+
 import API from "../api";
+import { StatTile } from "../components/charts";
+import Verdict from "../components/Verdict";
+import { apiErrorMessage, formatProbability, MODEL_LABELS } from "../format";
 
-import {
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
-  ResponsiveContainer
-} from "recharts";
+/** Two-part share as one 100% bar: clearer than a pie for FAKE vs REAL. */
+function ShareBar({ fake, real }) {
+  const total = fake + real;
+  const fakePct = total ? (fake / total) * 100 : 0;
+  const realPct = total ? 100 - fakePct : 0;
 
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis
-} from "recharts";
+  return (
+    <div>
+      <div className="flex h-6 w-full gap-0.5 overflow-hidden rounded-md bg-surface-2">
+        {realPct > 0 && (
+          <div className="h-full bg-real" style={{ width: `${realPct}%` }} />
+        )}
+        {fakePct > 0 && (
+          <div className="h-full bg-fake" style={{ width: `${fakePct}%` }} />
+        )}
+      </div>
+      <div className="mt-3 flex justify-between text-sm">
+        <span className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded-sm bg-real" aria-hidden="true" />
+          REAL <strong className="tabular-nums">{real.toLocaleString()}</strong>
+          <span className="muted">({realPct.toFixed(1)}%)</span>
+        </span>
+        <span className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded-sm bg-fake" aria-hidden="true" />
+          FAKE <strong className="tabular-nums">{fake.toLocaleString()}</strong>
+          <span className="muted">({fakePct.toFixed(1)}%)</span>
+        </span>
+      </div>
+    </div>
+  );
+}
 
 function Dashboard() {
-
   const [stats, setStats] = useState(null);
-
-  const chartData = stats
-  ? [
-      {
-        name: "Fake",
-        value: stats.fake_count
-      },
-      {
-        name: "Real",
-        value: stats.real_count
-      }
-    ]
-  : [];
+  const [recent, setRecent] = useState([]);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    API.get("/stats")
-      .then((response) => setStats(response.data))
-      .catch((error) => console.error(error));
+    Promise.all([API.get("/stats"), API.get("/history", { params: { limit: 5 } })])
+      .then(([statsResponse, historyResponse]) => {
+        setStats(statsResponse.data);
+        setRecent(historyResponse.data);
+      })
+      .catch((err) => {
+        console.error(err);
+        setError(apiErrorMessage(err, "Could not load the dashboard. Is the backend running?"));
+      });
   }, []);
 
-  if (!stats) {
+  if (error) {
     return (
-      <div className="p-8">
-        Loading...
+      <div className="page">
+        <p className="notice whitespace-pre-line">{error}</p>
       </div>
     );
   }
 
-return (
-  <div className="p-8">
+  if (!stats) {
+    return <div className="page muted">Loading…</div>;
+  }
 
-    <h1 className="text-4xl font-bold mb-8">
-      Dashboard
-    </h1>
+  return (
+    <div className="page">
+      <h1 className="page-title">Dashboard</h1>
+      <p className="page-subtitle">
+        Overview of every saved prediction.{" "}
+        <Link to="/analytics" className="text-accent underline-offset-2 hover:underline">
+          Filter by date and model in Analytics →
+        </Link>
+      </p>
 
-    {!stats ? (
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatTile label="Total predictions" value={stats.total_predictions.toLocaleString()} />
+        <StatTile label="Labelled FAKE" value={stats.fake_count.toLocaleString()} />
+        <StatTile label="Labelled REAL" value={stats.real_count.toLocaleString()} />
+        <StatTile
+          label="Average confidence"
+          value={stats.total_predictions ? `${stats.avg_confidence.toFixed(1)}%` : "–"}
+        />
+      </div>
 
-      <p>Loading...</p>
+      <section className="card mt-6">
+        <h2 className="mb-4 text-lg font-semibold">FAKE vs REAL</h2>
+        {stats.total_predictions ? (
+          <ShareBar fake={stats.fake_count} real={stats.real_count} />
+        ) : (
+          <p className="muted">
+            No predictions yet. <Link to="/" className="text-accent hover:underline">Analyze an article</Link> to get started.
+          </p>
+        )}
+      </section>
 
-    ) : (
-
-      <>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-
-          <div className="bg-white shadow rounded-xl p-6">
-
-            <h2 className="text-lg text-gray-500">
-              Total Predictions
-            </h2>
-
-            <p className="text-4xl font-bold mt-2">
-              {stats.total_predictions}
-            </p>
-
-          </div>
-
-          <div className="bg-white shadow rounded-xl p-6">
-
-            <h2 className="text-lg text-gray-500">
-              Fake News
-            </h2>
-
-            <p className="text-4xl font-bold text-red-600 mt-2">
-              {stats.fake_count}
-            </p>
-
-          </div>
-
-          <div className="bg-white shadow rounded-xl p-6">
-
-            <h2 className="text-lg text-gray-500">
-              Real News
-            </h2>
-
-            <p className="text-4xl font-bold text-green-600 mt-2">
-              {stats.real_count}
-            </p>
-
-          </div>
-
-          <div className="bg-white shadow rounded-xl p-6">
-
-            <h2 className="text-lg text-gray-500">
-                Avg Confidence
-            </h2>
-
-            <p className="text-4xl font-bold text-blue-600 mt-2">
-                {stats.avg_confidence}%
-            </p>
-
-          </div>
-
+      <section className="card mt-6">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Recent predictions</h2>
+          <Link to="/history" className="text-sm text-accent hover:underline">
+            View all →
+          </Link>
         </div>
-
-        <div className="mt-10 bg-white p-6 rounded-xl shadow">
-
-          <h2 className="text-2xl font-bold mb-6">
-            Fake vs Real Distribution
-          </h2>
-
-          <ResponsiveContainer
-            width="100%"
-            height={400}
-          >
-            <PieChart>
-
-              <Pie
-                data={chartData}
-                dataKey="value"
-                nameKey="name"
-                outerRadius={130}
-                label
-              >
-
-                <Cell fill="#ef4444" />
-
-                <Cell fill="#22c55e" />
-
-              </Pie>
-
-              <Tooltip />
-
-            </PieChart>
-
-            <div className="mt-10 bg-white p-6 rounded-xl shadow">
-
-                <h2 className="text-2xl font-bold mb-6">
-                    Prediction Counts
-                </h2>
-
-                 <ResponsiveContainer
-                    width="100%"
-                    height={300}
-                 >
-
-                    <BarChart
-                      data={[
-                        {
-                          name: "Fake",
-                          count: stats.fake_count
-                        },
-                        {
-                          name: "Real",
-                          count: stats.real_count
-                        }
-                      ]}
-                    >
-
-                      <XAxis dataKey="name" />
-
-                      <YAxis />
-
-                      <Tooltip />
-
-                      <Bar
-                        dataKey="count"
-                      />
-
-                    </BarChart>
-
-                  </ResponsiveContainer>
-
-                </div>
-
-          </ResponsiveContainer>
-
-        </div>
-
-      </>
-    )}
-
-  </div>
-);
+        {recent.length === 0 ? (
+          <p className="muted">Nothing here yet.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {recent.map((item) => (
+              <li key={item.id} className="flex items-center gap-4 py-3">
+                <Verdict value={item.prediction} />
+                <p className="min-w-0 flex-1 truncate" title={item.article}>
+                  {item.article}
+                </p>
+                <span className="hidden text-sm muted sm:inline">
+                  {MODEL_LABELS[item.model] ?? item.model}
+                </span>
+                <span className="text-sm tabular-nums muted">
+                  {formatProbability(item.confidence)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
 }
 
 export default Dashboard;
