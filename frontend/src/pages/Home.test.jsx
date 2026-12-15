@@ -3,11 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import API from "../api";
-import { apiError } from "../test/fixtures";
+import { apiError, HEALTH } from "../test/fixtures";
 import { renderWithProviders } from "../test/render";
 import Home from "./Home";
 
-vi.mock("../api", () => ({ default: { post: vi.fn() } }));
+vi.mock("../api", () => ({ default: { post: vi.fn(), get: vi.fn() } }));
 
 const ARTICLE = "The Senate voted on Tuesday to approve the spending bill.";
 
@@ -20,6 +20,14 @@ async function analyze(model) {
 describe("Prediction workflow", () => {
   beforeEach(() => {
     vi.mocked(API.post).mockReset();
+    vi.mocked(API.get).mockReset().mockResolvedValue({ data: HEALTH });
+  });
+
+  it("offers only the models the API has loaded", async () => {
+    renderWithProviders(<Home />);
+    const option = await screen.findByRole("option", { name: "DistilBERT (not available)" });
+    expect(option).toBeDisabled();
+    expect(screen.getByRole("option", { name: "Logistic Regression" })).toBeEnabled();
   });
 
   it("sends the article and chosen model, then shows the result", async () => {

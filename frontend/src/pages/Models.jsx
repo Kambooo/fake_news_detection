@@ -109,6 +109,7 @@ function Models() {
       value: pick(metrics),
     }));
   const percent = (v) => formatMetric(v, 1);
+  const gpuModels = trained.filter((m) => m.metrics.device && m.metrics.device !== "CPU");
   const best = trained.length
     ? trained.reduce((a, b) => (b.metrics.f1 > a.metrics.f1 ? b : a)).key
     : null;
@@ -195,7 +196,7 @@ function Models() {
                         <span className="text-green-700 dark:text-green-400">loaded</span>
                       ) : (
                         <span className="text-red-700 dark:text-red-400" title={load_error ?? ""}>
-                          not loaded
+                          {key === "distilbert" ? "not installed" : "not loaded"}
                         </span>
                       )}
                     </td>
@@ -250,18 +251,27 @@ function Models() {
                 rows={rowsFor((m) => m.inference_ms_per_article)}
                 format={(v) => `${v.toFixed(3)} ms`}
               />
+              {gpuModels.length > 0 && (
+                <p className="text-xs muted">
+                  {gpuModels.map((m) => m.metrics.display_name).join(", ")}: trained and timed on a
+                  GPU ({gpuModels[0].metrics.device}); the TF-IDF models on the CPU. Times are not
+                  directly comparable.
+                </p>
+              )}
             </div>
           </div>
 
           <h2 className="text-2xl font-bold mb-4">Confusion matrices</h2>
-          <div className="grid gap-6 mb-8 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-6 mb-8 md:grid-cols-2 xl:grid-cols-3">
             {trained.map(({ key, metrics }) => (
               <div key={key} className="card">
                 <h3 className="font-semibold mb-4">{metrics.display_name}</h3>
                 <ConfusionMatrix matrix={metrics.confusion_matrix} />
                 <p className="mt-3 text-xs muted">
-                  Trained {new Date(metrics.trained_at).toLocaleString()} ·
-                  scikit-learn {metrics.sklearn_version}
+                  Trained {new Date(metrics.trained_at).toLocaleString()} ·{" "}
+                  {metrics.sklearn_version
+                    ? `scikit-learn ${metrics.sklearn_version}`
+                    : `fine-tuned on ${metrics.device}`}
                 </p>
               </div>
             ))}

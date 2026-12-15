@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import API from "../api";
 import Explanation from "../components/Explanation";
+import ModelSelect from "../components/ModelSelect";
 import Verdict from "../components/Verdict";
 import { apiErrorMessage, formatMs, formatProbability, MODEL_LABELS } from "../format";
 
@@ -42,20 +43,12 @@ function Home() {
       </p>
 
       <div className="card">
-        <label className="mb-4 block text-sm muted">
-          Model
-          <select
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            className="field mt-1 block"
-          >
-            {Object.entries(MODEL_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <ModelSelect
+          id="predict-model"
+          value={model}
+          onChange={setModel}
+          className="mb-4 block text-sm muted"
+        />
 
         <textarea
           className="field h-64 w-full p-4"

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import API from "../api";
 import Explanation from "../components/Explanation";
 import HighlightedText from "../components/HighlightedText";
+import ModelSelect from "../components/ModelSelect";
 import { SkeletonCard } from "../components/Skeleton";
 import TermList from "../components/TermList";
 import Verdict from "../components/Verdict";
@@ -20,21 +21,6 @@ const METHOD_TEXT = {
   random_forest:
     "The Random Forest has no per-term direction. Importance measures how much a term helped the 200 trees split the training articles, towards either label.",
 };
-
-function ModelSelect({ value, onChange, id }) {
-  return (
-    <label className="text-sm muted" htmlFor={id}>
-      Model
-      <select id={id} className="field mt-1 block" value={value} onChange={(e) => onChange(e.target.value)}>
-        {Object.entries(MODEL_LABELS).map(([key, label]) => (
-          <option key={key} value={key}>
-            {label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
 
 function ArticleExplainer() {
   const [text, setText] = useState("");
@@ -146,7 +132,11 @@ function GlobalFeatures() {
         different scales for different models, so compare the order of terms, not the numbers.
       </p>
 
-      <ModelSelect id="global-model" value={model} onChange={setModel} />
+      <ModelSelect id="global-model" value={model} onChange={setModel} exclude={["distilbert"]} />
+      <p className="mt-2 text-xs muted">
+        DistilBERT has no fixed weight per word (a word&apos;s effect depends on its context), so it
+        is explained per article only.
+      </p>
       <p className="mt-3 text-sm">{METHOD_TEXT[model]}</p>
 
       {current?.error ? (

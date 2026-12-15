@@ -1,22 +1,31 @@
 import TermList from "./TermList";
 
+const METHOD_NOTE = {
+  linear_contribution:
+    "Terms in this article that pushed the model towards each label (TF-IDF weight × the model's weight for the term).",
+  importance_weighted:
+    "Terms in this article the Random Forest relied on most (TF-IDF weight × feature importance). This model does not say which label a term points to.",
+  gradient_x_input:
+    "Words that pushed DistilBERT towards each label (gradient × input, summed per word; an approximation). DistilBERT reads only about the first 200 words of an article.",
+};
+
 function Explanation({ explanation, title = "Why this result?" }) {
   if (!explanation) return null;
 
-  const { directional, terms } = explanation;
+  const { directional, terms, method } = explanation;
 
   return (
     <div className="mt-6 border-t border-line pt-6">
       <h3 className="text-xl font-bold mb-1">{title}</h3>
       <p className="mb-4 text-sm muted">
-        {directional
-          ? "Terms in this article that pushed the model towards each label (TF-IDF weight × the model's weight for the term)."
-          : "Terms in this article the Random Forest relied on most (TF-IDF weight × feature importance). This model does not say which label a term points to."}
+        {METHOD_NOTE[method] ?? METHOD_NOTE[directional ? "linear_contribution" : "importance_weighted"]}
       </p>
 
       {terms.length === 0 ? (
         <p className="text-sm muted">
-          None of the article's words are in the model's vocabulary.
+          {method === "gradient_x_input"
+            ? "No content words stood out for this article."
+            : "None of the article's words are in the model's vocabulary."}
         </p>
       ) : directional ? (
         <div className="grid md:grid-cols-2 gap-6">
