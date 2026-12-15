@@ -4,7 +4,7 @@ The backend is a FastAPI service. When it is running, interactive documentation 
 
 - Base URL: `http://127.0.0.1:8000` (local) or `http://localhost:8000` (Docker).
 - Requests and responses are JSON. Timestamps are UTC without a time-zone suffix (`2026-12-15T00:57:45.686452`).
-- `model` is one of `logistic`, `svm`, `random_forest`, `naive_bayes`.
+- `model` is one of `logistic`, `svm`, `random_forest`, `naive_bayes`, `distilbert`. DistilBERT is optional: where PyTorch or its weights are not installed (for example in Docker), requests for it return `503`.
 - Article text must be 20–50,000 characters after trimming whitespace.
 - There is no authentication: the system is a single-user prototype. CORS only admits the origins in `CORS_ORIGINS`.
 
@@ -33,7 +33,8 @@ The backend is a FastAPI service. When it is running, interactive documentation 
 | 422 | Invalid input (validation) | `{"detail": [{"loc": ["body", "text"], "msg": "Value error, Text must be at least 20 characters.", …}]}` |
 | 422 | Text has no words left after cleaning | `{"detail": "The text contains no usable words after cleaning."}` |
 | 404 | Unknown prediction id | `{"detail": "Prediction not found."}` |
-| 503 | The requested model failed to load | `{"detail": "Model 'svm' is unavailable (…)."}` |
+| 404 | Global term weights requested for DistilBERT | `{"detail": "This model has no global term weights; explain an article instead."}` |
+| 503 | The requested model failed to load or is not installed | `{"detail": "Model 'svm' is unavailable (…)."}` |
 | 503 | Database unreachable or failing | `{"detail": "Database unavailable. Please try again later."}` |
 | 500 | Any other error | `{"detail": "Internal server error."}` |
 
@@ -77,6 +78,25 @@ Response `200`:
 - `fake_probability` is the model's calibrated probability of FAKE; `confidence` is the probability of the predicted label, `max(p, 1 − p)`.
 - `processing_ms` covers text cleaning, TF-IDF and the classifier (not the explanation or the database write).
 - `explanation.terms` lists up to 10 terms per direction. For the Random Forest `method` is `importance_weighted`, `directional` is `false` and `direction` is `null`.
+- For DistilBERT, `method` is `gradient_x_input`: each weight is the gradient of (FAKE logit − REAL logit) times the input embedding, summed over the word's tokens. The weights are approximate and on a different scale from the TF-IDF models. `processing_ms` again excludes the explanation. Example with `"model": "distilbert"` for the article "The president announced on Tuesday that the government will expand its infrastructure program, officials said. …" (a second request, after the model had warmed up):
+
+```json
+{
+  "prediction": "REAL", "confidence": 0.9928, "fake_probability": 0.0072, "model": "distilbert", "processing_ms": 7.04,
+  "explanation": {
+    "method": "gradient_x_input",
+    "directional": true,
+    "terms": [
+      { "term": "congress", "weight": 0.07095, "direction": "FAKE" },
+      { "term": "transport", "weight": 0.01645, "direction": "FAKE" },
+      …
+      { "term": "tuesday", "weight": -0.05604, "direction": "REAL" },
+      { "term": "president", "weight": -0.01802, "direction": "REAL" },
+      …
+    ]
+  }
+}
+```
 
 ## POST /compare
 
@@ -104,7 +124,7 @@ Response `200`:
 }
 ```
 
-`agreement` is `unanimous`, `majority` or `split` (an even vote, then `consensus` is `null`). Each model's `processing_ms` includes the shared cleaning step, so it is the time that model would need on its own.
+`agreement` is `unanimous`, `majority` or `split` (an even vote, then `consensus` is `null`; only possible with four models). With DistilBERT installed, `results` has a fifth entry for `distilbert`; otherwise `unavailable_models` is `["distilbert"]`. Each model's `processing_ms` includes the shared cleaning step, so it is the time that model would need on its own.
 
 ## POST /explain
 
@@ -158,7 +178,7 @@ The terms a model weights most heavily overall, independent of any article. Quer
 }
 ```
 
-For the Random Forest, `directional` is `false`, `fake_terms`/`real_terms` are empty and `terms` holds the highest feature importances. Weights are not comparable between models.
+For the Random Forest, `directional` is `false`, `fake_terms`/`real_terms` are empty and `terms` holds the highest feature importances. Weights are not comparable between models. DistilBERT has no global weights: `/models/distilbert/features` returns `404`.
 
 ## GET /history
 
@@ -266,4 +286,4 @@ Response `200` (`GET /analytics?source=compare`, lists shortened):
 { "models_loaded": ["logistic", "naive_bayes", "random_forest", "svm"], "model_errors": {} }
 ```
 
-Used by the Docker health check. A model that failed to load appears in `model_errors` with the reason, and its requests return `503`.
+Used by the Docker health check. A model that failed to load appears in `model_errors` with the reason, and its requests return `503`. With DistilBERT installed, `models_loaded` also contains `distilbert`. Without it, `model_errors` gives the reason, for example `{"distilbert": "PyTorch and transformers are not installed (pip install -r requirements-dl.txt)"}`, or, when the weights are missing (as in the Docker image), `"no fine-tuned weights in …/ml_models/distilbert (python -m train.train_distilbert)"`.

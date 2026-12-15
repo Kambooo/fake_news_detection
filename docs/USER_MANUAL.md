@@ -33,7 +33,7 @@ On a narrow screen the sidebar is hidden; open it with the menu button at the to
 Classifies one article with one model and saves the result to the history.
 
 1. Paste the article text into the text box. Use the full article body: the text must be between 20 and 50,000 characters, and longer articles give more reliable results than a headline alone.
-2. Choose a **Model**. Logistic Regression is selected by default; the Linear SVM scored best in testing (see [Model performance](#model-performance)).
+2. Choose a **Model**. Logistic Regression is selected by default. DistilBERT scored best in testing and the Linear SVM best of the other four (see [Model performance](#model-performance)). DistilBERT is optional: if the server does not have it installed, it is listed as **DistilBERT (not available)** and cannot be selected. It reads only about the first 200 words of an article, and it is slower, especially without a graphics card.
 3. Click **Analyze article**.
 
 The result shows:
@@ -45,16 +45,16 @@ The result shows:
 
 ## Compare models
 
-Runs all four models on the same article.
+Runs every available model on the same article: the four classical models, and DistilBERT if it is installed. Models that are not installed are listed under **Not loaded**.
 
 1. Paste the article text.
 2. Click **Compare All Models**.
 
 The summary line at the top says whether the models agree:
 
-- **All 4 models agree:** every model gave the same verdict.
-- **Models disagree – majority says …:** most models chose one verdict.
-- **Models are split evenly – no consensus:** two models say FAKE and two say REAL.
+- **All 5 models agree** (or **All 4 models agree** without DistilBERT): every model gave the same verdict.
+- **Models disagree – majority says …:** most models chose one verdict; the numbers in brackets give the votes, for example "3 of 5".
+- **Models are split evenly – no consensus:** two models say FAKE and two say REAL. This can only happen with four models.
 
 The table lists each model's verdict, confidence, probability of FAKE and processing time. Each model's result is saved to the history, marked as a **Comparison**, so you can later include or exclude comparisons in the history and analytics.
 
@@ -64,9 +64,9 @@ Disagreement is normal for articles that the models find ambiguous. The section 
 
 Shows why a model reached its verdict. Nothing on this page is saved.
 
-**Explain an article.** Paste an article, choose a model and click **Explain**. The page shows the verdict and the strongest FAKE and REAL terms, and highlights those words **in the article**. Words pushing towards FAKE are marked in orange with a solid underline, words pushing towards REAL in blue with a dotted underline. Random Forest does not give a direction for each word, so its highlighted words are only the most influential ones.
+**Explain an article.** Paste an article, choose a model and click **Explain**. The page shows the verdict and the strongest FAKE and REAL terms, and highlights those words **in the article**. Words pushing towards FAKE are marked in orange with a solid underline, words pushing towards REAL in blue with a dotted underline. Random Forest does not give a direction for each word, so its highlighted words are only the most influential ones. For DistilBERT the words are estimated from how sensitive the model was to each word (an approximation), and only words from about the first 200 words of the article can appear.
 
-**What each model learned overall.** Choose a model to see the terms it weights most heavily, independent of any article. Weights are on different scales for different models, so compare the order of the terms between models, not the numbers. These lists show what the models really respond to: many terms are names, topics or traces of particular websites rather than signs of falsehood (see [Reading the results](#reading-the-results)).
+**What each model learned overall.** Choose a model to see the terms it weights most heavily, independent of any article. DistilBERT is not in this list: it has no fixed weight per word, so it is explained per article only. Weights are on different scales for different models, so compare the order of the terms between models, not the numbers. These lists show what the models really respond to: many terms are names, topics or traces of particular websites rather than signs of falsehood (see [Reading the results](#reading-the-results)).
 
 ## Dashboard
 
@@ -114,7 +114,7 @@ The test results of each model, measured once after training on 12,438 articles 
 
 - **Accuracy, precision, recall, F1, ROC-AUC** and **Brier score** in a table, and as dot plots for comparison. The dot plots use a zoomed axis, because the scores lie close together; the axis range is printed below each plot.
 - **Confusion matrices:** how many real and fake test articles each model labelled correctly and incorrectly.
-- **Speed:** training time and the time to classify one article.
+- **Speed:** training time and the time to classify one article. DistilBERT was trained and timed on a graphics card (GPU) and the other models on the processor (CPU), so their times are not directly comparable.
 - **Cross-dataset experiment:** how each model scores when trained on one dataset and tested on another. This shows how much accuracy drops on articles from sources the model has not seen.
 
 What the measures mean:
@@ -148,7 +148,7 @@ To check whether an article is true, consult the original sources and fact-check
 |---|---|---|
 | Text must be at least 20 characters (or a too-long message) | The text must be 20–50,000 characters | Paste the full article body, or shorten it |
 | The text contains no usable words after cleaning | After removing links, numbers, symbols and common words nothing is left | Paste ordinary English text |
-| Model '…' is unavailable | That model failed to load on the server | Choose another model; the administrator can check `/health` on the API |
+| Model '…' is unavailable | That model failed to load on the server; for DistilBERT, usually because it is not installed | Choose another model; the administrator can check `/health` on the API and install DistilBERT as described in the README |
 | Database unavailable | The server cannot reach PostgreSQL | Start the database (or the Docker stack) and try again |
 | Could not load … Is the backend running? | The API is not running or not reachable | Start the backend; check that it is on the address the frontend expects (`http://127.0.0.1:8000` by default) |
 | Dashboard or Analytics are empty | No predictions saved yet, or the filters exclude them | Analyze an article, or widen the period and filters |

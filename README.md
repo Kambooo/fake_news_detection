@@ -2,11 +2,11 @@
 
 [![CI](https://github.com/kambooo/fake_news_detection/actions/workflows/ci.yml/badge.svg)](https://github.com/kambooo/fake_news_detection/actions/workflows/ci.yml)
 
-A web application that classifies English news articles as **FAKE** or **REAL** using classical machine-learning models (TF-IDF + Logistic Regression, calibrated Linear SVM, Random Forest, calibrated Complement Naive Bayes). It explains each prediction with the terms that pushed the model, compares all models on one article, logs every prediction to PostgreSQL and shows analytics over that history.
+A web application that classifies English news articles as **FAKE** or **REAL** using four classical machine-learning models (TF-IDF + Logistic Regression, calibrated Linear SVM, Random Forest, calibrated Complement Naive Bayes) and, optionally, a fine-tuned DistilBERT transformer. It explains each prediction with the terms that pushed the model, compares all models on one article, logs every prediction to PostgreSQL and shows analytics over that history.
 
 > The models learn the **writing style** of their training data, not facts. A prediction is a statistical signal, not a fact check.
 
-- **Backend:** FastAPI, SQLAlchemy 2, PostgreSQL, scikit-learn (`backend/`)
+- **Backend:** FastAPI, SQLAlchemy 2, PostgreSQL, scikit-learn; optionally PyTorch + Hugging Face Transformers (`backend/`)
 - **Frontend:** React 19, Vite, Tailwind CSS v4, Recharts (`frontend/`)
 - **Documentation:** [thesis documentation](docs/THESIS_ARCHITECTURE.md) (requirements, architecture, method, results, limitations), [API reference](docs/API.md), [user manual](docs/USER_MANUAL.md)
 
@@ -36,12 +36,13 @@ Each dataset is split 80/20 (stratified, `random_state=42`) and the train splits
 
 | Model | Accuracy | F1 (FAKE) | F1 on ISOT test | F1 on WELFake test |
 |---|---|---|---|---|
+| DistilBERT (fine-tuned, optional) | 0.986 | 0.984 | 0.993 | 0.968 |
 | Linear SVM (calibrated) | 0.937 | 0.931 | 0.958 | 0.890 |
 | Logistic Regression | 0.925 | 0.916 | 0.949 | 0.867 |
 | Random Forest | 0.893 | 0.879 | 0.929 | 0.806 |
 | Naive Bayes (calibrated) | 0.862 | 0.855 | 0.940 | 0.744 |
 
-Source-specific boilerplate (Reuters datelines, image credits, tweet embeds, newsletter footers, etc.) is stripped before training, because it identifies the class almost perfectly and would otherwise inflate the scores. The cross-dataset experiment (Models page) shows that models trained on ISOT alone score 54–61% accuracy on unseen WELFake articles, close to the 56% of always answering REAL, which is why the app uses combined training.
+Source-specific boilerplate (Reuters datelines, image credits, tweet embeds, newsletter footers, etc.) is stripped before training, because it identifies the class almost perfectly and would otherwise inflate the scores. The cross-dataset experiment (Models page) shows that TF-IDF models trained on ISOT alone score 54–61% accuracy on unseen WELFake articles, close to the 56% of always answering REAL, and DistilBERT 66%, which is why the app uses combined training.
 
 ## Installation
 
@@ -147,7 +148,7 @@ The database tables are created and updated by Alembic migrations, which the API
 
 ### Checking the installation
 
-- http://127.0.0.1:8000/health lists the loaded models; all four should be there.
+- http://127.0.0.1:8000/health lists the loaded models; the four TF-IDF models should be there. `model_errors` lists `distilbert` unless it is installed (see below).
 - Open http://localhost:5173, paste an article on the Analyze page and click **Analyze article**. The result should appear and the History page should list it.
 
 ## Development
@@ -163,13 +164,26 @@ python -m train.cross_dataset      # optional: cross-dataset experiment -> ml_mo
 
 Without WELFake, `train_all` falls back to ISOT only. Changing the preprocessing in `app/services/preprocessing.py` requires retraining.
 
+### Optional: DistilBERT
+
+DistilBERT is a fifth model, served only when PyTorch and its fine-tuned weights are installed locally. The weights (269 MB) are not in the repository and not in the Docker image, so they must be trained once. Training needs an NVIDIA GPU and WELFake (see Retraining):
+
+```bash
+cd backend
+pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128   # CUDA build; skip on Linux
+pip install -r requirements-dl.txt
+python -m train.train_distilbert --setups B A C   # ~1.5 h on a GTX 1660; B alone ~45 min
+```
+
+Setup B (ISOT + WELFake) is the served model: it is saved to `ml_models/distilbert/` and added to `metrics.json`. Setups A and C only add DistilBERT's rows to `cross_dataset.json`. `--limit 2000` runs a short trial that saves nothing, and `--fp16` enables mixed precision (faster only on GPUs with tensor cores; 4.7 times slower on a GTX 1660). Restart the API afterwards; it then serves DistilBERT on the GPU if CUDA is available, otherwise on the CPU (about 54 ms per article). The frontend shows models the API has not loaded as "(not available)".
+
 ## Tests
 
 ```bash
-cd backend && python -m pytest                       # 107 tests; temporary SQLite DB, no PostgreSQL needed
+cd backend && python -m pytest                       # 114 tests; temporary SQLite DB, no PostgreSQL needed
 cd backend && python -m pytest tests/test_ml.py      # one file
 cd backend && python -m pytest -k history            # tests whose name contains "history"
-cd frontend && npm test                              # 64 tests, Vitest + Testing Library (jsdom)
+cd frontend && npm test                              # 65 tests, Vitest + Testing Library (jsdom)
 cd frontend && npx vitest run src/pages/History.test.jsx
 cd frontend && npm run lint
 ```
@@ -179,6 +193,7 @@ cd frontend && npm run lint
 | Backend | `tests/test_api.py` | Every endpoint: predictions for each model, validation errors, comparisons saved per model, history search/filters/sort/pagination/detail/delete, statistics and analytics against hand-computed numbers, CORS |
 | Backend | `tests/test_ml.py` | Saved models are fitted TF-IDF pipelines; probabilities are valid; explanation weights reproduce each model's own score; evaluation metrics against a hand-computed example; deduplication and stratified split |
 | Backend | `tests/test_preprocessing.py`, `test_explainer.py` | Dateline and boilerplate removal, explanation directions, `/explain` and `/models/{model}/features` |
+| Backend | `tests/test_transformer.py` | DistilBERT probabilities, explanation terms and signs, `/predict` and `/explain` with it (skipped unless DistilBERT is installed) |
 | Backend | `tests/test_migrations.py` | Fresh and pre-migration databases upgrade (and downgrade) correctly, keeping existing rows |
 | Backend | `tests/test_reliability.py` | Database failures give 503 and other errors 500 without leaking details; sessions are rolled back and closed; logs exclude query strings; API docs are served |
 | Frontend | `src/App.test.jsx` | Sidebar navigation to every page |
@@ -194,7 +209,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and 
 | POST | `/predict` | `{text, model}` → prediction, probability, explanation; saved to history |
 | POST | `/compare` | `{text}` → every model's result, processing time and agreement; saved with `source=compare` |
 | GET | `/models` | Metrics, dataset statistics, cross-dataset results, load status |
-| GET | `/models/{model}/features?top_n=` | The terms a model weights most overall |
+| GET | `/models/{model}/features?top_n=` | The terms a TF-IDF model weights most overall (404 for `distilbert`) |
 | POST | `/explain` | `{text, model, top_n}` → prediction with explanation; not saved |
 | GET | `/history?page=&page_size=&q=&prediction=&model=&source=&sort=` | Saved predictions: search, filters, date sort, pagination |
 | GET | `/history/{id}` | One saved prediction with the full article |
@@ -204,7 +219,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and 
 | GET | `/analytics?start=&end=&model=` | Daily counts, per-model breakdown, confidence bands |
 | GET | `/health` | Loaded models and load errors |
 
-Request and response examples: [docs/API.md](docs/API.md). `model` is one of `logistic`, `svm`, `random_forest`, `naive_bayes`. Article text must be 20–50,000 characters.
+Request and response examples: [docs/API.md](docs/API.md). `model` is one of `logistic`, `svm`, `random_forest`, `naive_bayes`, `distilbert` (503 if it is not installed). Article text must be 20–50,000 characters.
 
 ## Licence and data credits
 

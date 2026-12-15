@@ -31,13 +31,13 @@ Fake news is false or misleading content presented as news. Checking claims by h
 
 Objectives:
 
-1. Train and compare several classical text classifiers that label an English news article as FAKE or REAL.
+1. Train and compare several classical text classifiers that label an English news article as FAKE or REAL, and compare them with a fine-tuned transformer model (DistilBERT).
 2. Evaluate them without data leakage, and measure whether they generalise beyond the dataset they were trained on.
 3. Explain each prediction by showing the words that influenced it, and state clearly that this is not fact checking.
 4. Provide a web application to classify articles, compare models, browse saved predictions and analyse them.
 5. Make the system reproducible: one command to run it, automated tests and continuous integration.
 
-The main finding, reported in §11, is that models trained on one popular dataset (ISOT) reach 95–98% accuracy on its own test split but only 54–61% on articles from other sources. The served models are therefore trained on two datasets.
+The main finding, reported in §11, is that models trained on one popular dataset (ISOT) reach 95–98% accuracy on its own test split but only 54–61% on articles from other sources. Fine-tuned DistilBERT reaches 99.6% on ISOT and still only 66% on other sources. The served models are therefore trained on two datasets.
 
 ## 2. Requirements
 
@@ -46,7 +46,7 @@ The main finding, reported in §11, is that models trained on one popular datase
 | ID | Requirement | Status |
 |---|---|---|
 | F1 | Classify a pasted article as FAKE or REAL with a chosen model and show the probability | Implemented (`POST /predict`, Predict page) |
-| F2 | Offer at least three different classification algorithms | Implemented: four models |
+| F2 | Offer at least three different classification algorithms | Implemented: four TF-IDF models, plus DistilBERT (F11) |
 | F3 | Run all models on the same article and show where they agree or disagree | Implemented (`POST /compare`, Compare page) |
 | F4 | Explain a prediction with the terms that influenced it | Implemented (explanation in every prediction, Explainability page) |
 | F5 | Show the terms each model weights most overall | Implemented (`GET /models/{model}/features`) |
@@ -55,7 +55,7 @@ The main finding, reported in §11, is that models trained on one popular datase
 | F8 | Show statistics and charts of saved predictions, filterable by date, model and source | Implemented (Dashboard, Analytics pages) |
 | F9 | Show each model's test-set metrics and the cross-dataset experiment | Implemented (Model performance page) |
 | F10 | Describe the datasets, method and limitations in the application | Implemented (About page) |
-| F11 | Classify with a transformer model (DistilBERT) | Planned (§17) |
+| F11 | Classify with a transformer model (DistilBERT) | Implemented as an optional model: served when PyTorch and the fine-tuned weights are installed locally (§9) |
 
 ### Non-functional requirements
 
@@ -63,7 +63,7 @@ The main finding, reported in §11, is that models trained on one popular datase
 |---|---|---|
 | N1 | Valid probabilities | Every model exposes calibrated `predict_proba`; no confidence is derived from a scaled decision score, and the UI never shows 0% or 100% |
 | N2 | No data leakage between training and test data | Deduplication before splitting, ISOT overlap removed from WELFake, TF-IDF fitted on the training split only (§10) |
-| N3 | Response time | Cleaning and classification take about 1–40 ms per article on a laptop CPU, depending on the model and article length (measured `processing_ms`) |
+| N3 | Response time | Cleaning and classification take about 1–40 ms per article on a laptop CPU for the TF-IDF models, depending on the model and article length (measured `processing_ms`). DistilBERT takes about 13 ms on a GPU and 54 ms on a CPU, plus its explanation (§11) |
 | N4 | Input validation | Text of 20–50,000 characters, known model names; invalid input returns 422 with a message |
 | N5 | Fault tolerance | A model that fails to load is reported and only its requests fail (503); database errors return 503; unexpected errors return 500 without internal details |
 | N6 | Privacy of logs | Request logs contain method, path, status and duration only, never article text or query strings |
@@ -99,22 +99,26 @@ flowchart LR
         prep["preprocessing.py"]
         explainer["explainer.py"]
         manager["model_manager.py"]
+        transformer["transformer_model.py<br/>(optional, PyTorch)"]
         routes --> schemas
         routes --> predictor
         predictor --> prep
         predictor --> manager
         predictor --> explainer
+        manager --> transformer
     end
 
-    files[("ml_models/<br/>*.pkl, metrics.json,<br/>cross_dataset.json")]
+    files[("ml_models/<br/>*.pkl, distilbert/,<br/>metrics.json, cross_dataset.json")]
     db[("PostgreSQL<br/>predictions")]
 
     subgraph Offline["Offline training (backend/train)"]
         data[("ISOT CSVs +<br/>WELFake CSV")]
         train["train_all.py / common.py"]
         cross["cross_dataset.py"]
+        bert["train_distilbert.py<br/>(GPU)"]
         data --> train
         data --> cross
+        data --> bert
     end
 
     user --> pages
@@ -123,6 +127,7 @@ flowchart LR
     manager -- "load at startup" --> files
     train -- "joblib + JSON" --> files
     cross -- "JSON" --> files
+    bert -- "weights + JSON" --> files
 ```
 
 ### Deployment
@@ -134,7 +139,7 @@ flowchart LR
     api -- "db:5432" --> pg[("db<br/>postgres:17<br/>volume pgdata")]
 ```
 
-`docker compose up --build` starts the three services. The backend waits for PostgreSQL's health check and applies database migrations at startup. The frontend's API URL is set at build time (`VITE_API_URL`). The database has no host port, so it does not clash with a local PostgreSQL installation.
+`docker compose up --build` starts the three services. The backend waits for PostgreSQL's health check and applies database migrations at startup. The frontend's API URL is set at build time (`VITE_API_URL`). The database has no host port, so it does not clash with a local PostgreSQL installation. The Docker image contains the four TF-IDF models only: PyTorch and the 269 MB DistilBERT weights would multiply the image size, and the weights are not stored in Git. DistilBERT is served when the backend runs locally with them installed (README, "Optional: DistilBERT").
 
 ## 4. Technology choices
 
@@ -144,13 +149,14 @@ flowchart LR
 | Persistence | PostgreSQL 17 via SQLAlchemy 2.1 (psycopg 3) | Relational history suits filtering and aggregation; the ORM keeps the SQL portable, so tests run on SQLite |
 | Schema changes | Alembic | Versioned migrations applied at startup; existing data is kept |
 | Machine learning | scikit-learn 1.10 `Pipeline(TfidfVectorizer, classifier)` | Trains in about a minute on a CPU, predicts in under a millisecond per article, gives interpretable weights, and saves the vectorizer together with the model |
+| Transformer model (optional) | PyTorch 2.11 (CUDA 12.8) + Hugging Face Transformers 5.27, `distilbert-base-uncased` | DistilBERT keeps about 97% of BERT's language-understanding performance at 60% of its size, so it fine-tunes on a 6 GB consumer GPU and runs on a CPU |
 | Text cleaning | NLTK stopword list and regular expressions | Simple, deterministic and identical at training and inference time |
 | Frontend | React 19, Vite 8, React Router | Component model, fast development builds |
 | Styling and charts | Tailwind CSS v4, Recharts | Utility classes on CSS variables give light and dark themes without duplicate styles; Recharts renders accessible SVG charts |
 | Tests | pytest, FastAPI `TestClient`; Vitest, Testing Library | Tests call the real API and render real components with the API mocked |
 | Deployment | Docker Compose; GitHub Actions | One command reproduces the system; every push is tested |
 
-Classical models were chosen over deep learning for the first version because they train on a CPU in minutes, are fast to serve, and their weights can be read directly, which makes the explanations exact (§12). A transformer model is planned as an addition (§17).
+Classical models were chosen over deep learning for the first version because they train on a CPU in minutes, are fast to serve, and their weights can be read directly, which makes the explanations exact (§12). DistilBERT was added afterwards as an optional fifth model, to measure what a pretrained language model gains over bag-of-words features, at the cost of a GPU for training and slower, approximate explanations.
 
 ## 5. Database design
 
@@ -166,7 +172,7 @@ erDiagram
         text article "original article text"
         string prediction "FAKE or REAL"
         float confidence "probability of the predicted class, 0-1"
-        string model "logistic | svm | random_forest | naive_bayes"
+        string model "logistic | svm | random_forest | naive_bayes | distilbert"
         float processing_ms "cleaning + model time, NULL for old rows"
         string source "predict | compare"
         string comparison_id "groups the rows of one comparison"
@@ -218,6 +224,8 @@ flowchart TD
 
 Stemming and lemmatisation are not applied, so the terms in explanations are the words as written.
 
+DistilBERT gets a lighter version, `prepare_transformer_text`: the dateline, the boilerplate and URLs are removed in the same way, but case, punctuation and stopwords are kept, because the model's tokenizer and pretraining rely on full sentences. Both versions are computed from the same deduplicated articles, so all five models are trained and tested on the same split.
+
 ## 8. Feature extraction: TF-IDF
 
 Each article becomes a sparse vector with one value per vocabulary term. TF-IDF (term frequency–inverse document frequency) gives a term a high value when it is frequent in the article but rare in the collection:
@@ -232,7 +240,7 @@ The vectorizer is the first step of each saved `Pipeline`, so it is fitted on th
 
 ## 9. Classification algorithms
 
-All four classifiers output P(FAKE). Apart from the settings below, they use scikit-learn defaults; no hyperparameters were tuned, so the comparison shows the algorithms with standard settings, not their best achievable scores.
+All five classifiers output P(FAKE). Apart from the settings below, the four TF-IDF models use scikit-learn defaults; no hyperparameters were tuned, so the comparison shows the algorithms with standard settings, not their best achievable scores.
 
 | Model | Configuration | How it decides |
 |---|---|---|
@@ -242,6 +250,20 @@ All four classifiers output P(FAKE). Apart from the settings below, they use sci
 | Naive Bayes (calibrated) | `CalibratedClassifierCV(ComplementNB(alpha=1), method="sigmoid", cv=5)` | Complement Naive Bayes, a variant suited to text, estimates each term's weight from the other class's term counts; its probabilities are known to be badly calibrated, hence the sigmoid calibration |
 
 Naive Bayes is the classic baseline for text classification, logistic regression and linear SVMs are the usual strong linear models for TF-IDF features, and Random Forest represents a non-linear ensemble.
+
+### DistilBERT (optional)
+
+DistilBERT is a 6-layer transformer (66 million parameters) distilled from BERT and pretrained on English books and Wikipedia. Unlike TF-IDF, it reads the words in order and represents each one in the context of the whole passage. `train/train_distilbert.py` fine-tunes `distilbert-base-uncased` with a classification head:
+
+| Setting | Value |
+|---|---|
+| Input | `prepare_transformer_text` (§7), truncated to the first 256 tokens (about 200 words) |
+| Optimiser | AdamW, learning rate 3·10⁻⁵, weight decay 0.01, gradient clipping at 1.0 |
+| Schedule | Linear warm-up over the first 6% of steps, then linear decay; 2 epochs, batch size 16, seed 42 |
+| Calibration | Temperature scaling: the logits are divided by a temperature *T* fitted on a held-out 10% of the training split (stratified); for the served model *T* = 1.80 |
+| Hardware | NVIDIA GTX 1660 (6 GB), 32-bit floats; mixed precision was 4.7 times slower on this GPU, which has no tensor cores |
+
+The truncation is a real limitation: a long article is judged on its beginning only. Temperature scaling was needed because the fine-tuned network was over-confident; *T* > 1 softens its probabilities without changing any prediction. As with the TF-IDF models, no hyperparameters were tuned on the test data.
 
 ## 10. Training and evaluation method
 
@@ -279,6 +301,7 @@ Measures against data leakage:
 - **Remove the ISOT overlap from WELFake.** Matching on both the cleaned text and the normalised title removes articles that would otherwise appear in both datasets.
 - **Fit TF-IDF on the training split only** (§8).
 - **One shared split.** All models use the same split, so their results are directly comparable. Each dataset is split separately and stratified, so both datasets and both classes are represented in the same proportions in training and test data.
+- **DistilBERT's calibration data comes from the training split.** It is fine-tuned on 90% of the training split (44,772 articles) and its temperature is fitted on the remaining 10% (4,975); the test split is used only for the final evaluation.
 
 ### Metrics
 
@@ -295,7 +318,7 @@ They are computed on the combined test set and separately on each dataset's test
 
 ### Cross-dataset experiment
 
-A classifier trained and tested on one dataset can score highly by learning that dataset's quirks. `train/cross_dataset.py` trains each model in three setups and scores each on both test splits:
+A classifier trained and tested on one dataset can score highly by learning that dataset's quirks. `train/cross_dataset.py` trains each TF-IDF model in three setups, and `train/train_distilbert.py --setups B A C` does the same for DistilBERT; each is scored on both test splits:
 
 ```mermaid
 flowchart LR
@@ -320,6 +343,7 @@ flowchart LR
 
 | Model | Accuracy | Precision | Recall | F1 | ROC-AUC | Brier |
 |---|---|---|---|---|---|---|
+| DistilBERT (fine-tuned) | 0.986 | 0.990 | 0.978 | 0.984 | 0.999 | 0.011 |
 | Linear SVM (calibrated) | 0.937 | 0.919 | 0.943 | 0.931 | 0.982 | 0.048 |
 | Logistic Regression | 0.925 | 0.914 | 0.918 | 0.916 | 0.979 | 0.059 |
 | Random Forest | 0.893 | 0.885 | 0.874 | 0.879 | 0.963 | 0.098 |
@@ -329,6 +353,7 @@ Confusion matrices (rows: true class; columns: predicted REAL, predicted FAKE; 6
 
 | Model | Real → REAL | Real → FAKE | Fake → REAL | Fake → FAKE |
 |---|---|---|---|---|
+| DistilBERT | 6,813 | 57 | 120 | 5,448 |
 | Linear SVM | 6,406 | 464 | 318 | 5,250 |
 | Logistic Regression | 6,389 | 481 | 457 | 5,111 |
 | Random Forest | 6,238 | 632 | 703 | 4,865 |
@@ -338,25 +363,29 @@ F1 per test split:
 
 | Model | ISOT test | WELFake test |
 |---|---|---|
+| DistilBERT | 0.993 | 0.968 |
 | Linear SVM | 0.958 | 0.890 |
 | Logistic Regression | 0.949 | 0.867 |
 | Random Forest | 0.929 | 0.806 |
 | Naive Bayes | 0.940 | 0.744 |
 
-Training time and batch inference time, measured on the development laptop's CPU:
+Training time and batch inference time. The TF-IDF models were measured on the development computer's CPU (Intel Core i5-8400), DistilBERT on its GPU (NVIDIA GTX 1660), so the two groups are not directly comparable:
 
-| Model | Training (s) | Inference (ms / article) | Saved size |
-|---|---|---|---|
-| Logistic Regression | 48 | 0.41 | 1.0 MB |
-| Linear SVM | 50 | 0.42 | 2.6 MB |
-| Random Forest | 110 | 0.49 | 52.7 MB |
-| Naive Bayes | 50 | 0.43 | 10.0 MB |
+| Model | Device | Training | Inference (ms / article) | Saved size |
+|---|---|---|---|---|
+| Logistic Regression | CPU | 48 s | 0.41 | 1.0 MB |
+| Linear SVM | CPU | 50 s | 0.42 | 2.6 MB |
+| Random Forest | CPU | 110 s | 0.49 | 52.7 MB |
+| Naive Bayes | CPU | 50 s | 0.43 | 10.0 MB |
+| DistilBERT | GPU | 41.3 min | 12.1 | 268.5 MB |
 
-Training times include fitting the TF-IDF vectorizer and, for the calibrated models, five cross-validation folds. A single request through the API, including cleaning, took about 1–40 ms in tests on the same machine.
+Training times include fitting the TF-IDF vectorizer and, for the calibrated models, five cross-validation folds; DistilBERT's includes two epochs over 44,772 articles and fitting the temperature. A single request through the API, including cleaning, took about 1–40 ms for the TF-IDF models on the same machine. For DistilBERT, classifying one article took on average 13 ms on the GPU and 54 ms on the CPU, and its explanation (§12) another 33 ms on the GPU and 132 ms on the CPU (20 ISOT articles).
 
 Observations:
 
-- The calibrated linear SVM is best on every metric, closely followed by logistic regression. With tens of thousands of sparse features, a linear boundary is enough; the non-linear Random Forest is slower, 20–50 times larger, and less accurate.
+- DistilBERT is best on every metric: it makes 177 errors on the 12,438 test articles where the best TF-IDF model makes 782, and its Brier score is four times lower. The gain is largest on the more varied WELFake split (F1 0.968 against 0.890).
+- The cost is training on a GPU, inference 30 times slower even on a GPU, a model 100–250 times larger than the linear ones, and explanations that are approximate rather than exact (§12).
+- Among the TF-IDF models, the calibrated linear SVM is best on every metric, closely followed by logistic regression. With tens of thousands of sparse features, a linear boundary is enough; the non-linear Random Forest is slower, 20–50 times larger, and less accurate.
 - Naive Bayes finds most fake articles (recall 0.913) but labels many real articles fake (1,234 false positives, precision 0.805). It also loses most on the WELFake split, whose sources are more varied.
 - The Brier scores rank the models the same way as F1: the better classifiers also give better-calibrated probabilities.
 - All models score lower on WELFake than on ISOT, so a single headline number overstates how well they handle news from varied sources.
@@ -367,12 +396,17 @@ Accuracy on the ISOT / WELFake test splits:
 
 | Model | A: ISOT only | B: ISOT + WELFake (served) | C: WELFake only |
 |---|---|---|---|
+| DistilBERT | 0.996 / 0.661 | 0.994 / 0.973 | 0.773 / 0.975 |
 | Linear SVM | 0.984 / 0.550 | 0.963 / 0.896 | 0.708 / 0.952 |
 | Logistic Regression | 0.978 / 0.568 | 0.955 / 0.875 | 0.712 / 0.937 |
 | Random Forest | 0.965 / 0.607 | 0.940 / 0.817 | 0.651 / 0.893 |
 | Naive Bayes | 0.945 / 0.539 | 0.946 / 0.726 | 0.676 / 0.905 |
 
-Models trained on ISOT alone reach 95–98% on ISOT but only 54–61% on WELFake, close to the 56% obtained by always answering REAL. The reverse direction (setup C) also drops, to 65–71% on ISOT. Each dataset therefore teaches mostly its own sources' style. Training on both (setup B) costs at most 2.5 points on ISOT and gains 19–35 points on WELFake, which is why the application serves the setup-B models. Even so, these numbers come from sources similar to the training data; on articles from entirely new sources, accuracy should be expected to be lower.
+TF-IDF models trained on ISOT alone reach 95–98% on ISOT but only 54–61% on WELFake, close to the 56% obtained by always answering REAL. The reverse direction (setup C) also drops, to 65–71% on ISOT. Each dataset therefore teaches mostly its own sources' style. Training on both (setup B) costs at most 2.5 points on ISOT and gains 19–35 points on WELFake, which is why the application serves the setup-B models.
+
+DistilBERT transfers better, but not well. Trained on ISOT alone it reaches 66.1% on WELFake (ROC-AUC 0.733), 5 points above the best TF-IDF model. Its errors go the opposite way: the ISOT-only TF-IDF models label 59–75% of the WELFake real articles FAKE, while DistilBERT labels 66% of the WELFake fake articles REAL (recall 0.34). Trained on WELFake alone it reaches 77.3% on ISOT, 6 points above the best TF-IDF model. Pretraining on general English therefore helps, but a fine-tuned transformer still learns mainly the style of its training sources. With both datasets (setup B) it loses only 0.2 points on ISOT and gains 31 points on WELFake.
+
+For all models, the setup-B numbers come from sources similar to the training data; on articles from entirely new sources, accuracy should be expected to be lower.
 
 ## 12. Explainability
 
@@ -384,8 +418,11 @@ Every prediction includes the terms that moved the model's output, and the Expla
 | Calibrated Linear SVM | TF-IDF value × mean coefficient of the 5 calibration folds | Signed |
 | Calibrated Naive Bayes | TF-IDF value × (log P(term \| FAKE) − log P(term \| REAL)), averaged over the 5 folds | Signed |
 | Random Forest | TF-IDF value × feature importance | Unsigned (importance only) |
+| DistilBERT | Gradient × input: gradient of (FAKE logit − REAL logit) with respect to each token's input embedding, multiplied by that embedding and summed over its dimensions; summed over the tokens of a word and over repeats of the word | Signed |
 
 For the linear models the contributions are exact: the tests check that the sum of all contributions plus the intercept reproduces each estimator's own decision score. Random Forest decisions depend on combinations of features, so the importance-weighted terms show what the forest relies on overall rather than an exact decomposition. Weights are computed once per loaded model and cached.
+
+DistilBERT has no per-term weights to read: the effect of a word depends on its context. Gradient × input is a first-order approximation of how much each word pushes the logit difference, so the terms show where the model was most sensitive, not an exact decomposition of its output. It needs one backward pass per article (33 ms on the GPU, 132 ms on the CPU). Only the first 256 tokens the model actually read can appear, and stopwords, punctuation and single characters are left out of the list, as they are for the TF-IDF models. For the same reason DistilBERT has no global term list (`GET /models/distilbert/features` returns 404); it is explained per article only.
 
 ### What the models learned overall
 
@@ -421,12 +458,14 @@ flowchart TD
     pr --> pp["services/preprocessing.py"]
     pr --> mm["services/model_manager.py"]
     pr --> ex["services/explainer.py"]
+    mm --> tm["services/transformer_model.py<br/>DistilBERT wrapper (optional)"]
     cfg["app/config.py<br/>.env: DATABASE_URL, CORS_ORIGINS, LOG_LEVEL"] --> main
     cfg --> dbm
     tr["train/common.py, external.py"] --> pp
 ```
 
 - **Startup.** The FastAPI lifespan loads every model once (`model_manager.load_models`). A model that fails to load is recorded and skipped; `/health` lists it, and only requests for that model fail. Then `migrate_db()` runs `alembic upgrade head`.
+- **Optional transformer.** PyTorch is imported only when DistilBERT is loaded. If PyTorch or the weights in `ml_models/distilbert/` are missing, `/health` reports why, `/predict` with `model = distilbert` returns 503, and Compare runs the four TF-IDF models. `TransformerClassifier` (`services/transformer_model.py`) has the same `predict_proba` interface as a scikit-learn pipeline, so prediction, comparison and evaluation code treat all five models alike; it runs on the GPU when CUDA is available and on the CPU otherwise.
 - **Sessions.** Each request gets a SQLAlchemy session from the `get_db()` dependency, which closes it afterwards and rolls back on error.
 - **Validation.** Pydantic schemas check text length, model names, paging limits and filter values before any code runs, and describe the responses for the OpenAPI documentation.
 - **Logging.** A middleware logs method, path, status code and duration of each request. Query strings and article text are never logged, since search terms and articles may be sensitive.
@@ -453,7 +492,7 @@ sequenceDiagram
         V-->>FE: 422 with error detail
     end
     API->>P: predict_news(text, model)
-    P->>C: clean_text(text)
+    P->>C: clean_text(text) (DistilBERT: prepare_transformer_text)
     C-->>P: cleaned tokens
     alt cleaned text empty
         P-->>FE: 422 "no usable words"
@@ -514,8 +553,9 @@ flowchart TD
 
 - **Pages.** Each page fetches its data from the API through one axios instance (`api.js`). Pages show skeleton placeholders while loading and an error message when the API cannot be reached. All figures shown in the interface, including the About page's numbers, come from the API; nothing is hard-coded.
 - **Theme.** Colours are CSS variables exposed as Tailwind colours, so components need no separate dark-mode styles. The chosen theme is stored in `localStorage` and applied before the first paint, so the page does not flash.
-- **Charts.** REAL is blue and FAKE is orange, a pair checked to remain distinguishable for the common types of colour blindness in both themes; red and green are avoided. Every chart has a legend and a table view. Model scores are drawn as dot plots on a zoomed axis whose range is printed, because the scores lie close together (0.86–0.94 accuracy): bars starting at zero would hide the differences and bars on a truncated axis would exaggerate them.
-- **Explanations.** Highlighted words are marked by colour and by underline style (solid for FAKE, dotted for REAL), so they do not depend on colour alone. Every explanation carries the not-a-fact-check notice.
+- **Charts.** REAL is blue and FAKE is orange, a pair checked to remain distinguishable for the common types of colour blindness in both themes; red and green are avoided. Every chart has a legend and a table view. Model scores are drawn as dot plots on a zoomed axis whose range is printed, because the scores lie close together (0.86–0.99 accuracy): bars starting at zero would hide the differences and bars on a truncated axis would exaggerate them.
+- **Explanations.** Highlighted words are marked by colour and by underline style (solid for FAKE, dotted for REAL), so they do not depend on colour alone. Every explanation carries the not-a-fact-check notice and a note on how its method works.
+- **Optional model.** Model selectors read `/health` and show a model the API has not loaded as "(not available)" and disabled, so DistilBERT can only be chosen where it is installed. The Model performance page marks DistilBERT's timings as GPU measurements.
 - **Interaction.** History search is debounced (a request is sent after the user stops typing), changing a filter returns to the first page, destructive actions need confirmation in a modal dialog (Escape closes it, focus is trapped inside and returns to the button that opened it), and results are reported with notifications announced to screen readers. Animations are disabled when the system asks for reduced motion.
 
 ## 15. Testing
@@ -523,19 +563,21 @@ flowchart TD
 | Layer | Tool | Covered |
 |---|---|---|
 | Backend API | pytest + FastAPI `TestClient`, temporary SQLite database | Every endpoint (success, validation errors, empty-after-cleaning), comparisons saved per model, history search, filters, sort, pagination, detail and delete, statistics and analytics against hand-computed numbers, CORS, OpenAPI documentation |
-| Machine learning | pytest | Saved models are fitted TF-IDF pipelines with valid probabilities; explanation weights reproduce each model's own decision score; evaluation metrics against a hand-computed example; deduplication and a stratified, reproducible split; dateline and boilerplate removal |
+| Machine learning | pytest | Saved models are fitted TF-IDF pipelines with valid probabilities; explanation weights reproduce each model's own decision score; evaluation metrics against a hand-computed example; deduplication and a stratified, reproducible split; dateline and boilerplate removal; DistilBERT probabilities, explanation signs and API use (run only when it is installed) |
 | Database and reliability | pytest | Migrations on fresh and pre-migration databases (upgrade and downgrade, rows kept); lost database connections give 503 and other errors 500 without leaking details; sessions are rolled back and closed; logs exclude query strings |
 | Frontend | Vitest + Testing Library (jsdom), API mocked | Navigation to every page; prediction workflow and error messages; Compare, History, Dashboard, Analytics and Explainability pages; dialog focus handling; notifications; formatters, chart table views, theme |
 | System | GitHub Actions + Docker Compose | On every push: both test suites, lint and build, then the full stack is built and checked: all models load, a prediction is saved in PostgreSQL and the SPA is served |
 
-The suites contain 107 backend and 64 frontend tests; all pass. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
+The suites contain 114 backend and 65 frontend tests; all pass. Four backend tests need DistilBERT and are skipped without it, and one checks the 503 response when it is missing and is skipped when it is installed; CI therefore runs 110 backend tests. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
 
 ## 16. Limitations
 
 - **Style, not truth.** The models learn the wording of their training sources, not whether claims are true. §12 shows they partly recognise sources, topics and the period of the articles. A well-written false article in a news-agency style can be classified REAL, and a true article in a tabloid style FAKE.
 - **Source-level labels.** Both datasets label articles by the reputation of the site that published them, so the models learn "resembles sites judged unreliable", not "contains false claims".
 - **Narrow domain.** The training data is mostly English-language US politics and world news from the mid-2010s. Accuracy on other topics, languages, periods or formats (social-media posts, short claims) is unknown and likely lower; the cross-dataset results (§11) show how much accuracy can drop on new sources.
-- **Bag of words.** TF-IDF ignores word order beyond bigrams and has no knowledge of the world, so the models cannot check facts or detect sarcasm or context.
+- **Bag of words.** TF-IDF ignores word order beyond bigrams and has no knowledge of the world, so the models cannot check facts or detect sarcasm or context. DistilBERT reads word order and context, but it has no access to facts either, and its higher scores do not remove the cross-dataset gap (§11).
+- **DistilBERT reads only the beginning.** Articles are truncated to 256 tokens (about 200 words), so the rest of a long article does not affect its prediction.
+- **DistilBERT needs extra resources.** Fine-tuning took 41 minutes on a GPU; it is served only where PyTorch and the 269 MB weights are installed, not in the Docker image, and its explanations are approximate.
 - **Incomplete cleaning.** Some source traces (script fragments, subscription prompts, site names) remain in the training text (§12) and inflate the in-dataset scores.
 - **No hyperparameter tuning.** Results use standard settings; tuned models might score slightly higher.
 - **Prototype security.** There is no authentication or rate limiting; the application is intended for local or trusted use.
@@ -543,7 +585,9 @@ The suites contain 107 backend and 64 frontend tests; all pass. The backend test
 
 ## 17. Future development
 
-- **Transformer model.** Fine-tune DistilBERT on the same split and add it as a fifth model, to measure whether contextual embeddings generalise better across sources. Explanations would need a different method (for example attention or gradient-based attributions) because the weights cannot be read directly.
+- **Longer input for the transformer.** Classify long articles in overlapping 256-token windows and combine the results, or use a model with a longer context, so the whole article counts.
+- **Better attributions.** Compare gradient × input with integrated gradients or occlusion (removing words and measuring the change), and check which agrees best with the model's behaviour.
+- **Transformer in Docker.** A separate CPU-only PyTorch image variant with the weights downloaded at build time.
 - **Better cleaning.** Remove the remaining script and subscription fragments found in §12, and test whether the cross-dataset gap narrows.
 - **More and newer data.** Add datasets from other years, topics and languages, and evaluate on sources not seen in training (for example, leave-one-source-out testing).
 - **Hyperparameter search** with cross-validation on the training split.
@@ -554,10 +598,10 @@ The suites contain 107 backend and 64 frontend tests; all pass. The backend test
 
 | Area | Implemented | Planned |
 |---|---|---|
-| Models | Logistic Regression, calibrated Linear SVM, Random Forest, calibrated Naive Bayes | DistilBERT |
-| Evaluation | Accuracy, precision, recall, F1, ROC-AUC, Brier, confusion matrices, timing; per-dataset scores; cross-dataset experiment | Hyperparameter tuning; leave-one-source-out evaluation |
-| Explainability | Per-prediction term contributions for every model; highlighted text; global top terms | Attributions for a transformer model |
+| Models | Logistic Regression, calibrated Linear SVM, Random Forest, calibrated Naive Bayes; fine-tuned, temperature-scaled DistilBERT (optional, local) | DistilBERT in Docker; full-length input for long articles |
+| Evaluation | Accuracy, precision, recall, F1, ROC-AUC, Brier, confusion matrices, timing; per-dataset scores; cross-dataset experiment for all five models | Hyperparameter tuning; leave-one-source-out evaluation |
+| Explainability | Per-prediction term contributions for every model (gradient × input for DistilBERT); highlighted text; global top terms for the TF-IDF models | Integrated gradients or occlusion for DistilBERT |
 | Application | Predict, Compare, Explainability, Dashboard, Analytics, History, Model performance and About pages; light and dark themes | – |
 | Data | PostgreSQL with Alembic migrations; history search, filters, pagination, deletion | Full-text search |
-| Quality | 107 backend and 64 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
+| Quality | 114 backend and 65 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
 | Operations | Docker Compose; request logging; error handling | Authentication, rate limiting |
