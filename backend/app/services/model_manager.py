@@ -1,7 +1,9 @@
-"""Loads the trained TF-IDF + classifier pipelines from ml_models/.
+"""Loads the trained models from ml_models/.
 
 Each .pkl is a full sklearn Pipeline, so it carries the exact vectorizer
 fitted on its own training split (no shared/mismatched vectorizer).
+DistilBERT is optional: it loads only if PyTorch/transformers are installed
+and its fine-tuned weights exist (see services/transformer_model.py).
 """
 
 import json
@@ -19,6 +21,11 @@ MODEL_FILES = {
     "random_forest": "random_forest.pkl",
     "naive_bayes": "naive_bayes.pkl",
 }
+
+TRANSFORMER_MODELS = ("distilbert",)
+
+# Canonical model order (also the order of /compare results).
+MODEL_NAMES = (*MODEL_FILES, *TRANSFORMER_MODELS)
 
 MODELS = {}
 LOAD_ERRORS = {}
@@ -49,7 +56,25 @@ def load_models():
             LOAD_ERRORS[name] = f"{type(exc).__name__}: {exc}"
             logger.error("Could not load model %r from %s: %s", name, path, exc)
 
+    _load_transformer()
     logger.info("Loaded models: %s", sorted(MODELS))
+
+
+def _load_transformer():
+    try:
+        from app.services.transformer_model import TransformerClassifier
+
+        MODELS["distilbert"] = TransformerClassifier.load()
+    except ImportError:
+        LOAD_ERRORS["distilbert"] = (
+            "PyTorch and transformers are not installed "
+            "(pip install -r requirements-dl.txt)"
+        )
+    except FileNotFoundError as exc:
+        LOAD_ERRORS["distilbert"] = str(exc)
+    except Exception as exc:  # broken weights must not stop the API
+        LOAD_ERRORS["distilbert"] = f"{type(exc).__name__}: {exc}"
+        logger.error("Could not load DistilBERT: %s", exc)
 
 
 def get_model(name):

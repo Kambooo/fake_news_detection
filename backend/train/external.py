@@ -13,7 +13,7 @@ import re
 
 import pandas as pd
 
-from app.services.preprocessing import clean_text
+from app.services.preprocessing import clean_text, prepare_transformer_text
 from train.common import DATA_DIR, FAKE_LABEL, REAL_LABEL
 
 WELFAKE_PATH = DATA_DIR / "external" / "WELFake_Dataset.csv"
@@ -39,7 +39,9 @@ def load_external(isot_raw):
 
     df = df.dropna(subset=["text"]).copy()
     df["label"] = df["label"].astype(int)
-    df["text"] = df["text"].astype(str).apply(clean_text)
+    raw = df["text"].astype(str)
+    df["text"] = raw.apply(clean_text)
+    df["transformer_text"] = raw.apply(prepare_transformer_text)
     df = df[df["text"].str.strip() != ""]
     stats["after_empty_removed"] = int(len(df))
 
@@ -65,7 +67,7 @@ def load_external(isot_raw):
         "real_articles": int((df["label"] == REAL_LABEL).sum()),
     })
     print("External set:", stats)
-    return df[["text", "label"]], stats
+    return df[["text", "transformer_text", "label"]], stats
 
 
 def isot_reference():

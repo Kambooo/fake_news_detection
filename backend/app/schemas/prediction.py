@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-ModelName = Literal["logistic", "svm", "random_forest", "naive_bayes"]
+ModelName = Literal["logistic", "svm", "random_forest", "naive_bayes", "distilbert"]
 Verdict = Literal["FAKE", "REAL"]
 Source = Literal["predict", "compare"]
 
@@ -42,12 +42,12 @@ class ExplainRequest(PredictionRequest):
 class ExplanationTerm(BaseModel):
     term: str
     weight: float
-    # FAKE/REAL for linear models; None for Random Forest (no direction).
+    # FAKE/REAL for linear models and DistilBERT; None for Random Forest.
     direction: Literal["FAKE", "REAL"] | None
 
 
 class Explanation(BaseModel):
-    method: Literal["linear_contribution", "importance_weighted"]
+    method: Literal["linear_contribution", "importance_weighted", "gradient_x_input"]
     directional: bool
     terms: list[ExplanationTerm]
 
@@ -57,7 +57,7 @@ class ModelResult(BaseModel):
     confidence: float = Field(..., ge=0, le=1)
     fake_probability: float = Field(..., ge=0, le=1)
     model: str
-    # Text cleaning + TF-IDF + classifier, in milliseconds.
+    # Text cleaning + model, in milliseconds.
     processing_ms: float
 
 

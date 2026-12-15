@@ -533,6 +533,137 @@
           }
         }
       }
+    },
+    "distilbert": {
+      "display_name": "DistilBERT",
+      "setups": {
+        "A": {
+          "train_size": 30641,
+          "training_seconds": 1525.6,
+          "test": {
+            "isot": {
+              "accuracy": 0.996084,
+              "precision": 0.998265,
+              "recall": 0.993096,
+              "f1": 0.995673,
+              "roc_auc": 0.999893,
+              "brier": 0.003199,
+              "confusion_matrix": [
+                [
+                  4179,
+                  6
+                ],
+                [
+                  24,
+                  3452
+                ]
+              ]
+            },
+            "external": {
+              "accuracy": 0.660666,
+              "precision": 0.744548,
+              "recall": 0.342734,
+              "f1": 0.469394,
+              "roc_auc": 0.732566,
+              "brier": 0.327261,
+              "confusion_matrix": [
+                [
+                  2439,
+                  246
+                ],
+                [
+                  1375,
+                  717
+                ]
+              ]
+            }
+          }
+        },
+        "B": {
+          "train_size": 49747,
+          "training_seconds": 2478.2,
+          "test": {
+            "isot": {
+              "accuracy": 0.993996,
+              "precision": 0.997101,
+              "recall": 0.989643,
+              "f1": 0.993358,
+              "roc_auc": 0.999627,
+              "brier": 0.004705,
+              "confusion_matrix": [
+                [
+                  4175,
+                  10
+                ],
+                [
+                  36,
+                  3440
+                ]
+              ]
+            },
+            "external": {
+              "accuracy": 0.972577,
+              "precision": 0.977129,
+              "recall": 0.959847,
+              "f1": 0.968411,
+              "roc_auc": 0.996354,
+              "brier": 0.022371,
+              "confusion_matrix": [
+                [
+                  2638,
+                  47
+                ],
+                [
+                  84,
+                  2008
+                ]
+              ]
+            }
+          }
+        },
+        "C": {
+          "train_size": 19106,
+          "training_seconds": 951.9,
+          "test": {
+            "isot": {
+              "accuracy": 0.773006,
+              "precision": 0.811402,
+              "recall": 0.651036,
+              "f1": 0.722426,
+              "roc_auc": 0.824831,
+              "brier": 0.189636,
+              "confusion_matrix": [
+                [
+                  3659,
+                  526
+                ],
+                [
+                  1213,
+                  2263
+                ]
+              ]
+            },
+            "external": {
+              "accuracy": 0.975089,
+              "precision": 0.977724,
+              "recall": 0.965105,
+              "f1": 0.971374,
+              "roc_auc": 0.996659,
+              "brier": 0.020763,
+              "confusion_matrix": [
+                [
+                  2639,
+                  46
+                ],
+                [
+                  73,
+                  2019
+                ]
+              ]
+            }
+          }
+        }
+      }
     }
   }
 }

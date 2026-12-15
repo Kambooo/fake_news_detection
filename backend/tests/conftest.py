@@ -1,6 +1,7 @@
 """Shared fixtures. Tests run against a throwaway SQLite database, never the
 PostgreSQL database from .env, and use the trained models in ml_models/."""
 
+import importlib.util
 import os
 import tempfile
 from pathlib import Path
@@ -16,6 +17,14 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.database.db import SessionLocal  # noqa: E402
 from app.database.models import Prediction  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services.transformer_model import TRANSFORMER_DIR  # noqa: E402
+
+CLASSICAL_MODELS = ["logistic", "svm", "random_forest", "naive_bayes"]
+# DistilBERT is optional (PyTorch + fine-tuned weights); CI runs without it.
+DISTILBERT_AVAILABLE = (TRANSFORMER_DIR / "config.json").exists() and all(
+    importlib.util.find_spec(m) for m in ("torch", "transformers")
+)
+SERVED_MODELS = CLASSICAL_MODELS + (["distilbert"] if DISTILBERT_AVAILABLE else [])
 
 # A real ISOT-style article: long enough and full of in-vocabulary words.
 REAL_STYLE = (

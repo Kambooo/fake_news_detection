@@ -66,3 +66,16 @@ def test_clean_text_normalises():
 
 def test_clean_text_empty_for_noise():
     assert clean_text("!!! 123 ??? ...") == ""
+
+
+def test_transformer_text_keeps_sentences_but_drops_source_markers():
+    from app.services.preprocessing import prepare_transformer_text
+
+    raw = (
+        "WASHINGTON (Reuters) - The Senate, on Tuesday, voted 52-48.\n\n"
+        "Read more at https://example.com/story  Featured image via Getty Images"
+    )
+    text = prepare_transformer_text(raw)
+    assert text.startswith("The Senate, on Tuesday, voted 52-48.")  # case, punctuation, digits kept
+    assert "Reuters" not in text and "http" not in text and "Getty" not in text
+    assert "  " not in text and "\n" not in text

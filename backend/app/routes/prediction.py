@@ -28,7 +28,7 @@ from app.schemas.prediction import (
 from app.services.explainer import top_features
 from app.services.model_manager import (
     LOAD_ERRORS,
-    MODEL_FILES,
+    MODEL_NAMES,
     MODELS,
     ModelUnavailableError,
     get_model,
@@ -123,7 +123,7 @@ def model_features(model_name: ModelName, top_n: int = Query(20, ge=1, le=100)):
     pipeline = _run(get_model, model_name)
     features = top_features(pipeline, top_n)
     if features is None:
-        raise HTTPException(status_code=404, detail="This model has no term weights.")
+        raise HTTPException(status_code=404, detail="This model has no global term weights; explain an article instead.")
     return {"model": model_name, **features}
 
 
@@ -144,7 +144,7 @@ def list_models():
                 "load_error": LOAD_ERRORS.get(name),
                 "metrics": saved.get(name),
             }
-            for name in MODEL_FILES
+            for name in MODEL_NAMES
         ],
     }
 

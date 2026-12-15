@@ -16,6 +16,7 @@ Each training setup is evaluated on both held-out test sets:
     B  ISOT train + external train (= the models served by the app)
     C  external train only
 Results go to ml_models/cross_dataset.json. Served models are not changed.
+DistilBERT's rows (train/train_distilbert.py --setups A B C) are kept.
 """
 
 import json
@@ -100,6 +101,11 @@ def main():
                 f"external F1 {scores['external']['f1']:.4f}  "
                 f"({seconds:.0f}s)"
             )
+
+    # Keep rows written by other scripts (DistilBERT).
+    if RESULTS_PATH.exists():
+        previous = json.loads(RESULTS_PATH.read_text(encoding="utf-8")).get("models", {})
+        results.update({k: v for k, v in previous.items() if k not in results})
 
     output = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),

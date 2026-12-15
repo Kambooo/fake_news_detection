@@ -2,12 +2,12 @@ import time
 
 from app.services.explainer import TOP_N, explain
 from app.services.model_manager import (
-    MODEL_FILES,
+    MODEL_NAMES,
     MODELS,
     ModelUnavailableError,
     get_model,
 )
-from app.services.preprocessing import clean_text
+from app.services.preprocessing import clean_text, prepare_transformer_text
 
 FAKE_LABEL = 1
 
@@ -29,11 +29,20 @@ def _elapsed_ms(started):
     return round((time.perf_counter() - started) * 1000, 2)
 
 
-def _classify(model, cleaned, model_name, cleaning_ms):
+def _is_transformer(model):
+    return getattr(model, "input_kind", None) == "transformer"
+
+
+def _model_input(model, text, cleaned):
+    """TF-IDF models read clean_text output; DistilBERT reads lightly cleaned text."""
+    return prepare_transformer_text(text) if _is_transformer(model) else cleaned
+
+
+def _classify(model, text, cleaned, model_name, cleaning_ms):
     """Run one model. processing_ms includes the (shared) cleaning time, so it
     is what this model would take on its own."""
     started = time.perf_counter()
-    probabilities = model.predict_proba([cleaned])[0]
+    probabilities = model.predict_proba([_model_input(model, text, cleaned)])[0]
     fake_probability = float(probabilities[list(model.classes_).index(FAKE_LABEL)])
 
     is_fake = fake_probability >= 0.5
@@ -55,8 +64,13 @@ def predict_news(text, model_name, with_explanation=True, top_n=TOP_N):
     cleaned = _clean(text)
     cleaning_ms = _elapsed_ms(started)
 
-    result = _classify(model, cleaned, model_name, cleaning_ms)
-    result["explanation"] = explain(model, cleaned, top_n) if with_explanation else None
+    result = _classify(model, text, cleaned, model_name, cleaning_ms)
+    if not with_explanation:
+        result["explanation"] = None
+    elif _is_transformer(model):
+        result["explanation"] = model.explain(prepare_transformer_text(text), top_n)
+    else:
+        result["explanation"] = explain(model, cleaned, top_n)
     return result
 
 
@@ -67,8 +81,8 @@ def compare_models(text):
     cleaning_ms = _elapsed_ms(started)
 
     results = [
-        _classify(MODELS[name], cleaned, name, cleaning_ms)
-        for name in MODEL_FILES
+        _classify(MODELS[name], text, cleaned, name, cleaning_ms)
+        for name in MODEL_NAMES
         if name in MODELS
     ]
     if not results:
@@ -100,5 +114,5 @@ def compare_models(text):
         "mean_fake_probability": round(
             sum(r["fake_probability"] for r in results) / len(results), 4
         ),
-        "unavailable_models": [n for n in MODEL_FILES if n not in MODELS],
+        "unavailable_models": [n for n in MODEL_NAMES if n not in MODELS],
     }
