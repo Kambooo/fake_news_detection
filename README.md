@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/kambooo/fake_news_detection/actions/workflows/ci.yml/badge.svg)](https://github.com/kambooo/fake_news_detection/actions/workflows/ci.yml)
 
-A web application that classifies English news articles as **FAKE** or **REAL** using classical machine-learning models (TF-IDF + Logistic Regression, calibrated Linear SVM, Random Forest). It explains each prediction with the terms that pushed the model, compares all models on one article, logs every prediction to PostgreSQL and shows analytics over that history.
+A web application that classifies English news articles as **FAKE** or **REAL** using classical machine-learning models (TF-IDF + Logistic Regression, calibrated Linear SVM, Random Forest, calibrated Complement Naive Bayes). It explains each prediction with the terms that pushed the model, compares all models on one article, logs every prediction to PostgreSQL and shows analytics over that history.
 
 > The models learn the **writing style** of their training data, not facts. A prediction is a statistical signal, not a fact check.
 
@@ -38,6 +38,7 @@ Each dataset is split 80/20 (stratified, `random_state=42`) and the train splits
 | Linear SVM (calibrated) | 0.937 | 0.931 | 0.958 | 0.890 |
 | Logistic Regression | 0.925 | 0.916 | 0.949 | 0.867 |
 | Random Forest | 0.893 | 0.879 | 0.929 | 0.806 |
+| Naive Bayes (calibrated) | 0.862 | 0.855 | 0.940 | 0.744 |
 
 Source-specific boilerplate (Reuters datelines, image credits, tweet embeds, newsletter footers, etc.) is stripped before training, because it identifies the class almost perfectly and would otherwise inflate the scores. The cross-dataset experiment (Models page) shows that models trained on ISOT alone score about 55–60% accuracy on unseen WELFake articles, roughly the majority-class baseline, which is why the app uses combined training.
 
@@ -86,7 +87,7 @@ Set `VITE_API_URL` to use an API other than `http://127.0.0.1:8000`.
 ```bash
 cd backend
 python -m data.download_welfake    # 245 MB, checksum-verified, into data/external/
-python -m train.train_all          # trains all three models, writes ml_models/*.pkl and metrics.json
+python -m train.train_all          # trains all four models, writes ml_models/*.pkl and metrics.json
 python -m train.cross_dataset      # optional: cross-dataset experiment -> ml_models/cross_dataset.json
 ```
 
@@ -117,7 +118,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and 
 | GET | `/analytics?start=&end=&model=` | Daily counts, per-model breakdown, confidence bands |
 | GET | `/health` | Loaded models and load errors |
 
-`model` is one of `logistic`, `svm`, `random_forest`. Article text must be 20–50,000 characters.
+`model` is one of `logistic`, `svm`, `random_forest`, `naive_bayes`. Article text must be 20–50,000 characters.
 
 ## Licence and data credits
 

@@ -119,7 +119,7 @@ function About() {
           <p>
             Each article becomes a <strong>TF-IDF</strong> vector: up to 50,000
             single words and two-word phrases that appear in at least 2 training
-            articles, with sublinear term frequency. Three classifiers are trained on
+            articles, with sublinear term frequency. Four classifiers are trained on
             it:
           </p>
           <ul className="list-disc space-y-1 pl-6">
@@ -135,6 +135,12 @@ function About() {
             <li>
               <strong>Random Forest</strong>: 200 decision trees; the probability is
               the share of trees voting for each label.
+            </li>
+            <li>
+              <strong>Naive Bayes</strong> (Complement NB): a probabilistic model that
+              treats words as independent, a common baseline for text. That assumption
+              makes its raw probabilities too extreme, so it is calibrated like the
+              SVM.
             </li>
           </ul>
           <p>
@@ -162,6 +168,11 @@ function About() {
             <li>
               <strong>ROC-AUC</strong>: how well the FAKE probability ranks fake above
               real articles, across all thresholds (1.0 = perfect).
+            </li>
+            <li>
+              <strong>Brier score</strong>: mean squared difference between the FAKE
+              probability and the true label (0 = perfect). Unlike the others it also
+              checks whether the confidence shown to users is realistic.
             </li>
           </ul>
           {trained.length > 0 && (
@@ -235,6 +246,9 @@ function About() {
             weight times the model&apos;s coefficient for that word. Positive
             contributions push towards FAKE, negative ones towards REAL. For the
             calibrated SVM the coefficients of its five internal models are averaged.
+            Naive Bayes is linear in the same way: a word&apos;s weight is the
+            difference between its FAKE and REAL log weights, also averaged over the
+            five calibration folds.
             The Random Forest has no per-word direction, so it lists the words with
             the highest TF-IDF weight times feature importance.
           </p>

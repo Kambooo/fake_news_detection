@@ -5,7 +5,7 @@ import pytest
 from app.database.models import Prediction
 from tests.conftest import FAKE_STYLE, REAL_STYLE
 
-MODELS = ["logistic", "svm", "random_forest"]
+MODELS = ["logistic", "svm", "random_forest", "naive_bayes"]
 
 
 def test_health_reports_all_models(client):
@@ -65,10 +65,15 @@ def test_compare_runs_every_model_and_saves_each_result(client):
     body = client.post("/compare", json={"text": FAKE_STYLE}).json()
 
     assert [r["model"] for r in body["results"]] == MODELS
-    assert body["fake_votes"] + body["real_votes"] == 3
-    expected_agreement = "unanimous" if 0 in (body["fake_votes"], body["real_votes"]) else "majority"
-    assert body["agreement"] == expected_agreement
-    assert body["consensus"] == ("FAKE" if body["fake_votes"] > body["real_votes"] else "REAL")
+    fake, real = body["fake_votes"], body["real_votes"]
+    assert fake + real == len(MODELS)
+    if 0 in (fake, real):
+        assert body["agreement"] == "unanimous"
+    elif fake == real:
+        assert body["agreement"] == "split"
+    else:
+        assert body["agreement"] == "majority"
+    assert body["consensus"] == ("FAKE" if fake > real else "REAL" if real > fake else None)
     assert body["unavailable_models"] == []
     assert all(r["processing_ms"] > 0 for r in body["results"])
 
@@ -79,7 +84,7 @@ def test_compare_runs_every_model_and_saves_each_result(client):
     assert all(i["prediction"] == by_model[i["model"]] for i in saved)
 
     stats = client.get("/stats").json()
-    assert (stats["predict_count"], stats["compare_count"]) == (0, 3)
+    assert (stats["predict_count"], stats["compare_count"]) == (0, len(MODELS))
 
 
 def test_compare_rejects_short_text(client):

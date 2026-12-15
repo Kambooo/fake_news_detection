@@ -17,6 +17,7 @@ MODEL_FILES = {
     "logistic": "logistic_regression.pkl",
     "svm": "svm.pkl",
     "random_forest": "random_forest.pkl",
+    "naive_bayes": "naive_bayes.pkl",
 }
 
 MODELS = {}

@@ -160,8 +160,9 @@ flowchart TD
     fit --> lr["Logistic Regression"]
     fit --> svm["CalibratedClassifierCV(LinearSVC,<br/>sigmoid, cv=5)"]
     fit --> rf["Random Forest (200 trees)"]
+    fit --> nb["CalibratedClassifierCV(ComplementNB,<br/>sigmoid, cv=5)"]
 
-    lr & svm & rf --> eval["Evaluate on combined test set<br/>and on each dataset's test split"]
+    lr & svm & rf & nb --> eval["Evaluate on combined test set<br/>and on each dataset's test split"]
     testset --> eval
     eval --> pkl[("ml_models/*.pkl<br/>joblib, compress=3")]
     eval --> metrics[("ml_models/metrics.json")]
@@ -172,7 +173,7 @@ Design decisions that prevent data leakage:
 - **Deduplicate before splitting.** ISOT has about 5,900 duplicate articles; without deduplication, copies of a test article would appear in the training set.
 - **Remove the ISOT overlap from WELFake.** WELFake partly contains ISOT. Matching on both the cleaned text and the normalised title removes articles that would otherwise appear in both datasets.
 - **Fit TF-IDF on the train split only.** The vectorizer is part of each saved `Pipeline`, so its vocabulary and IDF weights come only from training data and travel with the model.
-- **One shared split.** All three models use the same split, so their metrics are directly comparable.
+- **One shared split.** All four models use the same split, so their metrics are directly comparable.
 
 TF-IDF settings: `max_features=50,000`, word uni- and bi-grams, `min_df=2`, sublinear term frequency.
 
@@ -180,13 +181,16 @@ TF-IDF settings: `max_features=50,000`, word uni- and bi-grams, `min_df=2`, subl
 
 ### Evaluation metrics
 
-For each model, `metrics.json` stores accuracy, precision, recall, F1 (FAKE as the positive class), ROC-AUC, the confusion matrix, per-class precision/recall/F1, training time and batch inference time per article. These are reported for the combined test set and separately for each dataset's test split. The Models page shows them.
+For each model, `metrics.json` stores accuracy, precision, recall, F1 (FAKE as the positive class), ROC-AUC, the Brier score (mean squared error of the FAKE probability, which also reflects calibration), the confusion matrix, per-class precision/recall/F1, training time and batch inference time per article. These are reported for the combined test set and separately for each dataset's test split. The Models page shows them.
 
-| Model | Accuracy | Precision | Recall | F1 | ROC-AUC |
-|---|---|---|---|---|---|
-| Linear SVM (calibrated) | 0.937 | 0.919 | 0.943 | 0.931 | 0.982 |
-| Logistic Regression | 0.925 | 0.914 | 0.918 | 0.916 | 0.979 |
-| Random Forest | 0.893 | 0.885 | 0.874 | 0.879 | 0.963 |
+| Model | Accuracy | Precision | Recall | F1 | ROC-AUC | Brier |
+|---|---|---|---|---|---|---|
+| Linear SVM (calibrated) | 0.937 | 0.919 | 0.943 | 0.931 | 0.982 | 0.048 |
+| Logistic Regression | 0.925 | 0.914 | 0.918 | 0.916 | 0.979 | 0.059 |
+| Random Forest | 0.893 | 0.885 | 0.874 | 0.879 | 0.963 | 0.098 |
+| Naive Bayes (calibrated) | 0.862 | 0.805 | 0.913 | 0.855 | 0.929 | 0.102 |
+
+No hyperparameters were tuned: every model uses scikit-learn defaults except the settings named above, so the comparison reflects the algorithms with standard settings rather than their best achievable scores. Naive Bayes, the classic text baseline, has the highest recall but the lowest precision, and its F1 drops most on the WELFake test split (0.744, against 0.940 on ISOT).
 
 ## 5. Cross-dataset experiment
 
@@ -234,7 +238,7 @@ erDiagram
         text article "original article text"
         string prediction "FAKE or REAL"
         float confidence "probability of the predicted class, 0-1"
-        string model "logistic | svm | random_forest"
+        string model "logistic | svm | random_forest | naive_bayes"
         float processing_ms "cleaning + model time, NULL for old rows"
         string source "predict | compare"
         string comparison_id "groups the rows of one comparison"

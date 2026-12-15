@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-ModelName = Literal["logistic", "svm", "random_forest"]
+ModelName = Literal["logistic", "svm", "random_forest", "naive_bayes"]
 Verdict = Literal["FAKE", "REAL"]
 Source = Literal["predict", "compare"]
 

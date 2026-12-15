@@ -8,6 +8,10 @@ verification of the article.
   term = its TF-IDF value in the article x the model coefficient. Positive
   pushes towards FAKE, negative towards REAL. For CalibratedClassifierCV the
   coefficients of the per-fold LinearSVCs are averaged.
+- Complement Naive Bayes: also linear in the TF-IDF values (its class score
+  is TF-IDF x per-class log weights), so the weight of a term is the
+  difference of its FAKE and REAL log weights; averaged over the
+  calibration folds like the SVM.
 - Random Forest: has no signed per-term effect, so terms are ranked by
   TF-IDF value x global feature importance, without a direction.
 """
@@ -21,22 +25,29 @@ TOP_N = 10
 _weights_cache = {}
 
 
-def _linear_weights(clf):
-    """Coefficient vector oriented so that positive = towards FAKE, or None."""
-    if isinstance(clf, CalibratedClassifierCV):
-        estimators = [cc.estimator for cc in clf.calibrated_classifiers_]
-        if not all(hasattr(e, "coef_") for e in estimators):
-            return None
-        coef = np.mean([np.ravel(e.coef_) for e in estimators], axis=0)
-        classes = list(clf.classes_)
-    elif hasattr(clf, "coef_"):
-        coef = np.ravel(clf.coef_)
-        classes = list(clf.classes_)
-    else:
-        return None
+def _estimator_weights(estimator):
+    """Per-term weights pointing towards classes_[1], or None if not linear."""
+    if hasattr(estimator, "coef_"):  # LogisticRegression, LinearSVC
+        return np.ravel(estimator.coef_)
+    if hasattr(estimator, "feature_log_prob_"):  # Naive Bayes
+        log_prob = estimator.feature_log_prob_
+        return log_prob[1] - log_prob[0]
+    return None
 
-    # For binary sklearn linear models, coef_ points towards classes_[1].
-    return coef if classes[1] == FAKE_LABEL else -coef
+
+def _linear_weights(clf):
+    """Weight vector oriented so that positive = towards FAKE, or None."""
+    if isinstance(clf, CalibratedClassifierCV):
+        weights = [_estimator_weights(cc.estimator) for cc in clf.calibrated_classifiers_]
+        if any(w is None for w in weights):
+            return None
+        coef = np.mean(weights, axis=0)
+    else:
+        coef = _estimator_weights(clf)
+        if coef is None:
+            return None
+
+    return coef if list(clf.classes_)[1] == FAKE_LABEL else -coef
 
 
 def _model_weights(pipeline):
@@ -98,3 +109,4 @@ def explain(pipeline, cleaned_text, top_n=TOP_N):
         "directional": method == "linear_contribution",
         "terms": terms,
     }
+
