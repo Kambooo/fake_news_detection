@@ -45,8 +45,9 @@ function About() {
         <Section title="What this tool does">
           <p>
             The detector classifies an English news article as <strong>FAKE</strong> or{" "}
-            <strong>REAL</strong> using classical machine-learning models trained on
-            word statistics. It estimates whether an article&apos;s{" "}
+            <strong>REAL</strong> using machine-learning models: four classical models
+            trained on word statistics and, where it is installed, a fine-tuned
+            DistilBERT language model. It estimates whether an article&apos;s{" "}
             <em>writing</em> resembles the fake or the real articles it was trained
             on.
           </p>
@@ -148,6 +149,16 @@ function About() {
             pipeline, so each model always uses exactly the vocabulary it was trained
             with.
           </p>
+          <p>
+            <strong>DistilBERT</strong> is a smaller version of the BERT language
+            model, pre-trained on English books and Wikipedia and fine-tuned here for
+            two epochs on the same training articles. Instead of word counts it reads
+            the words in order, in context, so it keeps punctuation and common words
+            (the same source boilerplate is removed). It reads only the first 256
+            word pieces, about 200 words, of each article, and needs PyTorch and much
+            more computation, so it is optional: without it the app runs with the
+            four classical models.
+          </p>
         </Section>
 
         <Section title="Evaluation">
@@ -158,7 +169,9 @@ function About() {
             {sample ? `${n(sample.train_size)} training and ${n(sample.test_size)} test` : "training and test"}{" "}
             articles in total. The vectorizer is fitted on the training part only, and
             every model is scored on the same unseen test articles, both together and
-            per dataset. FAKE is the positive class:
+            per dataset. DistilBERT uses the same split and sets aside 10% of its
+            training articles to calibrate its probabilities (temperature scaling).
+            FAKE is the positive class:
           </p>
           <ul className="list-disc space-y-1 pl-6">
             <li><strong>Accuracy</strong>: share of test articles labelled correctly.</li>
@@ -227,10 +240,13 @@ function About() {
               </table>
             </div>
             <p>
-              Trained on ISOT only, accuracy on the external articles falls to
-              roughly the level of always answering REAL. Most real articles from
-              other outlets are labelled FAKE: the models learned what Reuters
-              articles look like rather than what makes news reliable. Adding
+              Trained on ISOT only, the TF-IDF models&apos; accuracy on the external
+              articles falls to roughly the level of always answering REAL. Most
+              real articles from other outlets are labelled FAKE: the models learned
+              what Reuters articles look like rather than what makes news reliable.
+              DistilBERT, pretrained on general English, holds up somewhat better
+              but makes the opposite mistake: it labels most of the external fake
+              articles REAL. Either way, one dataset is not enough. Adding
               external articles to the training data recovers most of the
               external accuracy at a small cost on ISOT, so{" "}
               <strong>the app uses the combined models</strong>. Their external test
@@ -251,6 +267,13 @@ function About() {
             five calibration folds.
             The Random Forest has no per-word direction, so it lists the words with
             the highest TF-IDF weight times feature importance.
+          </p>
+          <p>
+            DistilBERT has no fixed weight per word, because a word&apos;s effect
+            depends on its context. Its explanations use <em>gradient × input</em>:
+            how much the FAKE-versus-REAL score would change with each word,
+            summed over the word&apos;s pieces. This is an approximation, unlike
+            the exact contributions of the linear models.
           </p>
           <p>
             These are <em>statistical</em> signals: they show which word patterns the

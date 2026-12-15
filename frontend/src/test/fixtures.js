@@ -97,12 +97,18 @@ export function features(model) {
 }
 
 /** Route API.get calls by URL to the fixtures above. */
+export const HEALTH = {
+  models_loaded: ["logistic", "naive_bayes", "random_forest", "svm"],
+  model_errors: { distilbert: "PyTorch and transformers are not installed" },
+};
+
 export function fakeGet(url) {
   const responses = {
     "/stats": STATS,
     "/history": historyPage([historyItem(1), historyItem(2, { prediction: "FAKE" })]),
     "/analytics": ANALYTICS,
     "/models": MODELS,
+    "/health": HEALTH,
   };
   if (url.startsWith("/models/")) return Promise.resolve({ data: features(url.split("/")[2]) });
   if (url in responses) return Promise.resolve({ data: responses[url] });

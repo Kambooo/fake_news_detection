@@ -27,10 +27,9 @@ function CrossDataset({ data, servedSetup = "A" }) {
   const models = Object.entries(data.models);
 
   // Headline: ISOT-only training (A) on its own test set vs. unseen sources.
-  const gaps = models.map(([, m]) => {
-    const a = m.setups.A.test;
-    return a.isot.f1 - a.external.f1;
-  });
+  const gaps = models
+    .filter(([, m]) => m.setups.A)
+    .map(([, m]) => m.setups.A.test.isot.f1 - m.setups.A.test.external.f1);
   const avgGap = gaps.reduce((s, g) => s + g, 0) / gaps.length;
 
   return (

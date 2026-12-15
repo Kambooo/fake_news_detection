@@ -16,6 +16,7 @@ export const MODEL_LABELS = {
   svm: "Linear SVM (calibrated)",
   random_forest: "Random Forest",
   naive_bayes: "Naive Bayes (calibrated)",
+  distilbert: "DistilBERT",
 };
 
 export function apiErrorMessage(error, fallback) {
