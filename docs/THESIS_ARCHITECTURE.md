@@ -404,7 +404,7 @@ Accuracy on the ISOT / WELFake test splits:
 
 TF-IDF models trained on ISOT alone reach 95–98% on ISOT but only 54–61% on WELFake, close to the 56% obtained by always answering REAL. The reverse direction (setup C) also drops, to 65–71% on ISOT. Each dataset therefore teaches mostly its own sources' style. Training on both (setup B) costs at most 2.5 points on ISOT and gains 19–35 points on WELFake, which is why the application serves the setup-B models.
 
-DistilBERT transfers better, but not well. Trained on ISOT alone it reaches 66.1% on WELFake (ROC-AUC 0.733), 5 points above the best TF-IDF model. Its errors go the opposite way: the ISOT-only TF-IDF models label 59–75% of the WELFake real articles FAKE, while DistilBERT labels 66% of the WELFake fake articles REAL (recall 0.34). Trained on WELFake alone it reaches 77.3% on ISOT, 6 points above the best TF-IDF model. Pretraining on general English therefore helps, but a fine-tuned transformer still learns mainly the style of its training sources. With both datasets (setup B) it loses only 0.2 points on ISOT and gains 31 points on WELFake.
+DistilBERT does not clearly transfer better. Trained on ISOT alone, it reaches the highest accuracy on WELFake (66.1%, 5 points above the best TF-IDF model) but the lowest F1 for the FAKE class (0.469 against 0.60–0.66), and its ROC-AUC (0.733) is no better than Random Forest's (0.743). The models fail in opposite directions: the ISOT-only TF-IDF models label 59–75% of the WELFake real articles FAKE, while DistilBERT labels 66% of the WELFake fake articles REAL (recall 0.34). Because 56% of the WELFake test articles are real, erring towards REAL raises accuracy without separating the classes any better. In the other direction (setup C) DistilBERT is better on every measure: 77.3% accuracy on ISOT against 65–71%, F1 0.722 against 0.51–0.62 and ROC-AUC 0.825 against 0.75–0.80. Pretraining on general English therefore helps in one direction only, and a fine-tuned transformer still learns mainly the style of its training sources. With both datasets (setup B) it loses only 0.2 points on ISOT and gains 31 points on WELFake.
 
 For all models, the setup-B numbers come from sources similar to the training data; on articles from entirely new sources, accuracy should be expected to be lower.
 
@@ -568,7 +568,7 @@ flowchart TD
 | Frontend | Vitest + Testing Library (jsdom), API mocked | Navigation to every page; prediction workflow and error messages; Compare, History, Dashboard, Analytics and Explainability pages; dialog focus handling; notifications; formatters, chart table views, theme |
 | System | GitHub Actions + Docker Compose | On every push: both test suites, lint and build, then the full stack is built and checked: all models load, a prediction is saved in PostgreSQL and the SPA is served |
 
-The suites contain 114 backend and 65 frontend tests; all pass. Four backend tests need DistilBERT and are skipped without it, and one checks the 503 response when it is missing and is skipped when it is installed; CI therefore runs 110 backend tests. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
+The suites contain 114 backend and 66 frontend tests; all pass. Four backend tests need DistilBERT and are skipped without it, and one checks the 503 response when it is missing and is skipped when it is installed; CI therefore runs 110 backend tests. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
 
 ## 16. Limitations
 
@@ -603,5 +603,5 @@ The suites contain 114 backend and 65 frontend tests; all pass. Four backend tes
 | Explainability | Per-prediction term contributions for every model (gradient × input for DistilBERT); highlighted text; global top terms for the TF-IDF models | Integrated gradients or occlusion for DistilBERT |
 | Application | Predict, Compare, Explainability, Dashboard, Analytics, History, Model performance and About pages; light and dark themes | – |
 | Data | PostgreSQL with Alembic migrations; history search, filters, pagination, deletion | Full-text search |
-| Quality | 114 backend and 65 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
+| Quality | 114 backend and 66 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
 | Operations | Docker Compose; request logging; error handling | Authentication, rate limiting |
