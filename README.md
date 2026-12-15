@@ -30,19 +30,21 @@ Light and dark themes are available; chart colours are colour-blind safe.
 The served models are trained on two datasets combined:
 
 - **ISOT Fake News** (`backend/data/Fake.csv`, `True.csv`): 38,302 unique articles after cleaning and deduplication.
-- **WELFake** (Verma et al., 2021, CC BY 4.0): 23,883 articles that are **not** already in ISOT. It is downloaded separately (see below) and is not committed.
+- **WELFake** (Verma et al., 2021, CC BY 4.0): 23,884 articles that are **not** already in ISOT. It is downloaded separately (see below) and is not committed.
 
 Each dataset is split 80/20 (stratified, `random_state=42`) and the train splits are concatenated. Results on the combined test set of 12,438 articles:
 
 | Model | Accuracy | F1 (FAKE) | F1 on ISOT test | F1 on WELFake test |
 |---|---|---|---|---|
-| DistilBERT (fine-tuned, optional) | 0.986 | 0.984 | 0.993 | 0.968 |
-| Linear SVM (calibrated) | 0.937 | 0.931 | 0.958 | 0.890 |
-| Logistic Regression | 0.925 | 0.916 | 0.949 | 0.867 |
-| Random Forest | 0.893 | 0.879 | 0.929 | 0.806 |
-| Naive Bayes (calibrated) | 0.862 | 0.855 | 0.940 | 0.744 |
+| DistilBERT (fine-tuned, optional) | 0.986 | 0.984 | 0.993 | 0.969 |
+| Linear SVM (calibrated) | 0.936 | 0.930 | 0.957 | 0.888 |
+| Logistic Regression | 0.928 | 0.919 | 0.949 | 0.873 |
+| Random Forest | 0.898 | 0.885 | 0.931 | 0.816 |
+| Naive Bayes (calibrated) | 0.863 | 0.857 | 0.940 | 0.745 |
 
-Source-specific boilerplate (Reuters datelines, image credits, tweet embeds, newsletter footers, etc.) is stripped before training, because it identifies the class almost perfectly and would otherwise inflate the scores. The cross-dataset experiment (Models page) shows that TF-IDF models trained on ISOT alone score 54–61% accuracy on unseen WELFake articles, close to the 56% of always answering REAL; DistilBERT reaches 66% but mostly by answering REAL (F1 for FAKE 0.47). This is why the app uses combined training.
+**What these numbers measure.** Both datasets label articles by publisher, not by checking each claim: in ISOT every REAL article is from Reuters and every FAKE one from a site flagged as unreliable. The scores therefore measure how well a model recognises those publishers' style on articles like the ones it was trained on, not how well it detects false claims. A classifier that sees only an article's stopwords, or six counts such as its length and number of exclamation marks, already reaches 92% or 83% accuracy on ISOT, and rewording the same facts in a tabloid style can flip a verdict (architecture documentation, §6 and §11).
+
+Source-specific boilerplate (Reuters datelines, image credits, tweet embeds, newsletter footers, etc.) is stripped before training, because it identifies the class almost perfectly and would otherwise inflate the scores; negations ("not", "doesn't", and the apostrophe-less "doesn t" common in the fake articles) are kept. The cross-dataset experiment (Models page) shows that TF-IDF models trained on ISOT alone score 54–61% accuracy on unseen WELFake articles, close to the 56% of always answering REAL; DistilBERT reaches 64% but mostly by answering REAL (F1 for FAKE 0.43). This is why the app uses combined training.
 
 ## Installation
 
@@ -180,7 +182,7 @@ Setup B (ISOT + WELFake) is the served model: it is saved to `ml_models/distilbe
 ## Tests
 
 ```bash
-cd backend && python -m pytest                       # 121 tests; temporary SQLite DB, no PostgreSQL needed
+cd backend && python -m pytest                       # 140 tests; temporary SQLite DB, no PostgreSQL needed
 cd backend && python -m pytest tests/test_ml.py      # one file
 cd backend && python -m pytest -k history            # tests whose name contains "history"
 cd frontend && npm test                              # 68 tests, Vitest + Testing Library (jsdom)
@@ -192,7 +194,7 @@ cd frontend && npm run lint
 |---|---|---|
 | Backend | `tests/test_api.py` | Every endpoint: predictions for each model, validation errors, comparisons saved per model, history search/filters/sort/pagination/detail/delete, statistics and analytics against hand-computed numbers, CORS |
 | Backend | `tests/test_ml.py` | Saved models are fitted TF-IDF pipelines; probabilities are valid; explanation weights reproduce each model's own score; evaluation metrics against a hand-computed example; deduplication and stratified split |
-| Backend | `tests/test_preprocessing.py`, `test_explainer.py` | Dateline and boilerplate removal, explanation directions, `/explain` and `/models/{model}/features` |
+| Backend | `tests/test_preprocessing.py`, `test_explainer.py` | Dateline and boilerplate removal (markers go, surrounding sentences stay), negation handling, explanation directions, `/explain` and `/models/{model}/features` |
 | Backend | `tests/test_transformer.py` | DistilBERT probabilities, explanation terms and signs, `/predict` and `/explain` with it (skipped unless DistilBERT is installed) |
 | Backend | `tests/test_migrations.py` | Fresh and pre-migration databases upgrade (and downgrade) correctly, keeping existing rows |
 | Backend | `tests/test_reliability.py` | Database failures give 503 and other errors 500 without leaking details; sessions are rolled back and closed; logs exclude query strings; API docs are served |
