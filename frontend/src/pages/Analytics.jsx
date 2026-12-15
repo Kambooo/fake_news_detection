@@ -10,24 +10,11 @@ import {
 
 import API from "../api";
 import { ChartCard, ChartTooltip, StatTile } from "../components/charts";
+import DateModelFilters from "../components/DateModelFilters";
 import { SkeletonCard, SkeletonTiles } from "../components/Skeleton";
 import { useAxisProps, verdictBars, verdictSeries } from "../components/chartUtils";
+import { isoDaysAgo, rangeParams } from "../dateRange";
 import { apiErrorMessage, byModelOrder, formatProbability, MODEL_LABELS } from "../format";
-
-const PRESETS = [
-  { id: "7d", label: "Last 7 days", days: 7 },
-  { id: "30d", label: "Last 30 days", days: 30 },
-  { id: "90d", label: "Last 90 days", days: 90 },
-  { id: "all", label: "All time", days: null },
-  { id: "custom", label: "Custom", days: null },
-];
-
-// Dates are UTC, matching how the backend stores created_at.
-function isoDaysAgo(days) {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() - days);
-  return d.toISOString().slice(0, 10);
-}
 
 function formatDay(iso) {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, {
@@ -48,15 +35,7 @@ function Analytics() {
   const { axis, grid, cursor, tokens } = useAxisProps();
 
   const params = useMemo(() => {
-    const p = {};
-    const chosen = PRESETS.find((x) => x.id === preset);
-    if (chosen.days) {
-      p.start = isoDaysAgo(chosen.days - 1);
-      p.end = isoDaysAgo(0);
-    } else if (preset === "custom") {
-      if (customStart) p.start = customStart;
-      if (customEnd) p.end = customEnd;
-    }
+    const p = rangeParams(preset, customStart, customEnd);
     if (model) p.model = model;
     if (source) p.source = source;
     return p;
@@ -99,64 +78,17 @@ function Analytics() {
         Dates are in UTC.
       </p>
 
-      {/* Filters: one row above the charts */}
-      <div className="mb-6 flex flex-wrap items-end gap-3">
-        <div className="flex flex-wrap gap-1 rounded-lg border border-line bg-surface p-1">
-          {PRESETS.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => setPreset(p.id)}
-              aria-pressed={preset === p.id}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                preset === p.id ? "bg-accent text-white" : "text-ink hover:bg-surface-2"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-
-        {preset === "custom" && (
-          <div className="flex items-end gap-2">
-            <label className="text-sm muted">
-              From
-              <input
-                type="date"
-                className="field mt-1 block"
-                value={customStart}
-                max={customEnd || undefined}
-                onChange={(e) => setCustomStart(e.target.value)}
-              />
-            </label>
-            <label className="text-sm muted">
-              To
-              <input
-                type="date"
-                className="field mt-1 block"
-                value={customEnd}
-                min={customStart || undefined}
-                onChange={(e) => setCustomEnd(e.target.value)}
-              />
-            </label>
-          </div>
-        )}
-
-        <label className="text-sm muted">
-          Model
-          <select
-            className="field mt-1 block"
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-          >
-            <option value="">All models</option>
-            {Object.entries(MODEL_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-
+      <DateModelFilters
+        preset={preset}
+        onPresetChange={setPreset}
+        customStart={customStart}
+        customEnd={customEnd}
+        onCustomStartChange={setCustomStart}
+        onCustomEndChange={setCustomEnd}
+        model={model}
+        onModelChange={setModel}
+        loading={loading}
+      >
         <label className="text-sm muted">
           Source
           <select
@@ -169,9 +101,7 @@ function Analytics() {
             <option value="compare">Comparisons</option>
           </select>
         </label>
-
-        {loading && <span className="pb-2 text-sm muted">Loading…</span>}
-      </div>
+      </DateModelFilters>
 
       {response?.error && response.key === key ? (
         <p className="notice whitespace-pre-line">{response.error}</p>

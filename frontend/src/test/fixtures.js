@@ -76,7 +76,15 @@ export const ANALYTICS = {
   end: null,
   model: null,
   source: null,
-  summary: { total: 3, fake: 1, real: 2, fake_share: 0.3333, avg_confidence: 0.805 },
+  summary: {
+    total: 3,
+    fake: 1,
+    real: 2,
+    fake_share: 0.3333,
+    avg_confidence: 0.805,
+    predict_count: 2,
+    compare_count: 1,
+  },
   daily: [{ date: "2026-12-15", fake: 1, real: 2 }],
   per_model: [
     { model: "svm", total: 2, fake: 1, real: 1, fake_share: 0.5, avg_confidence: 0.8 },
