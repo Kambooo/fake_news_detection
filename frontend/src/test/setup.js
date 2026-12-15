@@ -7,3 +7,12 @@ afterEach(() => {
   localStorage.clear();
   document.documentElement.classList.remove("dark");
 });
+
+// jsdom has no ResizeObserver; Recharts' ResponsiveContainer needs one.
+if (!globalThis.ResizeObserver) {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
