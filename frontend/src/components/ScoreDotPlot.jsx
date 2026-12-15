@@ -21,7 +21,7 @@ export default function ScoreDotPlot({ title, rows, format, lowerIsBetter = fals
       </figcaption>
       <ul className="space-y-2">
         {rows.map((row) => (
-          <li key={row.key} className="grid grid-cols-[minmax(0,9rem)_1fr_4.5rem] items-center gap-3 text-sm">
+          <li key={row.key} className="grid grid-cols-[minmax(0,6.5rem)_1fr_4rem] sm:grid-cols-[minmax(0,9rem)_1fr_4.5rem] items-center gap-3 text-sm">
             <span className="truncate muted" title={row.label}>
               {row.label}
             </span>
@@ -43,9 +43,9 @@ export default function ScoreDotPlot({ title, rows, format, lowerIsBetter = fals
           </li>
         ))}
       </ul>
-      <div className="mt-1 grid grid-cols-[minmax(0,9rem)_1fr_4.5rem] gap-3 text-xs muted">
+      <div className="mt-1 grid grid-cols-[minmax(0,6.5rem)_1fr_4rem] sm:grid-cols-[minmax(0,9rem)_1fr_4.5rem] gap-3 text-xs muted">
         <span />
-        <span className="flex justify-between">
+        <span className="flex justify-between gap-1">
           <span>{format(min)}</span>
           <span>{format(max)}</span>
         </span>

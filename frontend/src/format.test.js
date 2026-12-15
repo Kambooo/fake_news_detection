@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiErrorMessage, formatMetric, formatProbability } from "./format";
+import { apiErrorMessage, formatMetric, formatProbability, formatSeconds } from "./format";
 
 describe("formatProbability", () => {
   it("never shows a rounded 100% or 0%", () => {
@@ -14,6 +14,15 @@ describe("formatProbability", () => {
   it("shows a dash for missing values", () => {
     expect(formatProbability(null)).toBe("–");
     expect(formatProbability(Number.NaN)).toBe("–");
+  });
+});
+
+describe("formatSeconds", () => {
+  it("uses seconds below two minutes and minutes above", () => {
+    expect(formatSeconds(48.5)).toBe("48.5 s");
+    expect(formatSeconds(109.8)).toBe("109.8 s");
+    expect(formatSeconds(2478.2)).toBe("41.3 min");
+    expect(formatSeconds(null)).toBe("–");
   });
 });
 
