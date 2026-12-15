@@ -192,6 +192,7 @@ Saved predictions, newest first by default.
 | `prediction` | `FAKE`, `REAL` | – |
 | `model` | a model name | – |
 | `source` | `predict`, `compare` | – |
+| `start`, `end` | dates `YYYY-MM-DD` (UTC, both inclusive); `start` must not be after `end` | – |
 | `sort` | `newest`, `oldest` | `newest` |
 
 Response `200` (`GET /history?page_size=2&model=svm`):
@@ -270,7 +271,7 @@ Response `200` (`GET /analytics?source=compare`, lists shortened):
 ```json
 {
   "start": null, "end": null, "model": null, "source": "compare",
-  "summary": { "total": 4, "fake": 0, "real": 4, "fake_share": 0.0, "avg_confidence": 0.9642 },
+  "summary": { "total": 4, "fake": 0, "real": 4, "fake_share": 0.0, "avg_confidence": 0.9642, "predict_count": 0, "compare_count": 4 },
   "daily": [ { "date": "2026-12-15", "fake": 0, "real": 4 } ],
   "per_model": [ { "model": "logistic", "total": 1, "fake": 0, "real": 1, "fake_share": 0.0, "avg_confidence": 0.9818 }, … ],
   "confidence_bands": [ { "band": "50-60%", "fake": 0, "real": 0 }, …, { "band": "90-100%", "fake": 0, "real": 4 } ]

@@ -17,7 +17,7 @@ A web application that classifies English news articles as **FAKE** or **REAL** 
 | Predict | Classify an article with one model; shows the FAKE probability and the top contributing terms |
 | Compare | Runs every model on the same article: verdict, confidence, P(FAKE) and processing time per model, plus agreement; each result is saved, marked as a comparison |
 | Explainability | Explains one article with any model (highlighted words, not saved) and shows the terms each model weights most overall |
-| Dashboard | Totals, models available, FAKE/REAL share, model usage, model F1 and the latest predictions, with a refresh button |
+| Dashboard | Totals, models available, FAKE/REAL share, model usage, model F1 and the latest predictions, filterable by date range and model, with a refresh button |
 | Analytics | Daily FAKE/REAL counts, per-model breakdown and confidence bands, filterable by date range, model and source |
 | History | Search, verdict/model/source filters, date sort and pagination; full-article view and single or full deletion with confirmation |
 | Model performance | Test-set metrics (accuracy, precision, recall, F1, ROC-AUC, Brier score, confusion matrix, timing), comparison charts and the cross-dataset experiment |
@@ -180,10 +180,10 @@ Setup B (ISOT + WELFake) is the served model: it is saved to `ml_models/distilbe
 ## Tests
 
 ```bash
-cd backend && python -m pytest                       # 114 tests; temporary SQLite DB, no PostgreSQL needed
+cd backend && python -m pytest                       # 121 tests; temporary SQLite DB, no PostgreSQL needed
 cd backend && python -m pytest tests/test_ml.py      # one file
 cd backend && python -m pytest -k history            # tests whose name contains "history"
-cd frontend && npm test                              # 66 tests, Vitest + Testing Library (jsdom)
+cd frontend && npm test                              # 68 tests, Vitest + Testing Library (jsdom)
 cd frontend && npx vitest run src/pages/History.test.jsx
 cd frontend && npm run lint
 ```
@@ -211,12 +211,12 @@ GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and 
 | GET | `/models` | Metrics, dataset statistics, cross-dataset results, load status |
 | GET | `/models/{model}/features?top_n=` | The terms a TF-IDF model weights most overall (404 for `distilbert`) |
 | POST | `/explain` | `{text, model, top_n}` → prediction with explanation; not saved |
-| GET | `/history?page=&page_size=&q=&prediction=&model=&source=&sort=` | Saved predictions: search, filters, date sort, pagination |
+| GET | `/history?page=&page_size=&q=&prediction=&model=&source=&start=&end=&sort=` | Saved predictions: search, filters, date range, date sort, pagination |
 | GET | `/history/{id}` | One saved prediction with the full article |
 | DELETE | `/history/{id}` | Delete one saved prediction |
 | DELETE | `/history` | Delete all saved predictions |
 | GET | `/stats`, `/model-stats` | Totals and counts per model |
-| GET | `/analytics?start=&end=&model=` | Daily counts, per-model breakdown, confidence bands |
+| GET | `/analytics?start=&end=&model=&source=` | Daily counts, per-model breakdown, confidence bands |
 | GET | `/health` | Loaded models and load errors |
 
 Request and response examples: [docs/API.md](docs/API.md). `model` is one of `logistic`, `svm`, `random_forest`, `naive_bayes`, `distilbert` (503 if it is not installed). Article text must be 20–50,000 characters.

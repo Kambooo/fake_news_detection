@@ -538,7 +538,7 @@ flowchart TD
     layout --> home["Predict<br/>/predict"]
     layout --> compare["Compare<br/>/compare"]
     layout --> explain["Explainability<br/>/explain, /models/{m}/features"]
-    layout --> dash["Dashboard<br/>/stats, /history, /analytics, /models"]
+    layout --> dash["Dashboard<br/>/analytics, /history, /models"]
     layout --> analytics["Analytics<br/>/analytics"]
     layout --> history["History<br/>/history, /history/{id}"]
     layout --> models["Model performance<br/>/models"]
@@ -568,7 +568,7 @@ flowchart TD
 | Frontend | Vitest + Testing Library (jsdom), API mocked | Navigation to every page; prediction workflow and error messages; Compare, History, Dashboard, Analytics and Explainability pages; dialog focus handling; notifications; formatters, chart table views, theme |
 | System | GitHub Actions + Docker Compose | On every push: both test suites, lint and build, then the full stack is built and checked: all models load, a prediction is saved in PostgreSQL and the SPA is served |
 
-The suites contain 114 backend and 66 frontend tests; all pass. Four backend tests need DistilBERT and are skipped without it, and one checks the 503 response when it is missing and is skipped when it is installed; CI therefore runs 110 backend tests. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
+The suites contain 121 backend and 68 frontend tests; all pass. Four backend tests need DistilBERT and are skipped without it, and one checks the 503 response when it is missing and is skipped when it is installed; CI therefore runs 117 backend tests. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
 
 ## 16. Limitations
 
@@ -603,5 +603,5 @@ The suites contain 114 backend and 66 frontend tests; all pass. Four backend tes
 | Explainability | Per-prediction term contributions for every model (gradient × input for DistilBERT); highlighted text; global top terms for the TF-IDF models | Integrated gradients or occlusion for DistilBERT |
 | Application | Predict, Compare, Explainability, Dashboard, Analytics, History, Model performance and About pages; light and dark themes | – |
 | Data | PostgreSQL with Alembic migrations; history search, filters, pagination, deletion | Full-text search |
-| Quality | 114 backend and 66 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
+| Quality | 121 backend and 68 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
 | Operations | Docker Compose; request logging; error handling | Authentication, rate limiting |

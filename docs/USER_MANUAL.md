@@ -70,7 +70,14 @@ Shows why a model reached its verdict. Nothing on this page is saved.
 
 ## Dashboard
 
-An overview of everything saved so far:
+An overview of the saved predictions. The filters above the figures narrow them:
+
+- **Date range:** Last 7 days, Last 30 days, Last 90 days, **All time** (the default) or **Custom**, which shows **From** and **To** date fields. Dates are in UTC and both days are included.
+- **Model:** **All models** or one model.
+
+The filters apply to the tiles, the FAKE vs REAL share, **Model usage** and **Recent predictions**. They do not apply to **Models available** or **Model performance**, which describe the trained models, not the saved predictions. When nothing matches, the page says "No predictions match these filters." The **Analytics** page has the daily chart and also filters by source.
+
+The page shows:
 
 - tiles with the total number of predictions, how many were labelled FAKE and REAL, the average confidence and the number of models available;
 - the share of FAKE and REAL verdicts;
@@ -78,7 +85,7 @@ An overview of everything saved so far:
 - **Model performance:** each model's F1 score on the test set;
 - **Recent predictions:** the latest five entries.
 
-Click **Refresh** to reload the figures after making new predictions in another tab.
+Click **Refresh** to reload the figures for the current filters after making new predictions in another tab.
 
 ## Analytics
 
