@@ -15,6 +15,7 @@ export const MODEL_LABELS = {
   logistic: "Logistic Regression",
   svm: "Linear SVM (calibrated)",
   random_forest: "Random Forest",
+  naive_bayes: "Naive Bayes (calibrated)",
 };
 
 export function apiErrorMessage(error, fallback) {

@@ -26,7 +26,7 @@ import pandas as pd
 from sklearn.base import clone
 from sklearn.pipeline import Pipeline
 
-from train import train_logistic, train_random_forest, train_svm
+from train import train_logistic, train_naive_bayes, train_random_forest, train_svm
 from train.common import (
     MODELS_DIR,
     RANDOM_STATE,
@@ -40,7 +40,7 @@ from train.external import isot_reference, load_external
 
 RESULTS_PATH = MODELS_DIR / "cross_dataset.json"
 
-MODEL_MODULES = (train_logistic, train_svm, train_random_forest)
+MODEL_MODULES = (train_logistic, train_svm, train_random_forest, train_naive_bayes)
 
 SETUPS = {
     "A": "Train on ISOT",

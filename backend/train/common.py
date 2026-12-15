@@ -21,6 +21,7 @@ import sklearn
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import (
     accuracy_score,
+    brier_score_loss,
     classification_report,
     confusion_matrix,
     f1_score,
@@ -141,6 +142,9 @@ def evaluate(pipeline, X_test, y_test):
         "recall": recall_score(y_test, predictions, pos_label=FAKE_LABEL),
         "f1": f1_score(y_test, predictions, pos_label=FAKE_LABEL),
         "roc_auc": roc_auc_score(y_test, fake_probability),
+        # Mean squared error of the FAKE probability (0 = perfect). Low only
+        # if the probabilities are both accurate and well calibrated.
+        "brier": brier_score_loss(y_test, fake_probability, pos_label=FAKE_LABEL),
         # rows = true [REAL, FAKE], columns = predicted [REAL, FAKE]
         "confusion_matrix": confusion_matrix(
             y_test, predictions, labels=[REAL_LABEL, FAKE_LABEL]
@@ -206,7 +210,7 @@ def save_metrics(key, entry, data):
 
 def _summary(metrics):
     return {k: metrics[k] for k in ("accuracy", "precision", "recall", "f1",
-                                     "roc_auc", "confusion_matrix")}
+                                     "roc_auc", "brier", "confusion_matrix")}
 
 
 def train_and_save(key, filename, display_name, classifier, data=None):

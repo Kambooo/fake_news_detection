@@ -11,7 +11,7 @@ def loaded(client):  # the client fixture loads the models
     return MODELS
 
 
-@pytest.mark.parametrize("name", ["logistic", "svm"])
+@pytest.mark.parametrize("name", ["logistic", "svm", "naive_bayes"])
 def test_linear_models_give_signed_terms(loaded, name):
     result = explain(loaded[name], clean_text(FAKE_STYLE))
     assert result["method"] == "linear_contribution"
