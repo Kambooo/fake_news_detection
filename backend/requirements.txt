@@ -1,14 +1,17 @@
-fastapi
-uvicorn[standard]
-pydantic>=2
-sqlalchemy>=2
-psycopg[binary]
-python-dotenv
-pandas
-numpy
-# Pinned: the saved .pkl models must be loaded with the version that trained them.
+# Exact versions, so the API, Docker image and CI all run the same code.
+# Upgrade deliberately: change a version, run the tests, commit.
+fastapi==0.168.1
+uvicorn[standard]==0.57.0
+pydantic==2.14.4
+sqlalchemy==2.1.10
+alembic==1.20.1
+psycopg[binary]==3.3.10
+python-dotenv==1.2.4
+pandas==3.1.2
+numpy==2.5.5
+# The saved .pkl models must be loaded with the version that trained them.
 # Retrain the models (python -m train.train_all) when changing it.
 scikit-learn==1.10.0
-joblib
-nltk
-python-multipart
+joblib==1.6.0
+nltk==3.10.4
+python-multipart==0.0.34
