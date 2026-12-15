@@ -44,10 +44,10 @@ function Dashboard() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    Promise.all([API.get("/stats"), API.get("/history", { params: { limit: 5 } })])
+    Promise.all([API.get("/stats"), API.get("/history", { params: { page_size: 5 } })])
       .then(([statsResponse, historyResponse]) => {
         setStats(statsResponse.data);
-        setRecent(historyResponse.data);
+        setRecent(historyResponse.data.items);
       })
       .catch((err) => {
         console.error(err);
@@ -112,8 +112,8 @@ function Dashboard() {
             {recent.map((item) => (
               <li key={item.id} className="flex items-center gap-4 py-3">
                 <Verdict value={item.prediction} />
-                <p className="min-w-0 flex-1 truncate" title={item.article}>
-                  {item.article}
+                <p className="min-w-0 flex-1 truncate" title={item.preview}>
+                  {item.preview}
                 </p>
                 <span className="hidden text-sm muted sm:inline">
                   {MODEL_LABELS[item.model] ?? item.model}

@@ -30,3 +30,5 @@ CORS_ORIGINS = [
 ]
 
 MODELS_DIR = BASE_DIR / "ml_models"
+
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()

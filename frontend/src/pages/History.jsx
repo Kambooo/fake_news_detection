@@ -9,8 +9,8 @@ function History() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    API.get("/history")
-      .then((response) => setHistory(response.data))
+    API.get("/history", { params: { page_size: 100 } })
+      .then((response) => setHistory(response.data.items))
       .catch((err) => {
         console.error(err);
         setError(apiErrorMessage(err, "Could not load history. Is the backend running?"));
@@ -65,8 +65,8 @@ function History() {
               {history.map((item) => (
                 <tr key={item.id} className="border-t border-line">
                   <td className="max-w-md p-3">
-                    <div className="truncate" title={item.article}>
-                      {item.article}
+                    <div className="truncate" title={item.preview}>
+                      {item.preview}
                     </div>
                   </td>
                   <td className="p-3">

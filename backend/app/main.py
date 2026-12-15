@@ -1,4 +1,5 @@
 import logging
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
@@ -6,30 +7,43 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.config import CORS_ORIGINS
-from app.database.db import init_db
+from app.config import CORS_ORIGINS, LOG_LEVEL
+from app.database.db import migrate_db
 from app.routes.analytics import router as analytics_router
 from app.routes.prediction import router
 from app.services.model_manager import LOAD_ERRORS, MODELS, load_models
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+logging.basicConfig(
+    level=LOG_LEVEL,
+    format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+)
+logger = logging.getLogger("app")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     load_models()
+    logger.info("Models loaded: %s", sorted(MODELS) or "none")
+    for name, error in LOAD_ERRORS.items():
+        logger.error("Model %s failed to load: %s", name, error)
     try:
-        init_db()
+        migrate_db()
+        logger.info("Database schema is up to date")
     except SQLAlchemyError as exc:
         # Start anyway so /health can report it; DB routes will return 503.
-        logger.error("Database initialisation failed: %s", exc)
+        # Log the error type only: the message can contain the database URL.
+        logger.error("Database migration failed (%s)", type(exc).__name__)
     yield
 
 
 app = FastAPI(
     title="Fake News Detector API",
-    version="1.1",
+    version="1.2",
+    description=(
+        "Classifies news articles as FAKE or REAL with TF-IDF models, explains "
+        "the prediction and stores history in PostgreSQL. Predictions are "
+        "statistical signals learned from the training data, not fact checks."
+    ),
     lifespan=lifespan,
 )
 
@@ -40,6 +54,21 @@ app.add_middleware(
     allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    # Path only: query strings can contain search text from articles.
+    started = time.perf_counter()
+    response = await call_next(request)
+    logger.info(
+        "%s %s -> %s (%.1f ms)",
+        request.method,
+        request.url.path,
+        response.status_code,
+        (time.perf_counter() - started) * 1000,
+    )
+    return response
 
 
 @app.exception_handler(SQLAlchemyError)
@@ -64,12 +93,12 @@ app.include_router(router)
 app.include_router(analytics_router)
 
 
-@app.get("/")
+@app.get("/", tags=["system"])
 def root():
     return {"status": "running"}
 
 
-@app.get("/health")
+@app.get("/health", tags=["system"])
 def health():
     return {
         "models_loaded": sorted(MODELS),

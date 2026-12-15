@@ -1,3 +1,5 @@
+import time
+
 from app.services.explainer import explain
 from app.services.model_manager import (
     MODEL_FILES,
@@ -23,7 +25,14 @@ def _clean(text):
     return cleaned
 
 
-def _classify(model, cleaned, model_name):
+def _elapsed_ms(started):
+    return round((time.perf_counter() - started) * 1000, 2)
+
+
+def _classify(model, cleaned, model_name, cleaning_ms):
+    """Run one model. processing_ms includes the (shared) cleaning time, so it
+    is what this model would take on its own."""
+    started = time.perf_counter()
     probabilities = model.predict_proba([cleaned])[0]
     fake_probability = float(probabilities[list(model.classes_).index(FAKE_LABEL)])
 
@@ -35,25 +44,30 @@ def _classify(model, cleaned, model_name):
         "confidence": round(confidence, 4),
         "fake_probability": round(fake_probability, 4),
         "model": model_name,
+        "processing_ms": round(cleaning_ms + _elapsed_ms(started), 2),
     }
 
 
 def predict_news(text, model_name, with_explanation=True):
     """Classify one article with one model. Does not touch the database."""
-    cleaned = _clean(text)
     model = get_model(model_name)
+    started = time.perf_counter()
+    cleaned = _clean(text)
+    cleaning_ms = _elapsed_ms(started)
 
-    result = _classify(model, cleaned, model_name)
+    result = _classify(model, cleaned, model_name, cleaning_ms)
     result["explanation"] = explain(model, cleaned) if with_explanation else None
     return result
 
 
 def compare_models(text):
     """Classify one article with every loaded model and summarise agreement."""
+    started = time.perf_counter()
     cleaned = _clean(text)
+    cleaning_ms = _elapsed_ms(started)
 
     results = [
-        _classify(MODELS[name], cleaned, name)
+        _classify(MODELS[name], cleaned, name, cleaning_ms)
         for name in MODEL_FILES
         if name in MODELS
     ]

@@ -15,7 +15,7 @@ A web application that classifies English news articles as **FAKE** or **REAL** 
 | Page | What it does |
 |---|---|
 | Predict | Classify an article with one model; shows the FAKE probability and the top contributing terms |
-| Compare | Runs every model on the same article and reports agreement (not saved to history) |
+| Compare | Runs every model on the same article and reports agreement; each result is saved, marked as a comparison |
 | Dashboard | Totals, average confidence and the latest predictions |
 | Analytics | Daily FAKE/REAL counts, per-model breakdown and confidence bands, filterable by date range and model |
 | History | Every saved prediction, with a "clear history" action |
@@ -69,7 +69,7 @@ cp .env.example .env               # then set DATABASE_URL
 uvicorn app.main:app --reload      # http://127.0.0.1:8000
 ```
 
-`DATABASE_URL` uses the psycopg 3 driver, e.g. `postgresql://postgres:PASSWORD@localhost:5432/fake_news_db`. Tables are created at startup. `CORS_ORIGINS` lists the allowed frontend origins.
+`DATABASE_URL` uses the psycopg 3 driver, e.g. `postgresql://postgres:PASSWORD@localhost:5432/fake_news_db`. The schema is managed by Alembic migrations, which the API applies at startup (or run `alembic upgrade head`). `CORS_ORIGINS` lists the allowed frontend origins.
 
 ### Frontend
 
@@ -107,9 +107,11 @@ GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and 
 | Method | Path | Description |
 |---|---|---|
 | POST | `/predict` | `{text, model}` → prediction, probability, explanation; saved to history |
-| POST | `/compare` | `{text}` → every model's result plus agreement; not saved |
+| POST | `/compare` | `{text}` → every model's result, processing time and agreement; saved with `source=compare` |
 | GET | `/models` | Metrics, dataset statistics, cross-dataset results, load status |
-| GET | `/history?limit=` | Saved predictions, newest first |
+| GET | `/history?page=&page_size=&q=&prediction=&model=&source=&sort=` | Saved predictions: search, filters, date sort, pagination |
+| GET | `/history/{id}` | One saved prediction with the full article |
+| DELETE | `/history/{id}` | Delete one saved prediction |
 | DELETE | `/history` | Delete all saved predictions |
 | GET | `/stats`, `/model-stats` | Totals and counts per model |
 | GET | `/analytics?start=&end=&model=` | Daily counts, per-model breakdown, confidence bands |

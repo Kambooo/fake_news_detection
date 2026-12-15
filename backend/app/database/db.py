@@ -1,8 +1,13 @@
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import DATABASE_URL
-from app.database.models import Base
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 
@@ -13,9 +18,13 @@ SessionLocal = sessionmaker(
 )
 
 
-def init_db():
-    """Create tables. Called once at app startup, not on import."""
-    Base.metadata.create_all(bind=engine)
+def migrate_db():
+    """Bring the schema up to date (alembic upgrade head). Called at startup."""
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
 
 
 def get_db():

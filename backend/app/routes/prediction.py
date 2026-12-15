@@ -1,17 +1,27 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+import logging
+import math
+import uuid
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database.db import get_db
-from app.database.models import Prediction
+from app.database.models import SOURCE_COMPARE, SOURCE_PREDICT, Prediction
 from app.schemas.prediction import (
+    PREVIEW_LENGTH,
     CompareRequest,
     CompareResponse,
-    HistoryItem,
+    HistoryDetail,
+    HistoryPage,
     ModelCount,
+    ModelName,
     PredictionRequest,
     PredictionResponse,
+    Source,
     StatsResponse,
+    Verdict,
 )
 from app.services.model_manager import (
     LOAD_ERRORS,
@@ -23,38 +33,17 @@ from app.services.model_manager import (
 )
 from app.services.predictor import EmptyTextError, compare_models, predict_news
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
 
+NOT_FOUND = {404: {"description": "No prediction with this id"}}
 
-@router.post("/predict", response_model=PredictionResponse)
-def predict(request: PredictionRequest, db: Session = Depends(get_db)):
+
+def _run(func_, *args):
+    """Map service errors to HTTP errors."""
     try:
-        result = predict_news(request.text, request.model)
-    except EmptyTextError as exc:
-        raise HTTPException(
-            status_code=422, detail=str(exc)
-        )
-    except ModelUnavailableError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
-        )
-
-    db.add(Prediction(
-        article=request.text,
-        prediction=result["prediction"],
-        confidence=result["confidence"],
-        model=result["model"],
-    ))
-    db.commit()
-
-    return result
-
-
-@router.post("/compare", response_model=CompareResponse)
-def compare(request: CompareRequest):
-    """Run every loaded model on one article. Not saved to history."""
-    try:
-        return compare_models(request.text)
+        return func_(*args)
     except EmptyTextError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except ModelUnavailableError as exc:
@@ -63,7 +52,58 @@ def compare(request: CompareRequest):
         )
 
 
-@router.get("/models")
+@router.post("/predict", response_model=PredictionResponse, tags=["predictions"])
+def predict(request: PredictionRequest, db: Session = Depends(get_db)):
+    """Classify one article with one model and save it to history."""
+    result = _run(predict_news, request.text, request.model)
+
+    db.add(Prediction(
+        article=request.text,
+        prediction=result["prediction"],
+        confidence=result["confidence"],
+        model=result["model"],
+        processing_ms=result["processing_ms"],
+        source=SOURCE_PREDICT,
+    ))
+    db.commit()
+    logger.info(
+        "predict model=%s verdict=%s confidence=%.3f ms=%.1f",
+        result["model"], result["prediction"], result["confidence"], result["processing_ms"],
+    )
+    return result
+
+
+@router.post("/compare", response_model=CompareResponse, tags=["predictions"])
+def compare(request: CompareRequest, db: Session = Depends(get_db)):
+    """Run every loaded model on one article.
+
+    Each model's result is saved as its own history row with
+    source="compare" and a shared comparison_id.
+    """
+    result = _run(compare_models, request.text)
+    comparison_id = uuid.uuid4().hex
+
+    db.add_all(
+        Prediction(
+            article=request.text,
+            prediction=r["prediction"],
+            confidence=r["confidence"],
+            model=r["model"],
+            processing_ms=r["processing_ms"],
+            source=SOURCE_COMPARE,
+            comparison_id=comparison_id,
+        )
+        for r in result["results"]
+    )
+    db.commit()
+    logger.info(
+        "compare id=%s agreement=%s consensus=%s",
+        comparison_id, result["agreement"], result["consensus"],
+    )
+    return {"comparison_id": comparison_id, **result}
+
+
+@router.get("/models", tags=["models"])
 def list_models():
     """Real test-set metrics from ml_models/metrics.json plus load status."""
     metrics = read_metrics()
@@ -85,31 +125,124 @@ def list_models():
     }
 
 
-@router.get("/history", response_model=list[HistoryItem])
-def get_history(limit: int = 100, db: Session = Depends(get_db)):
-    limit = max(1, min(limit, 1000))
-    return (
-        db.query(Prediction)
-        .order_by(Prediction.created_at.desc())
-        .limit(limit)
+# --- History ------------------------------------------------------------------
+
+def _history_item(row, full=False):
+    article = row.article or ""
+    item = {
+        "id": row.id,
+        "preview": article[:PREVIEW_LENGTH],
+        "article_length": len(article),
+        "prediction": row.prediction,
+        "confidence": row.confidence,
+        "model": row.model,
+        "processing_ms": row.processing_ms,
+        "source": row.source,
+        "comparison_id": row.comparison_id,
+        "created_at": row.created_at,
+    }
+    if full:
+        item["article"] = article
+    return item
+
+
+def _escape_like(text):
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+@router.get("/history", response_model=HistoryPage, tags=["history"])
+def get_history(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    q: str | None = Query(None, max_length=200, description="Search the article text"),
+    prediction: Verdict | None = None,
+    model: ModelName | None = None,
+    source: Source | None = None,
+    sort: Literal["newest", "oldest"] = "newest",
+    db: Session = Depends(get_db),
+):
+    """Saved predictions, filtered, sorted by date and paginated."""
+    query = db.query(Prediction)
+    if q and q.strip():
+        query = query.filter(
+            Prediction.article.ilike(f"%{_escape_like(q.strip())}%", escape="\\")
+        )
+    if prediction:
+        query = query.filter(Prediction.prediction == prediction)
+    if model:
+        query = query.filter(Prediction.model == model)
+    if source:
+        query = query.filter(Prediction.source == source)
+
+    total = query.count()
+    order = Prediction.created_at.desc() if sort == "newest" else Prediction.created_at.asc()
+    tie = Prediction.id.desc() if sort == "newest" else Prediction.id.asc()
+    rows = (
+        query.order_by(order, tie)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
         .all()
     )
+    return {
+        "items": [_history_item(row) for row in rows],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "pages": math.ceil(total / page_size),
+    }
 
 
-@router.delete("/history")
+def _get_or_404(db, prediction_id):
+    row = db.get(Prediction, prediction_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Prediction not found.")
+    return row
+
+
+@router.get(
+    "/history/{prediction_id}",
+    response_model=HistoryDetail,
+    responses=NOT_FOUND,
+    tags=["history"],
+)
+def get_history_item(prediction_id: int, db: Session = Depends(get_db)):
+    """One saved prediction with the full article text."""
+    return _history_item(_get_or_404(db, prediction_id), full=True)
+
+
+@router.delete(
+    "/history/{prediction_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=NOT_FOUND,
+    tags=["history"],
+)
+def delete_history_item(prediction_id: int, db: Session = Depends(get_db)):
+    db.delete(_get_or_404(db, prediction_id))
+    db.commit()
+    logger.info("deleted prediction id=%s", prediction_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/history", tags=["history"])
 def clear_history(db: Session = Depends(get_db)):
+    """Delete every saved prediction."""
     deleted = db.query(Prediction).delete()
     db.commit()
+    logger.info("cleared history: %s rows", deleted)
     return {"message": "History cleared", "deleted": deleted}
 
 
-@router.get("/stats", response_model=StatsResponse)
+# --- Statistics -----------------------------------------------------------------
+
+@router.get("/stats", response_model=StatsResponse, tags=["statistics"])
 def get_stats(db: Session = Depends(get_db)):
-    total, fake_count, real_count, avg_confidence = db.query(
-        func.count(Prediction.id),
-        func.count(Prediction.id).filter(Prediction.prediction == "FAKE"),
-        func.count(Prediction.id).filter(Prediction.prediction == "REAL"),
+    count = func.count(Prediction.id)
+    total, fake_count, real_count, avg_confidence, compare_count = db.query(
+        count,
+        count.filter(Prediction.prediction == "FAKE"),
+        count.filter(Prediction.prediction == "REAL"),
         func.avg(Prediction.confidence),
+        count.filter(Prediction.source == SOURCE_COMPARE),
     ).one()
 
     return {
@@ -117,10 +250,12 @@ def get_stats(db: Session = Depends(get_db)):
         "fake_count": fake_count,
         "real_count": real_count,
         "avg_confidence": round(float(avg_confidence or 0) * 100, 2),
+        "predict_count": total - compare_count,
+        "compare_count": compare_count,
     }
 
 
-@router.get("/model-stats", response_model=list[ModelCount])
+@router.get("/model-stats", response_model=list[ModelCount], tags=["statistics"])
 def model_stats(db: Session = Depends(get_db)):
     results = (
         db.query(Prediction.model, func.count(Prediction.id))
