@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Bar,
   BarChart,
   CartesianGrid,
   ResponsiveContainer,
@@ -11,8 +10,9 @@ import {
 
 import API from "../api";
 import { ChartCard, ChartTooltip, StatTile } from "../components/charts";
-import { roundedBar, useAxisProps } from "../components/chartUtils";
-import { apiErrorMessage, formatProbability, MODEL_LABELS } from "../format";
+import { SkeletonCard, SkeletonTiles } from "../components/Skeleton";
+import { useAxisProps, verdictBars, verdictSeries } from "../components/chartUtils";
+import { apiErrorMessage, byModelOrder, formatProbability, MODEL_LABELS } from "../format";
 
 const PRESETS = [
   { id: "7d", label: "Last 7 days", days: 7 },
@@ -37,13 +37,12 @@ function formatDay(iso) {
   });
 }
 
-const realOnTop = (p) => !p.fake; // REAL segment is the top only when FAKE is 0
-
 function Analytics() {
   const [preset, setPreset] = useState("30d");
   const [customStart, setCustomStart] = useState(isoDaysAgo(29));
   const [customEnd, setCustomEnd] = useState(isoDaysAgo(0));
   const [model, setModel] = useState("");
+  const [source, setSource] = useState("");
   const [response, setResponse] = useState(null); // { key, data } | { key, error }
 
   const { axis, grid, cursor, tokens } = useAxisProps();
@@ -59,8 +58,9 @@ function Analytics() {
       if (customEnd) p.end = customEnd;
     }
     if (model) p.model = model;
+    if (source) p.source = source;
     return p;
-  }, [preset, customStart, customEnd, model]);
+  }, [preset, customStart, customEnd, model, source]);
 
   const key = JSON.stringify(params);
 
@@ -79,49 +79,24 @@ function Analytics() {
   const loading = !response || response.key !== key;
   const data = response?.data;
 
-  const series = [
-    { key: "real", label: "REAL", color: tokens.real },
-    { key: "fake", label: "FAKE", color: tokens.fake },
-  ];
+  const series = verdictSeries(tokens);
   const countColumns = [
     { key: "real", label: "REAL", numeric: true },
     { key: "fake", label: "FAKE", numeric: true },
   ];
 
   // Same model order as everywhere else in the app, not alphabetical.
-  const modelOrder = Object.keys(MODEL_LABELS);
   const perModel = (data?.per_model ?? [])
     .map((m) => ({ ...m, label: MODEL_LABELS[m.model] ?? m.model ?? "unknown" }))
-    .sort((a, b) => {
-      const ia = modelOrder.indexOf(a.model);
-      const ib = modelOrder.indexOf(b.model);
-      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-    });
-
-  const stackedBars = (layout) =>
-    series.map((s) => (
-      <Bar
-        key={s.key}
-        dataKey={s.key}
-        name={s.label}
-        stackId="verdict"
-        fill={s.color}
-        stroke={tokens.surface}
-        strokeWidth={2}
-        maxBarSize={24}
-        isAnimationActive={false}
-        shape={roundedBar({
-          layout,
-          isTop: s.key === "fake" ? () => true : realOnTop,
-        })}
-      />
-    ));
+    .sort(byModelOrder());
 
   return (
     <div className="page">
       <h1 className="page-title">Analytics</h1>
       <p className="page-subtitle">
-        Predictions saved from the Analyze page. Dates are in UTC.
+        Saved predictions from the Analyze and Compare pages. A comparison
+        saves one prediction per model; use the Source filter to separate them.
+        Dates are in UTC.
       </p>
 
       {/* Filters: one row above the charts */}
@@ -182,12 +157,30 @@ function Analytics() {
           </select>
         </label>
 
+        <label className="text-sm muted">
+          Source
+          <select
+            className="field mt-1 block"
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+          >
+            <option value="">All</option>
+            <option value="predict">Single predictions</option>
+            <option value="compare">Comparisons</option>
+          </select>
+        </label>
+
         {loading && <span className="pb-2 text-sm muted">Loading…</span>}
       </div>
 
       {response?.error && response.key === key ? (
         <p className="notice whitespace-pre-line">{response.error}</p>
-      ) : !data ? null : (
+      ) : !data ? (
+        <div className="space-y-6">
+          <SkeletonTiles />
+          <SkeletonCard lines={8} />
+        </div>
+      ) : (
         <div className={`space-y-6 transition-opacity ${loading ? "opacity-60" : ""}`}>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatTile label="Predictions" value={data.summary.total.toLocaleString()} />
@@ -229,7 +222,7 @@ function Analytics() {
                   cursor={cursor}
                   content={<ChartTooltip labelFormat={formatDay} />}
                 />
-                {stackedBars("vertical")}
+                {verdictBars(tokens, "vertical")}
               </BarChart>
             </ResponsiveContainer>
           </ChartCard>
@@ -260,7 +253,7 @@ function Analytics() {
                   <XAxis type="number" allowDecimals={false} {...axis} />
                   <YAxis type="category" dataKey="label" width={150} {...axis} axisLine={false} />
                   <Tooltip cursor={cursor} content={<ChartTooltip />} />
-                  {stackedBars("horizontal")}
+                  {verdictBars(tokens, "horizontal")}
                 </BarChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -281,7 +274,7 @@ function Analytics() {
                   <XAxis dataKey="band" {...axis} />
                   <YAxis allowDecimals={false} {...axis} axisLine={false} />
                   <Tooltip cursor={cursor} content={<ChartTooltip />} />
-                  {stackedBars("vertical")}
+                  {verdictBars(tokens, "vertical")}
                 </BarChart>
               </ResponsiveContainer>
             </ChartCard>

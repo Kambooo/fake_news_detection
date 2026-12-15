@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import API from "../api";
@@ -14,6 +15,7 @@ function result(model, prediction, fakeProbability) {
     prediction,
     fake_probability: fakeProbability,
     confidence: prediction === "FAKE" ? fakeProbability : 1 - fakeProbability,
+    processing_ms: 4.25,
   };
 }
 
@@ -43,16 +45,17 @@ describe("Compare page", () => {
         unavailable_models: [],
       },
     });
-    render(<Compare />);
+    render(<Compare />, { wrapper: MemoryRouter });
     await submit();
 
     expect(API.post).toHaveBeenCalledWith("/compare", { text: ARTICLE });
     expect(await screen.findByText(/majority says FAKE \(2 of 3\)/)).toBeInTheDocument();
     expect(screen.getByText("Logistic Regression")).toBeInTheDocument();
     expect(screen.getByText("Random Forest")).toBeInTheDocument();
-    // two FAKE verdict badges (the scale under each card also says "FAKE")
-    const badges = screen.getAllByText("FAKE").filter((el) => el.className.includes("rounded-full"));
-    expect(badges).toHaveLength(2);
+    const rows = screen.getAllByRole("row").slice(1); // skip the header
+    expect(rows).toHaveLength(3);
+    expect(rows.map((row) => row.textContent.includes("FAKE"))).toEqual([true, true, false]);
+    expect(screen.getAllByText("4.3 ms")).toHaveLength(3);
   });
 
   it("shows the backend's validation message", async () => {
@@ -61,7 +64,7 @@ describe("Compare page", () => {
       response: { data: { detail: [{ msg: "Value error, Text must be at least 20 characters." }] } },
     });
     vi.mocked(API.post).mockImplementation(() => Promise.reject(error));
-    render(<Compare />);
+    render(<Compare />, { wrapper: MemoryRouter });
     await submit();
 
     expect(await screen.findByText("Text must be at least 20 characters.")).toBeInTheDocument();

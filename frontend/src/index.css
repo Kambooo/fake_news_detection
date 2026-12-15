@@ -87,3 +87,19 @@ body {
     @apply rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200;
   }
 }
+
+/* Subtle entrance animations; disabled for users who prefer reduced motion. */
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+.fade-in { animation: fade-in 150ms ease-out; }
+.modal-enter { animation: rise-in 180ms ease-out; }
+.toast-enter { animation: rise-in 200ms ease-out; }
+.page { animation: fade-in 200ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-in, .modal-enter, .toast-enter, .page, .animate-pulse { animation: none; }
+}

@@ -110,3 +110,39 @@ def explain(pipeline, cleaned_text, top_n=TOP_N):
         "terms": terms,
     }
 
+
+def top_features(pipeline, top_n=20):
+    """The terms a model weights most overall, independent of any article.
+
+    Linear models: the largest positive (FAKE) and negative (REAL) weights.
+    Random Forest: the largest feature importances, without direction.
+    """
+    method, weights = _model_weights(pipeline)
+    if method is None:
+        return None
+
+    vocabulary = pipeline.named_steps["tfidf"].get_feature_names_out()
+
+    def entries(indices):
+        return [{"term": vocabulary[i], "weight": round(float(weights[i]), 6)} for i in indices]
+
+    if method == "linear_contribution":
+        order = np.argsort(weights)
+        fake = [i for i in order[::-1][:top_n] if weights[i] > 0]
+        real = [i for i in order[:top_n] if weights[i] < 0]
+        return {
+            "method": method,
+            "directional": True,
+            "fake_terms": entries(fake),
+            "real_terms": entries(real),
+            "terms": [],
+        }
+
+    order = [i for i in np.argsort(weights)[::-1][:top_n] if weights[i] > 0]
+    return {
+        "method": method,
+        "directional": False,
+        "fake_terms": [],
+        "real_terms": [],
+        "terms": entries(order),
+    }

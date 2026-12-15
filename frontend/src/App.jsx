@@ -5,6 +5,7 @@ import About from "./pages/About";
 import Analytics from "./pages/Analytics";
 import Compare from "./pages/Compare";
 import Dashboard from "./pages/Dashboard";
+import Explainability from "./pages/Explainability";
 import History from "./pages/History";
 import Home from "./pages/Home";
 import Models from "./pages/Models";
@@ -16,6 +17,7 @@ function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
           <Route path="/compare" element={<Compare />} />
+          <Route path="/explainability" element={<Explainability />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/history" element={<History />} />

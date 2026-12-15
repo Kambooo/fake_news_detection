@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import API from "../api";
 import Explanation from "../components/Explanation";
 import Verdict from "../components/Verdict";
-import { apiErrorMessage, formatProbability, MODEL_LABELS } from "../format";
+import { apiErrorMessage, formatMs, formatProbability, MODEL_LABELS } from "../format";
 
 function Home() {
   const [text, setText] = useState("");
@@ -95,6 +96,12 @@ function Home() {
               style={{ width: `${result.confidence * 100}%` }}
             />
           </div>
+
+          <p className="mt-3 text-xs muted">
+            Saved to <Link to="/history" className="text-accent hover:underline">history</Link> ·
+            processed in {formatMs(result.processing_ms)} ·{" "}
+            <Link to="/compare" className="text-accent hover:underline">compare all models</Link>
+          </p>
 
           <Explanation explanation={result.explanation} />
         </div>
