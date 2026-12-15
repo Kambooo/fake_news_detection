@@ -39,7 +39,7 @@ Classifies one article with one model and saves the result to the history.
 The result shows:
 
 - the **verdict**, FAKE or REAL;
-- the **confidence**, the model's probability for that verdict, as a number and a bar;
+- the **confidence**, the model's probability for that verdict, as a number and a bar, with a reminder of what it means: "Confidence is how strongly the wording resembles FAKE articles in the training data, whose labels come from the publishing site. It is not the chance that the claims are false." (or REAL and true);
 - the **words behind the verdict**: the terms in the article that pushed the model towards FAKE or towards REAL most strongly;
 - a line confirming the result was saved to the history, with the processing time and a link to compare all models.
 

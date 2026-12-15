@@ -49,7 +49,7 @@ Classify an article with one model, explain the result and save it to history (`
 Request:
 
 ```json
-{ "text": "The Senate voted on Tuesday to approve the spending bill, …", "model": "svm" }
+{ "text": "The Senate voted on Tuesday to approve the spending bill, sending the measure to the House of Representatives, where leaders said they expected it to pass.", "model": "svm" }
 ```
 
 `model` is optional and defaults to `logistic`.
@@ -59,16 +59,19 @@ Response `200`:
 ```json
 {
   "prediction": "REAL",
-  "confidence": 0.9993,
-  "fake_probability": 0.0007,
+  "confidence": 0.9992,
+  "fake_probability": 0.0008,
   "model": "svm",
-  "processing_ms": 13.96,
+  "processing_ms": 21.34,
   "explanation": {
     "method": "linear_contribution",
     "directional": true,
     "terms": [
-      { "term": "sending", "weight": 0.08163, "direction": "FAKE" },
-      { "term": "pass", "weight": 0.03882, "direction": "FAKE" },
+      { "term": "sending", "weight": 0.08403, "direction": "FAKE" },
+      { "term": "voted", "weight": 0.06365, "direction": "FAKE" },
+      …
+      { "term": "tuesday", "weight": -0.53246, "direction": "REAL" },
+      { "term": "said", "weight": -0.49816, "direction": "REAL" },
       …
     ]
   }
@@ -78,20 +81,20 @@ Response `200`:
 - `fake_probability` is the model's calibrated probability of FAKE; `confidence` is the probability of the predicted label, `max(p, 1 − p)`.
 - `processing_ms` covers text cleaning, TF-IDF and the classifier (not the explanation or the database write).
 - `explanation.terms` lists up to 10 terms per direction. For the Random Forest `method` is `importance_weighted`, `directional` is `false` and `direction` is `null`.
-- For DistilBERT, `method` is `gradient_x_input`: each weight is the gradient of (FAKE logit − REAL logit) times the input embedding, summed over the word's tokens. The weights are approximate and on a different scale from the TF-IDF models. `processing_ms` again excludes the explanation. Example with `"model": "distilbert"` for the article "The president announced on Tuesday that the government will expand its infrastructure program, officials said. …" (a second request, after the model had warmed up):
+- For DistilBERT, `method` is `gradient_x_input`: each weight is the gradient of (FAKE logit − REAL logit) times the input embedding, summed over the word's tokens. The weights are approximate and on a different scale from the TF-IDF models. `processing_ms` again excludes the explanation. Example with `"model": "distilbert"` for the article "The president announced on Tuesday that the government will expand its infrastructure program, officials said. The plan includes new funding for roads, bridges and public transport, and Congress is expected to vote on it next month." (after a warm-up request to `/explain`):
 
 ```json
 {
-  "prediction": "REAL", "confidence": 0.9928, "fake_probability": 0.0072, "model": "distilbert", "processing_ms": 7.04,
+  "prediction": "REAL", "confidence": 0.9953, "fake_probability": 0.0047, "model": "distilbert", "processing_ms": 36.86,
   "explanation": {
     "method": "gradient_x_input",
     "directional": true,
     "terms": [
-      { "term": "congress", "weight": 0.07095, "direction": "FAKE" },
-      { "term": "transport", "weight": 0.01645, "direction": "FAKE" },
+      { "term": "congress", "weight": 0.02737, "direction": "FAKE" },
+      { "term": "officials", "weight": 0.02593, "direction": "FAKE" },
       …
-      { "term": "tuesday", "weight": -0.05604, "direction": "REAL" },
-      { "term": "president", "weight": -0.01802, "direction": "REAL" },
+      { "term": "announced", "weight": -0.02726, "direction": "REAL" },
+      { "term": "president", "weight": -0.00796, "direction": "REAL" },
       …
     ]
   }
@@ -102,29 +105,30 @@ Response `200`:
 
 Run every loaded model on one article. Each model's result is saved as its own history row with `source = "compare"` and the returned `comparison_id`.
 
-Request: `{ "text": "…" }`
+Request: `{ "text": "…" }` (the Senate article above)
 
-Response `200`:
+Response `200`, with DistilBERT installed:
 
 ```json
 {
-  "comparison_id": "05ab7dcf2dd24394b20cb304f56c4e5f",
+  "comparison_id": "c2c4202db1b54274ab8205116b8f086a",
   "results": [
-    { "prediction": "REAL", "confidence": 0.9818, "fake_probability": 0.0182, "model": "logistic", "processing_ms": 1.18 },
-    { "prediction": "REAL", "confidence": 0.9993, "fake_probability": 0.0007, "model": "svm", "processing_ms": 4.26 },
-    { "prediction": "REAL", "confidence": 0.925, "fake_probability": 0.075, "model": "random_forest", "processing_ms": 40.33 },
-    { "prediction": "REAL", "confidence": 0.9508, "fake_probability": 0.0492, "model": "naive_bayes", "processing_ms": 7.77 }
+    { "prediction": "REAL", "confidence": 0.9773, "fake_probability": 0.0227, "model": "logistic", "processing_ms": 1.26 },
+    { "prediction": "REAL", "confidence": 0.9992, "fake_probability": 0.0008, "model": "svm", "processing_ms": 4.43 },
+    { "prediction": "REAL", "confidence": 0.92, "fake_probability": 0.08, "model": "random_forest", "processing_ms": 44.21 },
+    { "prediction": "REAL", "confidence": 0.9443, "fake_probability": 0.0557, "model": "naive_bayes", "processing_ms": 7.02 },
+    { "prediction": "REAL", "confidence": 0.9952, "fake_probability": 0.0048, "model": "distilbert", "processing_ms": 118.06 }
   ],
   "agreement": "unanimous",
   "consensus": "REAL",
   "fake_votes": 0,
-  "real_votes": 4,
-  "mean_fake_probability": 0.0358,
+  "real_votes": 5,
+  "mean_fake_probability": 0.0328,
   "unavailable_models": []
 }
 ```
 
-`agreement` is `unanimous`, `majority` or `split` (an even vote, then `consensus` is `null`; only possible with four models). With DistilBERT installed, `results` has a fifth entry for `distilbert`; otherwise `unavailable_models` is `["distilbert"]`. Each model's `processing_ms` includes the shared cleaning step, so it is the time that model would need on its own.
+`agreement` is `unanimous`, `majority` or `split` (an even vote, then `consensus` is `null`; only possible with four models). Without DistilBERT (as in the Docker image) `results` has four entries and `unavailable_models` is `["distilbert"]`. Each model's `processing_ms` includes the shared cleaning step, so it is the time that model would need on its own.
 
 ## POST /explain
 
@@ -150,10 +154,10 @@ Evaluation results written by training (`ml_models/metrics.json`), the cross-dat
       "load_error": null,
       "metrics": {
         "display_name": "Logistic Regression",
-        "accuracy": 0.9246, "precision": 0.914, "recall": 0.9179, "f1": 0.9159, "roc_auc": 0.9787, "brier": 0.0586,
-        "confusion_matrix": [[6389, 481], [457, 5111]],
-        "by_test_set": { "isot": { "f1": 0.9487, "size": 7661, … }, "external": { "f1": 0.8672, "size": 4777, … } },
-        "training_seconds": 48.5, "inference_ms_per_article": 0.408, …
+        "accuracy": 0.9276, "precision": 0.921, "recall": 0.9168, "f1": 0.9189, "roc_auc": 0.9798, "brier": 0.0574,
+        "confusion_matrix": [[6432, 438], [463, 5105]],
+        "by_test_set": { "isot": { "f1": 0.9494, "size": 7661, … }, "external": { "f1": 0.8731, "size": 4777, … } },
+        "training_seconds": 50.4, "inference_ms_per_article": 0.427, …
       }
     },
     …
@@ -172,8 +176,8 @@ The terms a model weights most heavily overall, independent of any article. Quer
   "model": "svm",
   "method": "linear_contribution",
   "directional": true,
-  "fake_terms": [ { "term": "october", "weight": 3.501533 }, { "term": "entire story", "weight": 3.481863 }, … ],
-  "real_terms": [ { "term": "said", "weight": -7.345113 }, { "term": "president donald", "weight": -6.953478 }, … ],
+  "fake_terms": [ { "term": "october", "weight": 3.587341 }, { "term": "entire story", "weight": 3.476437 }, … ],
+  "real_terms": [ { "term": "said", "weight": -7.3444 }, { "term": "president donald", "weight": -6.900711 }, … ],
   "terms": []
 }
 ```
@@ -202,15 +206,15 @@ Response `200` (`GET /history?page_size=2&model=svm`):
   "items": [
     {
       "id": 3,
-      "preview": "The Senate voted on Tuesday to approve t…",
-      "article_length": 193,
+      "preview": "The Senate voted on Tuesday to approve the spending bill, sending the measure to the House of Representatives, where leaders said they expected it to pass.",
+      "article_length": 155,
       "prediction": "REAL",
-      "confidence": 0.9993,
+      "confidence": 0.9992,
       "model": "svm",
-      "processing_ms": 4.26,
+      "processing_ms": 4.43,
       "source": "compare",
-      "comparison_id": "05ab7dcf2dd24394b20cb304f56c4e5f",
-      "created_at": "2026-12-15T00:57:45.753652"
+      "comparison_id": "c2c4202db1b54274ab8205116b8f086a",
+      "created_at": "2026-12-15T23:16:25.097311"
     },
     …
   ],
@@ -239,12 +243,12 @@ Delete every saved prediction. Response `200`: `{ "message": "History cleared", 
 
 ```json
 {
-  "total_predictions": 5,
+  "total_predictions": 7,
   "fake_count": 0,
-  "real_count": 5,
-  "avg_confidence": 97.12,
-  "predict_count": 1,
-  "compare_count": 4
+  "real_count": 7,
+  "avg_confidence": 97.58,
+  "predict_count": 2,
+  "compare_count": 5
 }
 ```
 
@@ -253,7 +257,7 @@ Delete every saved prediction. Response `200`: `{ "message": "History cleared", 
 ## GET /model-stats
 
 ```json
-[ { "model": "logistic", "count": 1 }, { "model": "naive_bayes", "count": 1 }, { "model": "random_forest", "count": 1 }, { "model": "svm", "count": 2 } ]
+[ { "model": "distilbert", "count": 2 }, { "model": "logistic", "count": 1 }, { "model": "naive_bayes", "count": 1 }, { "model": "random_forest", "count": 1 }, { "model": "svm", "count": 2 } ]
 ```
 
 ## GET /analytics
@@ -271,10 +275,10 @@ Response `200` (`GET /analytics?source=compare`, lists shortened):
 ```json
 {
   "start": null, "end": null, "model": null, "source": "compare",
-  "summary": { "total": 4, "fake": 0, "real": 4, "fake_share": 0.0, "avg_confidence": 0.9642, "predict_count": 0, "compare_count": 4 },
-  "daily": [ { "date": "2026-12-15", "fake": 0, "real": 4 } ],
-  "per_model": [ { "model": "logistic", "total": 1, "fake": 0, "real": 1, "fake_share": 0.0, "avg_confidence": 0.9818 }, … ],
-  "confidence_bands": [ { "band": "50-60%", "fake": 0, "real": 0 }, …, { "band": "90-100%", "fake": 0, "real": 4 } ]
+  "summary": { "total": 5, "fake": 0, "real": 5, "fake_share": 0.0, "avg_confidence": 0.9672, "predict_count": 0, "compare_count": 5 },
+  "daily": [ { "date": "2026-12-15", "fake": 0, "real": 5 } ],
+  "per_model": [ { "model": "distilbert", "total": 1, "fake": 0, "real": 1, "fake_share": 0.0, "avg_confidence": 0.9952 }, … ],
+  "confidence_bands": [ { "band": "50-60%", "fake": 0, "real": 0 }, …, { "band": "90-100%", "fake": 0, "real": 5 } ]
 }
 ```
 
@@ -284,7 +288,7 @@ Response `200` (`GET /analytics?source=compare`, lists shortened):
 ## GET /health
 
 ```json
-{ "models_loaded": ["logistic", "naive_bayes", "random_forest", "svm"], "model_errors": {} }
+{ "models_loaded": ["distilbert", "logistic", "naive_bayes", "random_forest", "svm"], "model_errors": {} }
 ```
 
 Used by the Docker health check. A model that failed to load appears in `model_errors` with the reason, and its requests return `503`. With DistilBERT installed, `models_loaded` also contains `distilbert`. Without it, `model_errors` gives the reason, for example `{"distilbert": "PyTorch and transformers are not installed (pip install -r requirements-dl.txt)"}`, or, when the weights are missing (as in the Docker image), `"no fine-tuned weights in …/ml_models/distilbert (python -m train.train_distilbert)"`.

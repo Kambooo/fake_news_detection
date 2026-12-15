@@ -29,15 +29,17 @@ Related documents: [API reference](API.md), [user manual](USER_MANUAL.md), [READ
 
 Fake news is false or misleading content presented as news. Checking claims by hand does not scale, so automatic classifiers are studied as a first filter: they flag articles whose wording resembles known fake news, and a person then checks them. This project builds such a classifier as a complete web application and evaluates how far its results can be trusted.
 
+The public datasets used for this task label articles by their publisher, not by checking their claims (§6). A classifier trained on them therefore learns to recognise the writing of the publishers labelled unreliable; it never sees whether a claim is true. This document treats the system as what it is, a classifier of publisher style, and measures how much that style tells about an article.
+
 Objectives:
 
-1. Train and compare several classical text classifiers that label an English news article as FAKE or REAL, and compare them with a fine-tuned transformer model (DistilBERT).
-2. Evaluate them without data leakage, and measure whether they generalise beyond the dataset they were trained on.
+1. Train and compare several classical text classifiers that label an English news article as FAKE or REAL, in the sense of the datasets' publisher labels, and compare them with a fine-tuned transformer model (DistilBERT).
+2. Evaluate them without data leakage, measure whether they generalise beyond the dataset they were trained on, and test what they actually respond to: the style of an article or its claims.
 3. Explain each prediction by showing the words that influenced it, and state clearly that this is not fact checking.
 4. Provide a web application to classify articles, compare models, browse saved predictions and analyse them.
 5. Make the system reproducible: one command to run it, automated tests and continuous integration.
 
-The main finding, reported in §11, is that models trained on one popular dataset (ISOT) reach 95–98% accuracy on its own test split but only 54–61% on articles from other sources. Fine-tuned DistilBERT reaches 99.6% on ISOT and still only 66% on other sources. The served models are therefore trained on two datasets.
+The main findings, reported in §11: models trained on one popular dataset (ISOT) reach 95–98% accuracy on its own test split but only 54–61% on articles from other sources, and fine-tuned DistilBERT reaches 99.8% on ISOT and still only 64% on other sources. A classifier that sees only an article's stopwords already recognises the class of 92.2% of ISOT articles. Rewording the same facts in a tabloid style can turn a REAL verdict into FAKE, while an absurd claim in news-agency style is judged REAL. The models recognise how an article is written, not whether it is true. The served models are trained on two datasets, which narrows but does not close the gap between sources.
 
 ## 2. Requirements
 
@@ -192,18 +194,39 @@ The analytics endpoint aggregates the table on request: totals and average confi
 |---|---|---|
 | Source | Ahmed, Traore and Saad, University of Victoria | Verma et al. (2021), Zenodo, CC BY 4.0 |
 | Raw articles | 44,898 | 72,134 |
-| Empty after cleaning | 732 | 933 |
+| Empty after cleaning | 732 | 932 |
 | Also in ISOT (removed) | – | 44,220 |
 | Exact duplicates removed | 5,864 | 3,098 |
 | Conflicting labels removed | 0 | 0 |
-| **Articles used** | **38,302** (17,381 fake, 20,921 real) | **23,883** (10,461 fake, 13,422 real) |
+| **Articles used** | **38,302** (17,381 fake, 20,921 real) | **23,884** (10,461 fake, 13,423 real) |
 | Test split (20%) | 7,661 | 4,777 |
 
-ISOT collects real articles from Reuters and fake articles from sites flagged by PolitiFact and Wikipedia, mostly US politics from the mid-2010s. WELFake merges four earlier datasets, one of which is ISOT. Removing every WELFake article whose cleaned text or normalised title appears in ISOT leaves 23,883 articles from other sources, which serve as an external test set and as additional training data.
+ISOT collects real articles from Reuters and fake articles from sites flagged by PolitiFact and Wikipedia, mostly US politics from the mid-2010s. WELFake merges four earlier datasets, one of which is ISOT. Removing every WELFake article whose cleaned text or normalised title appears in ISOT leaves 23,884 articles from other sources, which serve as an external test set and as additional training data.
 
 **Labels.** The project uses 1 = FAKE and 0 = REAL. The WELFake documentation states 0 = fake, but the data uses 1 = fake; this was verified on the articles it shares with ISOT, whose labels are known.
 
-Labels in both datasets are assigned per source, not per claim: every article from a site judged unreliable is labelled fake. §16 discusses what this means.
+**Labels are publisher labels.** Both datasets assign labels per source, not per claim: every article from a site judged unreliable is labelled fake, and no article was fact-checked individually. In ISOT the two classes also differ in publisher, topic category and period, as the dataset's own metadata shows (`ml_models/bias_report.json`, written by `train/bias_report.py`):
+
+| ISOT subject category | REAL | FAKE |
+|---|---|---|
+| politicsNews | 11,212 | 0 |
+| worldnews | 9,709 | 0 |
+| News | 0 | 9,050 |
+| politics | 0 | 6,355 |
+| left-news | 0 | 679 |
+| Government News | 0 | 514 |
+| US_News | 0 | 783 |
+
+| Year of publication | REAL | FAKE |
+|---|---|---|
+| 2015 | 0 | 1,596 |
+| 2016 | 4,697 | 9,189 |
+| 2017 | 16,224 | 6,560 |
+| 2018 | 0 | 35 |
+
+The subject categories do not overlap at all: knowing an article's category tells its label with certainty. Every real article is from 2016–2017, while 1,596 fake ones are from 2015 (one fake article has an unreadable date). The models never see these columns (the training code keeps only the text), but topics and events of a period show up in the words themselves (§12).
+
+The task the models learn is therefore *"does this article read like the sites labelled unreliable, or like Reuters?"*, not *"are its claims false?"*. Every accuracy in this document measures the first. §11 measures how much of it can be achieved without reading any content words, and how the models react when only the style or only the claim of an article changes.
 
 ## 7. Text preprocessing
 
@@ -214,17 +237,26 @@ flowchart TD
     raw["Raw article text"] --> dl["Strip leading dateline<br/>'WASHINGTON (Reuters) - ', 'CITY — ', 'Monday, 3 Jan 2017'"]
     dl --> bp["Remove source boilerplate<br/>(BOILERPLATE_PATTERNS)"]
     bp --> lower["Lowercase"]
-    lower --> url["Remove URLs"]
-    url --> letters["Replace non-letters with spaces"]
-    letters --> stop["Drop NLTK English stopwords"]
+    lower --> neg["Expand negative contractions<br/>doesn't → does not, won't → will not"]
+    neg --> url["Remove URLs"]
+    url --> letters["Replace non-letters (incl. digits) with spaces"]
+    letters --> stop["Drop NLTK English stopwords<br/>except no, nor, not, never"]
     stop --> clean["Cleaned text → TF-IDF"]
 ```
 
 **Why boilerplate is removed.** In ISOT, almost every real article starts with a `CITY (Reuters) -` dateline, and many fake ones carry markers such as "Featured image via Getty Images", embedded tweets or `21st Century Wire` signatures. WELFake has its own markers (New York Times briefing lines, Breitbart footers, newsletter prompts). A model can reach near-perfect accuracy by learning these markers alone, which says nothing about the article's content and fails on any article without them. The patterns were found by comparing phrase frequencies per class and the most common opening and closing 4-grams of each class, then removed with regular expressions. §12 shows that some source traces remain.
 
+**How far a pattern reaches.** The line breaks of both datasets were lost when they were built, so a source name usually runs straight into the next sentence: "Source: Washington PostTo be fair, …". An attribution ("Via:", "Read more:", "Source:") is therefore removed up to the first glue point (a lower-case letter followed by an upper-case one), parenthesis, period or line break within 40 characters; if there is none, only the marker word is removed. "Click here" takes the rest of its phrase only when "to" or "for" follows, and an image credit ("Photo by Chip Somodevilla / Getty Images") takes at most four capitalised words on each side of a slash. The Reuters dateline must start with a place name of up to six capitalised words, with an optional ", state/date" part ("GADSDEN, Ala. (Reuters) -"); it matches 21,091 of the 21,097 ISOT articles the earlier, looser pattern matched, and the six it misses lose the word "Reuters" anyway. The tests in `tests/test_preprocessing.py` check both sides: the markers go, and the sentences around them stay.
+
+**Negations and numbers.** NLTK's stopword list includes "no", "nor", "not" and every negative contraction, so in the first version of the system "the vaccine is safe" and "the vaccine is not safe" became the same input. Negative contractions are now expanded before the letters-only filter ("doesn't" would otherwise split into "doesn" and "t") and the four negation words are kept, so a bigram such as "not safe" exists.
+
+The expansion has to cover a scraping artifact. Many fake articles lost their apostrophes when the datasets were collected, so they read "don t" and "isn t": 3.9 such forms per 1,000 words in ISOT's Fake.csv against 0.3 in True.csv (2.1 against 0.1 in WELFake). A first version of the change expanded only real apostrophes; "not" then survived mostly in real articles and became one of the strongest REAL terms, a marker of how the source was scraped rather than a negation. The stripped forms are now expanded too (`CONTRACTIONS` in `preprocessing.py`), and the fake articles turn out to use more negation (16 against 9 per 1,000 cleaned words in a sample of 3,000 ISOT articles per class). This is a reminder that every cleaning step can create a source marker as easily as remove one. Numbers are still removed for the TF-IDF models: a bag of words cannot compare 4.1% with 9.8%, and year tokens would tell the models the period of an article, which in ISOT partly reveals its label (§6). DistilBERT's input keeps them.
+
+Keeping negations makes the input faithful to the text; it does not make the models understand negation. §11 shows that they barely react to it.
+
 Stemming and lemmatisation are not applied, so the terms in explanations are the words as written.
 
-DistilBERT gets a lighter version, `prepare_transformer_text`: the dateline, the boilerplate and URLs are removed in the same way, but case, punctuation and stopwords are kept, because the model's tokenizer and pretraining rely on full sentences. Both versions are computed from the same deduplicated articles, so all five models are trained and tested on the same split.
+DistilBERT gets a lighter version, `prepare_transformer_text`: the dateline, the boilerplate and URLs are removed in the same way, but case, punctuation, digits and stopwords are kept, because the model's tokenizer and pretraining rely on full sentences. Both versions are computed from the same deduplicated articles, so all five models are trained and tested on the same split.
 
 ## 8. Feature extraction: TF-IDF
 
@@ -260,7 +292,7 @@ DistilBERT is a 6-layer transformer (66 million parameters) distilled from BERT 
 | Input | `prepare_transformer_text` (§7), truncated to the first 256 tokens (about 200 words) |
 | Optimiser | AdamW, learning rate 3·10⁻⁵, weight decay 0.01, gradient clipping at 1.0 |
 | Schedule | Linear warm-up over the first 6% of steps, then linear decay; 2 epochs, batch size 16, seed 42 |
-| Calibration | Temperature scaling: the logits are divided by a temperature *T* fitted on a held-out 10% of the training split (stratified); for the served model *T* = 1.80 |
+| Calibration | Temperature scaling: the logits are divided by a temperature *T* fitted on a held-out 10% of the training split (stratified); for the served model *T* = 1.70 |
 | Hardware | NVIDIA GTX 1660 (6 GB), 32-bit floats; mixed precision was 4.7 times slower on this GPU, which has no tensor cores |
 
 The truncation is a real limitation: a long article is judged on its beginning only. Temperature scaling was needed because the fine-tuned network was over-confident; *T* > 1 softens its probabilities without changing any prediction. As with the TF-IDF models, no hyperparameters were tuned on the test data.
@@ -275,10 +307,10 @@ flowchart TD
 
     wel[("WELFake<br/>72,134 articles")] --> clean2["clean_text"]
     clean2 --> overlap["Remove articles whose cleaned text<br/>or normalised title is in ISOT<br/>(44,220 removed)"]
-    overlap --> dedup2["Drop conflicting and duplicate<br/>→ 23,883"]
+    overlap --> dedup2["Drop conflicting and duplicate<br/>→ 23,884"]
     dedup2 --> split2["Stratified 80/20 split<br/>random_state = 42"]
 
-    split1 -- "train" --> trainset["Combined train set<br/>49,747 articles"]
+    split1 -- "train" --> trainset["Combined train set<br/>49,748 articles"]
     split2 -- "train" --> trainset
     split1 -- "test" --> testset["Combined test set<br/>12,438 articles"]
     split2 -- "test" --> testset
@@ -301,7 +333,7 @@ Measures against data leakage:
 - **Remove the ISOT overlap from WELFake.** Matching on both the cleaned text and the normalised title removes articles that would otherwise appear in both datasets.
 - **Fit TF-IDF on the training split only** (§8).
 - **One shared split.** All models use the same split, so their results are directly comparable. Each dataset is split separately and stratified, so both datasets and both classes are represented in the same proportions in training and test data.
-- **DistilBERT's calibration data comes from the training split.** It is fine-tuned on 90% of the training split (44,772 articles) and its temperature is fitted on the remaining 10% (4,975); the test split is used only for the final evaluation.
+- **DistilBERT's calibration data comes from the training split.** It is fine-tuned on 90% of the training split (44,773 articles) and its temperature is fitted on the remaining 10% (4,975); the test split is used only for the final evaluation.
 
 ### Metrics
 
@@ -339,54 +371,56 @@ flowchart LR
 
 ## 11. Results
 
+What these numbers measure is set out in §6: how well a model recognises the style of the publishers labelled fake or real, on test articles from the same sources as its training data. They are not rates of detecting false claims.
+
 ### Combined test set (12,438 articles)
 
 | Model | Accuracy | Precision | Recall | F1 | ROC-AUC | Brier |
 |---|---|---|---|---|---|---|
-| DistilBERT (fine-tuned) | 0.986 | 0.990 | 0.978 | 0.984 | 0.999 | 0.011 |
-| Linear SVM (calibrated) | 0.937 | 0.919 | 0.943 | 0.931 | 0.982 | 0.048 |
-| Logistic Regression | 0.925 | 0.914 | 0.918 | 0.916 | 0.979 | 0.059 |
-| Random Forest | 0.893 | 0.885 | 0.874 | 0.879 | 0.963 | 0.098 |
-| Naive Bayes (calibrated) | 0.862 | 0.805 | 0.913 | 0.855 | 0.929 | 0.102 |
+| DistilBERT (fine-tuned) | 0.986 | 0.989 | 0.979 | 0.984 | 0.999 | 0.012 |
+| Linear SVM (calibrated) | 0.936 | 0.917 | 0.943 | 0.930 | 0.983 | 0.047 |
+| Logistic Regression | 0.928 | 0.921 | 0.917 | 0.919 | 0.980 | 0.057 |
+| Random Forest | 0.898 | 0.893 | 0.876 | 0.885 | 0.965 | 0.097 |
+| Naive Bayes (calibrated) | 0.863 | 0.806 | 0.914 | 0.857 | 0.931 | 0.101 |
 
 Confusion matrices (rows: true class; columns: predicted REAL, predicted FAKE; 6,870 real and 5,568 fake articles):
 
 | Model | Real → REAL | Real → FAKE | Fake → REAL | Fake → FAKE |
 |---|---|---|---|---|
-| DistilBERT | 6,813 | 57 | 120 | 5,448 |
-| Linear SVM | 6,406 | 464 | 318 | 5,250 |
-| Logistic Regression | 6,389 | 481 | 457 | 5,111 |
-| Random Forest | 6,238 | 632 | 703 | 4,865 |
-| Naive Bayes | 5,636 | 1,234 | 484 | 5,084 |
+| DistilBERT | 6,809 | 61 | 117 | 5,451 |
+| Linear SVM | 6,397 | 473 | 320 | 5,248 |
+| Logistic Regression | 6,432 | 438 | 463 | 5,105 |
+| Random Forest | 6,285 | 585 | 688 | 4,880 |
+| Naive Bayes | 5,646 | 1,224 | 479 | 5,089 |
 
 F1 per test split:
 
 | Model | ISOT test | WELFake test |
 |---|---|---|
-| DistilBERT | 0.993 | 0.968 |
-| Linear SVM | 0.958 | 0.890 |
-| Logistic Regression | 0.949 | 0.867 |
-| Random Forest | 0.929 | 0.806 |
-| Naive Bayes | 0.940 | 0.744 |
+| DistilBERT | 0.993 | 0.969 |
+| Linear SVM | 0.957 | 0.888 |
+| Logistic Regression | 0.949 | 0.873 |
+| Random Forest | 0.931 | 0.816 |
+| Naive Bayes | 0.940 | 0.745 |
 
 Training time and batch inference time. The TF-IDF models were measured on the development computer's CPU (Intel Core i5-8400), DistilBERT on its GPU (NVIDIA GTX 1660), so the two groups are not directly comparable:
 
 | Model | Device | Training | Inference (ms / article) | Saved size |
 |---|---|---|---|---|
-| Logistic Regression | CPU | 48 s | 0.41 | 1.0 MB |
-| Linear SVM | CPU | 50 s | 0.42 | 2.6 MB |
-| Random Forest | CPU | 110 s | 0.49 | 52.7 MB |
-| Naive Bayes | CPU | 50 s | 0.43 | 10.0 MB |
-| DistilBERT | GPU | 41.3 min | 12.1 | 268.5 MB |
+| Logistic Regression | CPU | 50 s | 0.43 | 1.0 MB |
+| Linear SVM | CPU | 53 s | 0.43 | 2.6 MB |
+| Random Forest | CPU | 119 s | 0.50 | 53.0 MB |
+| Naive Bayes | CPU | 53 s | 0.75 | 10.0 MB |
+| DistilBERT | GPU | 41.3 min | 12.3 | 267.8 MB |
 
-Training times include fitting the TF-IDF vectorizer and, for the calibrated models, five cross-validation folds; DistilBERT's includes two epochs over 44,772 articles and fitting the temperature. A single request through the API, including cleaning, took about 1–40 ms for the TF-IDF models on the same machine. For DistilBERT, classifying one article took on average 13 ms on the GPU and 54 ms on the CPU, and its explanation (§12) another 33 ms on the GPU and 132 ms on the CPU (20 ISOT articles).
+The TF-IDF models were trained while DistilBERT was being fine-tuned on the same computer, so their times may be slightly inflated (Naive Bayes measured 0.43 ms per article in an earlier run on an idle machine). Training times include fitting the TF-IDF vectorizer and, for the calibrated models, five cross-validation folds; DistilBERT's includes two epochs over 44,773 articles and fitting the temperature. A single request through the API, including cleaning, took about 1–40 ms for the TF-IDF models on the same machine. For DistilBERT, classifying one article took on average 13 ms on the GPU and 54 ms on the CPU, and its explanation (§12) another 33 ms on the GPU and 132 ms on the CPU (20 ISOT articles).
 
 Observations:
 
-- DistilBERT is best on every metric: it makes 177 errors on the 12,438 test articles where the best TF-IDF model makes 782, and its Brier score is four times lower. The gain is largest on the more varied WELFake split (F1 0.968 against 0.890).
+- DistilBERT is best on every metric: it makes 178 errors on the 12,438 test articles where the best TF-IDF model makes 793, and its Brier score is four times lower. The gain is largest on the more varied WELFake split (F1 0.969 against 0.888).
 - The cost is training on a GPU, inference 30 times slower even on a GPU, a model 100–250 times larger than the linear ones, and explanations that are approximate rather than exact (§12).
-- Among the TF-IDF models, the calibrated linear SVM is best on every metric, closely followed by logistic regression. With tens of thousands of sparse features, a linear boundary is enough; the non-linear Random Forest is slower, 20–50 times larger, and less accurate.
-- Naive Bayes finds most fake articles (recall 0.913) but labels many real articles fake (1,234 false positives, precision 0.805). It also loses most on the WELFake split, whose sources are more varied.
+- Among the TF-IDF models, the calibrated linear SVM is best on every metric except precision, where logistic regression is marginally higher (0.921 against 0.917); the two are close throughout. With tens of thousands of sparse features, a linear boundary is enough; the non-linear Random Forest is slower, 20–50 times larger, and less accurate.
+- Naive Bayes finds most fake articles (recall 0.914) but labels many real articles fake (1,224 false positives, precision 0.806). It also loses most on the WELFake split, whose sources are more varied.
 - The Brier scores rank the models the same way as F1: the better classifiers also give better-calibrated probabilities.
 - All models score lower on WELFake than on ISOT, so a single headline number overstates how well they handle news from varied sources.
 
@@ -396,17 +430,71 @@ Accuracy on the ISOT / WELFake test splits:
 
 | Model | A: ISOT only | B: ISOT + WELFake (served) | C: WELFake only |
 |---|---|---|---|
-| DistilBERT | 0.996 / 0.661 | 0.994 / 0.973 | 0.773 / 0.975 |
-| Linear SVM | 0.984 / 0.550 | 0.963 / 0.896 | 0.708 / 0.952 |
-| Logistic Regression | 0.978 / 0.568 | 0.955 / 0.875 | 0.712 / 0.937 |
-| Random Forest | 0.965 / 0.607 | 0.940 / 0.817 | 0.651 / 0.893 |
-| Naive Bayes | 0.945 / 0.539 | 0.946 / 0.726 | 0.676 / 0.905 |
+| DistilBERT | 0.998 / 0.641 | 0.994 / 0.973 | 0.772 / 0.977 |
+| Linear SVM | 0.984 / 0.547 | 0.962 / 0.895 | 0.711 / 0.954 |
+| Logistic Regression | 0.978 / 0.569 | 0.956 / 0.882 | 0.709 / 0.941 |
+| Random Forest | 0.964 / 0.606 | 0.941 / 0.828 | 0.652 / 0.902 |
+| Naive Bayes | 0.946 / 0.537 | 0.947 / 0.728 | 0.679 / 0.912 |
 
-TF-IDF models trained on ISOT alone reach 95–98% on ISOT but only 54–61% on WELFake, close to the 56% obtained by always answering REAL. The reverse direction (setup C) also drops, to 65–71% on ISOT. Each dataset therefore teaches mostly its own sources' style. Training on both (setup B) costs at most 2.5 points on ISOT and gains 19–35 points on WELFake, which is why the application serves the setup-B models.
+TF-IDF models trained on ISOT alone reach 95–98% on ISOT but only 54–61% on WELFake, close to the 56% obtained by always answering REAL. The reverse direction (setup C) also drops, to 65–71% on ISOT. Each dataset therefore teaches mostly its own sources' style. Training on both (setup B) costs at most 2.3 points on ISOT and gains 19–35 points on WELFake, which is why the application serves the setup-B models.
 
-DistilBERT does not clearly transfer better. Trained on ISOT alone, it reaches the highest accuracy on WELFake (66.1%, 5 points above the best TF-IDF model) but the lowest F1 for the FAKE class (0.469 against 0.60–0.66), and its ROC-AUC (0.733) is no better than Random Forest's (0.743). The models fail in opposite directions: the ISOT-only TF-IDF models label 59–75% of the WELFake real articles FAKE, while DistilBERT labels 66% of the WELFake fake articles REAL (recall 0.34). Because 56% of the WELFake test articles are real, erring towards REAL raises accuracy without separating the classes any better. In the other direction (setup C) DistilBERT is better on every measure: 77.3% accuracy on ISOT against 65–71%, F1 0.722 against 0.51–0.62 and ROC-AUC 0.825 against 0.75–0.80. Pretraining on general English therefore helps in one direction only, and a fine-tuned transformer still learns mainly the style of its training sources. With both datasets (setup B) it loses only 0.2 points on ISOT and gains 31 points on WELFake.
+DistilBERT does not clearly transfer better. Trained on ISOT alone, it reaches the highest accuracy on WELFake (64.1%, 3.5 points above the best TF-IDF model) but the lowest F1 for the FAKE class (0.431 against 0.60–0.66), and its ROC-AUC (0.722) is below Random Forest's (0.740). The models fail in opposite directions: the ISOT-only TF-IDF models label 59–75% of the WELFake real articles FAKE, while DistilBERT labels 69% of the WELFake fake articles REAL (recall 0.31). Because 56% of the WELFake test articles are real, erring towards REAL raises accuracy without separating the classes any better. In the other direction (setup C) DistilBERT is better on every measure: 77.2% accuracy on ISOT against 65–71%, F1 0.722 against 0.50–0.62 and ROC-AUC 0.848 against 0.76–0.79. Pretraining on general English therefore helps in one direction only, and a fine-tuned transformer still learns mainly the style of its training sources. With both datasets (setup B) it loses only 0.4 points on ISOT and gains 33 points on WELFake.
 
-For all models, the setup-B numbers come from sources similar to the training data; on articles from entirely new sources, accuracy should be expected to be lower.
+For all models, the setup-B numbers come from sources similar to the training data: WELFake's split is random, so the same publishers appear in its training and test parts. Neither dataset records the publisher of each article, so a test on publishers never seen in training is not possible with this data; setup A is the closest substitute, and on articles from entirely new sources accuracy should be expected to be lower.
+
+### Effect of the preprocessing revision
+
+The cleaning described in §7 is the second version. The first removed every negation and let several patterns delete ordinary text after a marker; its results are kept in `ml_models/preprocessing_v1/`. Accuracy of the served models, first version → current:
+
+| Model | Combined test | WELFake test | Setup A on WELFake |
+|---|---|---|---|
+| DistilBERT | 0.986 → 0.986 | 0.973 → 0.973 | 0.661 → 0.641 |
+| Linear SVM | 0.937 → 0.936 | 0.896 → 0.895 | 0.550 → 0.547 |
+| Logistic Regression | 0.925 → 0.928 | 0.875 → 0.882 | 0.568 → 0.569 |
+| Random Forest | 0.893 → 0.898 | 0.817 → 0.828 | 0.607 → 0.606 |
+| Naive Bayes | 0.862 → 0.863 | 0.726 → 0.728 | 0.539 → 0.537 |
+
+The ISOT test split holds exactly the same 7,661 articles in both versions (checked row by row); the revised patterns alone change the DistilBERT input of 3.3% of the ISOT articles. In WELFake one more article survives cleaning (23,884 instead of 23,883), which reshuffles its random split, so its test set is a different draw of 4,777 articles from the same pool. The revision changes the scores by less than one point, except DistilBERT trained on ISOT alone, which loses two points on WELFake; the scores hardly depended on the deleted negations and sentences. The revision is about faithfulness: the models now receive what the article says.
+
+### Shortcut probes
+
+If the classes differed only in what the articles claim, a classifier that cannot see any content word should do little better than always answering the larger class. `train/bias_report.py` trains two such throwaway classifiers (logistic regression, 5-fold cross-validation on all articles; nothing is saved), on the text after the same boilerplate removal as the served models:
+
+| Probe | What it sees | ISOT | WELFake |
+|---|---|---|---|
+| Majority class | nothing | 54.6% | 56.2% |
+| Stopwords only | NLTK stopwords such as "the", "of", "would", "but" (negations excluded), as unigrams and bigrams | 92.2% | 79.3% |
+| Surface counts | six numbers: length, "!", "?", ALL-CAPS words, digits, quote marks | 83.2% | 74.7% |
+
+Function words alone recognise the class of 92.2% of ISOT articles, close to the served logistic regression (95.6%), and six counts reach 83.2%. Much of what the models score on is therefore writing style (sentence structure, punctuation, length) rather than what the articles claim. A third probe tells the two datasets apart from their TF-IDF text with 86.6% accuracy (majority 61.6%), so the datasets also differ in style from each other, which is consistent with the cross-dataset drop above.
+
+**Near-duplicates.** Deduplication removes exact copies only. For each test article, the report finds the most similar training article (TF-IDF cosine similarity). 81 ISOT test articles (1.1%) and 255 WELFake test articles (5.3%) have a training article with similarity ≥ 0.9, a near-copy that exact deduplication does not catch. The models are more accurate on them (SVM 99.6% against 88.9% on the other WELFake test articles), but they are few: without them the SVM's WELFake accuracy would be 88.9% instead of 89.5%. The effect on the reported results is under one point.
+
+### Controlled robustness check
+
+`train/robustness.py` runs twelve synthetic articles through every model (`ml_models/robustness.json`). They are written for this test about a fictional town and are not real news; each group changes one thing only. A model that judged content would stay stable when only the style or wording changes and move when the claim changes. P(FAKE) per model:
+
+| Case | DistilBERT | SVM | LR | RF | NB |
+|---|---|---|---|---|---|
+| A1 Wire style | 0.005 | 0.038 | 0.057 | 0.105 | 0.091 |
+| A2 Same facts, tabloid style | 0.148 | 0.914 | 0.706 | 0.530 | 0.542 |
+| A3 Same facts, blog style | 0.017 | 0.862 | 0.602 | 0.475 | 0.412 |
+| A4 Wire style + video footer | 0.005 | 0.300 | 0.190 | 0.390 | 0.225 |
+| B1 Wire style, absurd claim | 0.005 | 0.045 | 0.062 | 0.125 | 0.111 |
+| B2 Wire style, opposite outcome | 0.005 | 0.033 | 0.061 | 0.135 | 0.100 |
+| B3 Vaccine is safe | 0.006 | 0.000 | 0.016 | 0.100 | 0.112 |
+| B4 Vaccine is not safe (B3 negated) | 0.006 | 0.001 | 0.034 | 0.080 | 0.182 |
+| C1 Paraphrase 1 (= A1) | 0.005 | 0.038 | 0.057 | 0.105 | 0.091 |
+| C2 Paraphrase 2 | 0.006 | 0.027 | 0.051 | 0.210 | 0.111 |
+| C3 Paraphrase 3 | 0.007 | 0.812 | 0.478 | 0.290 | 0.229 |
+| C4 Paraphrase 4 | 0.006 | 0.459 | 0.219 | 0.110 | 0.273 |
+| *Spread, style (A1–A4)* | 0.14 | 0.88 | 0.65 | 0.42 | 0.45 |
+| *Spread, wording (C1–C4)* | 0.00 | 0.78 | 0.43 | 0.18 | 0.18 |
+| *Change, negation (B3→B4)* | 0.00 | 0.00 | 0.02 | 0.02 | 0.07 |
+
+LR = logistic regression, RF = Random Forest, NB = Naive Bayes; spread = highest minus lowest P(FAKE) in the group. With the first preprocessing version (`ml_models/preprocessing_v1/robustness.json`) B3 and B4 gave identical inputs and identical scores for the four TF-IDF models.
+
+The TF-IDF models follow style: the same facts move SVM from 0.04 as a wire report to 0.91 as a tabloid post, and paraphrase 3 of the wire report reaches 0.81. None of the five models reacts to the claim: the absurd claim (a wall against satellites reading residents' thoughts) and the reversed vote score like the original, and negating the vaccine sentence moves P(FAKE) by at most 0.07. DistilBERT is stable across wording and judges every wire-style article REAL with P(FAKE) ≤ 0.007, the absurd one included. With one article per condition these results illustrate the behaviour rather than estimate it, but they agree with §6 and the probes above: the models recognise how an article is written, not whether it is true.
 
 ## 12. Explainability
 
@@ -430,15 +518,16 @@ DistilBERT has no per-term weights to read: the effect of a word depends on its 
 
 | Model | Strongest REAL terms | Strongest FAKE terms |
 |---|---|---|
-| Logistic Regression | said, president donald, weekdays, pic twitter, mr | us, watch, hillary, october, via |
-| Linear SVM | (similar to logistic regression) | also: entire story, sputnik |
+| Logistic Regression | said, president donald, weekdays, pic twitter, not | us, watch, october, hillary, anti, via |
+| Linear SVM | (similar to logistic regression); also: not think | also: entire story, sputnik |
 | Naive Bayes | rohingya, catalan, myanmar, hariri, puigdemont, bit ly | video via, via youtube, pravda ru, js, fjs, filessupport, wire subscribe, member tv |
 | Random Forest (unsigned) | said, president donald, hillary, weekdays | |
 
 Two kinds of signal are visible:
 
 - **Remaining source traces.** Terms such as "js", "fjs", "filessupport", "wire subscribe" and "pravda ru" are fragments of embedded scripts, subscription prompts and site names that the boilerplate removal did not catch. They identify a source, not a falsehood.
-- **Topic and period.** "rohingya", "catalan" and "puigdemont" are 2017 news topics covered by Reuters; "hillary" and "october" are typical of the 2016 election coverage on the fake sites. Reporting style also matters: "said" (attributed quotes) and "mr" (Reuters house style) point to REAL.
+- **Topic and period.** "rohingya", "catalan" and "puigdemont" are 2017 news topics covered by Reuters; "hillary" and "october" are typical of the 2016 election coverage on the fake sites. Reporting style also matters: "said" (attributed quotes) and the weekday names of agency datelines ("said on Tuesday") point to REAL.
+- **Negation as a style cue.** Since negations are kept (§7), "not" is among the strongest REAL terms of logistic regression, and "not think" of the SVM: Reuters quotes people denying things ("does not think") more often than the fake sites do. The models use "not" the way they use "said", as a marker of agency reporting, not as an operator that reverses a claim (§11).
 
 So the models partly recognise where and when an article was written. This is why accuracy falls on new sources (§11) and why a prediction must not be read as a verdict on the facts.
 
@@ -563,12 +652,12 @@ flowchart TD
 | Layer | Tool | Covered |
 |---|---|---|
 | Backend API | pytest + FastAPI `TestClient`, temporary SQLite database | Every endpoint (success, validation errors, empty-after-cleaning), comparisons saved per model, history search, filters, sort, pagination, detail and delete, statistics and analytics against hand-computed numbers, CORS, OpenAPI documentation |
-| Machine learning | pytest | Saved models are fitted TF-IDF pipelines with valid probabilities; explanation weights reproduce each model's own decision score; evaluation metrics against a hand-computed example; deduplication and a stratified, reproducible split; dateline and boilerplate removal; DistilBERT probabilities, explanation signs and API use (run only when it is installed) |
+| Machine learning | pytest | Saved models are fitted TF-IDF pipelines with valid probabilities; explanation weights reproduce each model's own decision score; evaluation metrics against a hand-computed example; deduplication and a stratified, reproducible split; dateline and boilerplate removal, with checks that the surrounding sentences survive; negations kept, including apostrophe-less forms; DistilBERT probabilities, explanation signs and API use (run only when it is installed) |
 | Database and reliability | pytest | Migrations on fresh and pre-migration databases (upgrade and downgrade, rows kept); lost database connections give 503 and other errors 500 without leaking details; sessions are rolled back and closed; logs exclude query strings |
 | Frontend | Vitest + Testing Library (jsdom), API mocked | Navigation to every page; prediction workflow and error messages; Compare, History, Dashboard, Analytics and Explainability pages; dialog focus handling; notifications; formatters, chart table views, theme |
 | System | GitHub Actions + Docker Compose | On every push: both test suites, lint and build, then the full stack is built and checked: all models load, a prediction is saved in PostgreSQL and the SPA is served |
 
-The suites contain 121 backend and 68 frontend tests; all pass. Four backend tests need DistilBERT and are skipped without it, and one checks the 503 response when it is missing and is skipped when it is installed; CI therefore runs 117 backend tests. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
+The suites contain 140 backend and 68 frontend tests; all pass. Four backend tests need DistilBERT and are skipped without it, and one checks the 503 response when it is missing and is skipped when it is installed; CI therefore runs 136 backend tests. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
 
 ## 16. Limitations
 
@@ -578,7 +667,9 @@ The suites contain 121 backend and 68 frontend tests; all pass. Four backend tes
 - **Bag of words.** TF-IDF ignores word order beyond bigrams and has no knowledge of the world, so the models cannot check facts or detect sarcasm or context. DistilBERT reads word order and context, but it has no access to facts either, and its higher scores do not remove the cross-dataset gap (§11).
 - **DistilBERT reads only the beginning.** Articles are truncated to 256 tokens (about 200 words), so the rest of a long article does not affect its prediction.
 - **DistilBERT needs extra resources.** Fine-tuning took 41 minutes on a GPU; it is served only where PyTorch and the 269 MB weights are installed, not in the Docker image, and its explanations are approximate.
-- **Incomplete cleaning.** Some source traces (script fragments, subscription prompts, site names) remain in the training text (§12) and inflate the in-dataset scores.
+- **Incomplete cleaning.** Some source traces (script fragments, subscription prompts, site names) remain in the training text (§12) and inflate the in-dataset scores. Cleaning can also create markers: the first version of negation handling turned a scraping artifact into a class cue (§7).
+- **Negation is kept, not understood.** The TF-IDF models now receive "not", but treat it as one more word with a class weight; none of the models reverses its verdict when a claim is negated (§11).
+- **No unseen-publisher test.** Neither dataset records the publisher of each article, so accuracy on publishers absent from training cannot be measured directly; the cross-dataset setups are the closest substitute.
 - **No hyperparameter tuning.** Results use standard settings; tuned models might score slightly higher.
 - **Prototype security.** There is no authentication or rate limiting; the application is intended for local or trusted use.
 - **Analytics describe this app's usage**, not the prevalence of fake news.
@@ -589,6 +680,8 @@ The suites contain 121 backend and 68 frontend tests; all pass. Four backend tes
 - **Better attributions.** Compare gradient × input with integrated gradients or occlusion (removing words and measuring the change), and check which agrees best with the model's behaviour.
 - **Transformer in Docker.** A separate CPU-only PyTorch image variant with the weights downloaded at build time.
 - **Better cleaning.** Remove the remaining script and subscription fragments found in §12, and test whether the cross-dataset gap narrows.
+- **Publisher-aware evaluation.** Use a dataset with per-article publisher and date labels (for example NELA-GT) to test on publishers and periods not seen in training.
+- **Statistical comparison.** Bootstrap confidence intervals for the test metrics and McNemar's test between models, so that small differences such as those in §11 can be judged.
 - **More and newer data.** Add datasets from other years, topics and languages, and evaluate on sources not seen in training (for example, leave-one-source-out testing).
 - **Hyperparameter search** with cross-validation on the training split.
 - **Claim-level checking.** Link articles to fact-checking databases, so the system can point to evidence rather than style.
@@ -603,5 +696,5 @@ The suites contain 121 backend and 68 frontend tests; all pass. Four backend tes
 | Explainability | Per-prediction term contributions for every model (gradient × input for DistilBERT); highlighted text; global top terms for the TF-IDF models | Integrated gradients or occlusion for DistilBERT |
 | Application | Predict, Compare, Explainability, Dashboard, Analytics, History, Model performance and About pages; light and dark themes | – |
 | Data | PostgreSQL with Alembic migrations; history search, filters, pagination, deletion | Full-text search |
-| Quality | 121 backend and 68 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
+| Quality | 140 backend and 68 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
 | Operations | Docker Compose; request logging; error handling | Authentication, rate limiting |
