@@ -339,6 +339,96 @@
           "size": 4777
         }
       }
+    },
+    "distilbert": {
+      "display_name": "DistilBERT",
+      "file": "distilbert/",
+      "classifier": "distilbert/distilbert-base-uncased (fine-tuned, temperature-scaled)",
+      "training_data": [
+        "ISOT",
+        "WELFake (non-ISOT)"
+      ],
+      "train_size": 49747,
+      "fit_size": 44772,
+      "validation_size": 4975,
+      "test_size": 12438,
+      "training_seconds": 2478.1605695,
+      "trained_at": "2026-12-15T02:53:01+00:00",
+      "device": "NVIDIA GeForce GTX 1660",
+      "max_length": 256,
+      "epochs": 2,
+      "temperature": 1.796820044517517,
+      "accuracy": 0.9857694163048721,
+      "precision": 0.9896457765667575,
+      "recall": 0.978448275862069,
+      "f1": 0.9840151720400976,
+      "roc_auc": 0.9988164067074904,
+      "brier": 0.011489697732031345,
+      "confusion_matrix": [
+        [
+          6813,
+          57
+        ],
+        [
+          120,
+          5448
+        ]
+      ],
+      "per_class": {
+        "REAL": {
+          "precision": 0.9826914755517092,
+          "recall": 0.991703056768559,
+          "f1": 0.9871767007172354,
+          "support": 6870
+        },
+        "FAKE": {
+          "precision": 0.9896457765667575,
+          "recall": 0.978448275862069,
+          "f1": 0.9840151720400976,
+          "support": 5568
+        }
+      },
+      "inference_ms_per_article": 12.086546221257398,
+      "by_test_set": {
+        "isot": {
+          "accuracy": 0.9939955619370839,
+          "precision": 0.9971014492753624,
+          "recall": 0.9896432681242808,
+          "f1": 0.9933583598036385,
+          "roc_auc": 0.9996272098967076,
+          "brier": 0.004704565741121769,
+          "confusion_matrix": [
+            [
+              4175,
+              10
+            ],
+            [
+              36,
+              3440
+            ]
+          ],
+          "size": 7661
+        },
+        "external": {
+          "accuracy": 0.9725769311283232,
+          "precision": 0.9771289537712895,
+          "recall": 0.9598470363288719,
+          "f1": 0.9684108994453822,
+          "roc_auc": 0.996353938565289,
+          "brier": 0.022371191531419754,
+          "confusion_matrix": [
+            [
+              2638,
+              47
+            ],
+            [
+              84,
+              2008
+            ]
+          ],
+          "size": 4777
+        }
+      }
     }
   },
   "dataset": {

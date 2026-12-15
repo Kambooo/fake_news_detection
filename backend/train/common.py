@@ -32,7 +32,7 @@ from sklearn.metrics import (
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
-from app.services.preprocessing import clean_text
+from app.services.preprocessing import clean_text, prepare_transformer_text
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
@@ -48,14 +48,20 @@ REAL_LABEL = 0
 
 @lru_cache(maxsize=1)
 def _isot_cleaned():
-    """Fake.csv + True.csv with cleaned text (cached: cleaning is the slow part)."""
+    """Fake.csv + True.csv with cleaned text (cached: cleaning is the slow part).
+
+    "text" is the TF-IDF input; "transformer_text" is the lightly cleaned
+    text for DistilBERT. Deduplication and splitting use "text", so both
+    kinds of model see the same articles in the same split."""
     fake = pd.read_csv(DATA_DIR / "Fake.csv")
     real = pd.read_csv(DATA_DIR / "True.csv")
     fake["label"] = FAKE_LABEL
     real["label"] = REAL_LABEL
     df = pd.concat([fake, real], ignore_index=True)
-    df["text"] = df["text"].fillna("").astype(str).apply(clean_text)
-    return df[["title", "text", "label"]]
+    raw = df["text"].fillna("").astype(str)
+    df["text"] = raw.apply(clean_text)
+    df["transformer_text"] = raw.apply(prepare_transformer_text)
+    return df[["title", "text", "transformer_text", "label"]]
 
 
 def load_dataset():

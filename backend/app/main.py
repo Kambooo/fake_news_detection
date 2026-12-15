@@ -11,7 +11,7 @@ from app.config import CORS_ORIGINS, LOG_LEVEL
 from app.database.db import migrate_db
 from app.routes.analytics import router as analytics_router
 from app.routes.prediction import router
-from app.services.model_manager import LOAD_ERRORS, MODELS, load_models
+from app.services.model_manager import LOAD_ERRORS, MODELS, TRANSFORMER_MODELS, load_models
 
 logging.basicConfig(
     level=LOG_LEVEL,
@@ -25,7 +25,10 @@ async def lifespan(app: FastAPI):
     load_models()
     logger.info("Models loaded: %s", sorted(MODELS) or "none")
     for name, error in LOAD_ERRORS.items():
-        logger.error("Model %s failed to load: %s", name, error)
+        if name in TRANSFORMER_MODELS:  # optional: needs PyTorch and trained weights
+            logger.info("Optional model %s not loaded: %s", name, error)
+        else:
+            logger.error("Model %s failed to load: %s", name, error)
     try:
         migrate_db()
         logger.info("Database schema is up to date")
@@ -40,9 +43,10 @@ app = FastAPI(
     title="Fake News Detector API",
     version="1.2",
     description=(
-        "Classifies news articles as FAKE or REAL with TF-IDF models, explains "
-        "the prediction and stores history in PostgreSQL. Predictions are "
-        "statistical signals learned from the training data, not fact checks."
+        "Classifies news articles as FAKE or REAL with TF-IDF models (and "
+        "DistilBERT when installed), explains the prediction and stores history "
+        "in PostgreSQL. Predictions are statistical signals learned from the "
+        "training data, not fact checks."
     ),
     lifespan=lifespan,
 )

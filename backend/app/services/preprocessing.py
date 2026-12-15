@@ -100,6 +100,19 @@ def strip_boilerplate(text):
     return BOILERPLATE.sub(" ", text)
 
 
+WHITESPACE = re.compile(r"\s+")
+
+
+def prepare_transformer_text(text):
+    """Light cleaning for the transformer model: the same dateline, boilerplate
+    and URL removal as clean_text, but case, punctuation and stopwords are
+    kept, because a transformer reads whole sentences."""
+    text = strip_dateline(text)
+    text = strip_boilerplate(text)
+    text = URL_PATTERN.sub("", text)
+    return WHITESPACE.sub(" ", text).strip()
+
+
 def clean_text(text):
     text = strip_dateline(text)
     text = strip_boilerplate(text)
