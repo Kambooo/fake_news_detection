@@ -51,6 +51,15 @@ function About() {
             <em>writing</em> resembles the fake or the real articles it was trained
             on.
           </p>
+          <p>
+            The labels come from the <em>publisher</em>, not from checking each article:
+            in the main dataset every REAL article is from the Reuters news agency and
+            every FAKE one from a site flagged as unreliable. So the models learn what
+            these publishers&apos; articles look like, and their accuracy measures how
+            well they recognise that style, not how well they recognise false claims.
+            Articles from other sources score much lower (see the cross-dataset
+            experiment below).
+          </p>
           <p className="notice">
             It does <strong>not</strong> check facts, sources or claims. A REAL verdict
             does not mean an article is true, and a FAKE verdict does not mean it is
@@ -107,12 +116,25 @@ function About() {
               names such as &quot;Reuters&quot; and &quot;Breitbart&quot;. Each of these
               occurs almost only in one class.
             </li>
-            <li>Lowercase, remove URLs, replace non-letters with spaces.</li>
-            <li>Remove English stopwords (NLTK list).</li>
+            <li>
+              Lowercase, remove URLs, expand negative contractions (&quot;doesn&apos;t&quot;
+              → &quot;does not&quot;, also the &quot;doesn t&quot; left where a scraper lost
+              the apostrophe, common in the fake articles), replace non-letters, including digits, with spaces.
+            </li>
+            <li>
+              Remove English stopwords (NLTK list), except the negations &quot;not&quot;,
+              &quot;no&quot;, &quot;nor&quot; and &quot;never&quot;, so &quot;safe&quot; and
+              &quot;not safe&quot; stay different.
+            </li>
           </ol>
           <p className="muted">
             Steps 1–2 matter: without them the models can score highly by
-            recognising the publisher&apos;s formatting instead of the content.
+            recognising the publisher&apos;s formatting instead of the content. An
+            attribution such as &quot;Source: …&quot; is removed only up to the end of the
+            source name, so the sentence after it is kept. Numbers are dropped for the
+            word-statistics models: they cannot compare values, and years would tell
+            them the period of the article. DistilBERT reads the text with numbers,
+            case, punctuation and stopwords.
           </p>
         </Section>
 
