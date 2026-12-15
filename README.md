@@ -8,7 +8,7 @@ A web application that classifies English news articles as **FAKE** or **REAL** 
 
 - **Backend:** FastAPI, SQLAlchemy 2, PostgreSQL, scikit-learn (`backend/`)
 - **Frontend:** React 19, Vite, Tailwind CSS v4, Recharts (`frontend/`)
-- **Architecture and design notes:** [docs/THESIS_ARCHITECTURE.md](docs/THESIS_ARCHITECTURE.md)
+- **Documentation:** [thesis documentation](docs/THESIS_ARCHITECTURE.md) (requirements, architecture, method, results, limitations), [API reference](docs/API.md), [user manual](docs/USER_MANUAL.md)
 
 ## Features
 
@@ -43,45 +43,114 @@ Each dataset is split 80/20 (stratified, `random_state=42`) and the train splits
 
 Source-specific boilerplate (Reuters datelines, image credits, tweet embeds, newsletter footers, etc.) is stripped before training, because it identifies the class almost perfectly and would otherwise inflate the scores. The cross-dataset experiment (Models page) shows that models trained on ISOT alone score 54–61% accuracy on unseen WELFake articles, close to the 56% of always answering REAL, which is why the app uses combined training.
 
-## Quick start with Docker
+## Installation
 
-Requires Docker with Compose.
+Choose Docker (simplest; everything in containers) or a local setup on Windows or Linux. The trained models are in the repository (`backend/ml_models/`), so no training is needed. Afterwards, the [user manual](docs/USER_MANUAL.md) explains how to use the application.
+
+### Option 1: Docker (Windows, Linux, macOS)
+
+Requires Docker Desktop (Windows/macOS) or Docker Engine with the Compose plugin (Linux).
 
 ```bash
+git clone https://github.com/kambooo/fake_news_detection.git
+cd fake_news_detection
 docker compose up --build
 ```
 
 - Frontend: http://localhost:5173
-- API: http://localhost:8000 (interactive docs at `/docs`)
+- API: http://localhost:8000 (interactive documentation at `/docs`)
 
-The trained models in `backend/ml_models/` are copied into the backend image; no training is needed. Set `POSTGRES_PASSWORD` in a root `.env` file to change the database password (default `postgres`). The API URL is built into the frontend bundle; change the `VITE_API_URL` build argument in `docker-compose.yml` if the API is not on `localhost:8000`.
+Stop with `Ctrl+C`, or `docker compose down` (add `-v` to delete the database volume as well). Set `POSTGRES_PASSWORD` in a root `.env` file to change the database password (default `postgres`). The API URL is built into the frontend bundle; change the `VITE_API_URL` build argument in `docker-compose.yml` if the API is not on `localhost:8000`.
 
-## Local development
+### Option 2: local setup on Windows
 
-Prerequisites: Python 3.13, Node.js 22+, PostgreSQL 17.
+Requires Python 3.13, Node.js 22 or newer, PostgreSQL 17 and Git. With winget (in PowerShell):
 
-### Backend
-
-```bash
-cd backend
-python -m venv venv
-venv\Scripts\activate              # Linux/macOS: source venv/bin/activate
-pip install -r requirements-dev.txt
-cp .env.example .env               # then set DATABASE_URL
-uvicorn app.main:app --reload      # http://127.0.0.1:8000
+```powershell
+winget install Python.Python.3.13 OpenJS.NodeJS.LTS PostgreSQL.PostgreSQL.17 Git.Git
 ```
 
-`DATABASE_URL` uses the psycopg 3 driver, e.g. `postgresql://postgres:PASSWORD@localhost:5432/fake_news_db`. The schema is managed by Alembic migrations, which the API applies at startup (or run `alembic upgrade head`). `CORS_ORIGINS` lists the allowed frontend origins.
+The PostgreSQL installer asks for a password for the `postgres` user; you need it below. Open a new terminal afterwards so the new programs are on `PATH`.
 
-### Frontend
+1. **Create the database** (the PostgreSQL `bin` folder, e.g. `C:\Program Files\PostgreSQL\17\bin`, must be on `PATH`, or use pgAdmin):
+
+   ```powershell
+   createdb -U postgres fake_news_db
+   ```
+
+2. **Backend** (PowerShell, from the repository folder):
+
+   ```powershell
+   cd backend
+   py -3.13 -m venv venv
+   venv\Scripts\Activate.ps1          # in cmd.exe: venv\Scripts\activate.bat
+   pip install -r requirements.txt    # requirements-dev.txt adds the test tools
+   copy .env.example .env             # then edit DATABASE_URL: set the postgres password
+   uvicorn app.main:app --reload      # http://127.0.0.1:8000
+   ```
+
+   If PowerShell refuses to run `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+
+3. **Frontend** (a second terminal):
+
+   ```powershell
+   cd frontend
+   npm install
+   npm run dev                        # http://localhost:5173
+   ```
+
+### Option 3: local setup on Linux
+
+Requires Python 3.13, Node.js 22 or newer and PostgreSQL 17. Distribution packages may be older; use the official sources if needed ([python.org](https://www.python.org/downloads/) or pyenv, [nodejs.org](https://nodejs.org/) or nvm, and the [PostgreSQL apt/yum repository](https://www.postgresql.org/download/linux/)). Example for Debian/Ubuntu once the repositories are set up:
 
 ```bash
-cd frontend
-npm install
-npm run dev                        # http://localhost:5173
+sudo apt install python3.13 python3.13-venv postgresql-17 nodejs git
 ```
 
-Set `VITE_API_URL` to use an API other than `http://127.0.0.1:8000`.
+1. **Create the database** and set a password for the `postgres` user:
+
+   ```bash
+   sudo -u postgres createdb fake_news_db
+   sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'choose-a-password';"
+   ```
+
+2. **Backend:**
+
+   ```bash
+   cd backend
+   python3.13 -m venv venv
+   source venv/bin/activate
+   pip install -r requirements.txt    # requirements-dev.txt adds the test tools
+   cp .env.example .env               # then edit DATABASE_URL: set the postgres password
+   uvicorn app.main:app --reload      # http://127.0.0.1:8000
+   ```
+
+3. **Frontend** (a second terminal):
+
+   ```bash
+   cd frontend
+   npm install
+   npm run dev                        # http://localhost:5173
+   ```
+
+### Configuration
+
+`backend/.env` holds the backend settings:
+
+| Variable | Meaning |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection with the psycopg 3 driver, e.g. `postgresql://postgres:PASSWORD@localhost:5432/fake_news_db` |
+| `CORS_ORIGINS` | Comma-separated frontend origins allowed to call the API |
+| `LOG_LEVEL` | `DEBUG`, `INFO` (default), `WARNING` or `ERROR` |
+
+The database tables are created and updated by Alembic migrations, which the API applies at startup (or run `alembic upgrade head` in `backend/`). On first start the backend downloads the NLTK English stopword list, which needs internet access once. The frontend calls `http://127.0.0.1:8000` unless `VITE_API_URL` is set.
+
+### Checking the installation
+
+- http://127.0.0.1:8000/health lists the loaded models; all four should be there.
+- Open http://localhost:5173, paste an article on the Analyze page and click **Analyze article**. The result should appear and the History page should list it.
+
+## Development
 
 ### Retraining
 
@@ -135,7 +204,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and 
 | GET | `/analytics?start=&end=&model=` | Daily counts, per-model breakdown, confidence bands |
 | GET | `/health` | Loaded models and load errors |
 
-`model` is one of `logistic`, `svm`, `random_forest`, `naive_bayes`. Article text must be 20–50,000 characters.
+Request and response examples: [docs/API.md](docs/API.md). `model` is one of `logistic`, `svm`, `random_forest`, `naive_bayes`. Article text must be 20–50,000 characters.
 
 ## Licence and data credits
 

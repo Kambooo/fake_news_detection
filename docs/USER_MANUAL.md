@@ -1,0 +1,154 @@
+# User manual
+
+This manual explains how to use the Fake News Detection web application. To install and start it, see the [README](../README.md#installation). Once it is running, open http://localhost:5173 in a browser.
+
+> **Read this first.** The application estimates whether an article's *wording* resembles fake or real news from its training data. It does not check facts, and it can be wrong, especially on articles unlike its training data (English-language US politics and world news from the mid-2010s). Use a result as a hint for further checking, never as proof.
+
+## Contents
+
+- [Navigation and theme](#navigation-and-theme)
+- [Analyze an article](#analyze-an-article)
+- [Compare models](#compare-models)
+- [Explainability](#explainability)
+- [Dashboard](#dashboard)
+- [Analytics](#analytics)
+- [History](#history)
+- [Model performance](#model-performance)
+- [About & methodology](#about--methodology)
+- [Reading the results](#reading-the-results)
+- [Troubleshooting](#troubleshooting)
+
+## Navigation and theme
+
+The sidebar on the left groups the pages:
+
+- **Analyze:** Analyze article, Compare models, Explainability
+- **Insights:** Dashboard, Analytics, History
+- **Reference:** Model performance, About & methodology
+
+On a narrow screen the sidebar is hidden; open it with the menu button at the top. The sun/moon button switches between the light and dark theme; the choice is remembered in this browser.
+
+## Analyze an article
+
+Classifies one article with one model and saves the result to the history.
+
+1. Paste the article text into the text box. Use the full article body: the text must be between 20 and 50,000 characters, and longer articles give more reliable results than a headline alone.
+2. Choose a **Model**. Logistic Regression is selected by default; the Linear SVM scored best in testing (see [Model performance](#model-performance)).
+3. Click **Analyze article**.
+
+The result shows:
+
+- the **verdict**, FAKE or REAL;
+- the **confidence**, the model's probability for that verdict, as a number and a bar;
+- the **words behind the verdict**: the terms in the article that pushed the model towards FAKE or towards REAL most strongly;
+- a line confirming the result was saved to the history, with the processing time and a link to compare all models.
+
+## Compare models
+
+Runs all four models on the same article.
+
+1. Paste the article text.
+2. Click **Compare All Models**.
+
+The summary line at the top says whether the models agree:
+
+- **All 4 models agree:** every model gave the same verdict.
+- **Models disagree – majority says …:** most models chose one verdict.
+- **Models are split evenly – no consensus:** two models say FAKE and two say REAL.
+
+The table lists each model's verdict, confidence, probability of FAKE and processing time. Each model's result is saved to the history, marked as a **Comparison**, so you can later include or exclude comparisons in the history and analytics.
+
+Disagreement is normal for articles that the models find ambiguous. The section **Why can models disagree?** on the page explains the reasons. When the models disagree, treat the result as uncertain.
+
+## Explainability
+
+Shows why a model reached its verdict. Nothing on this page is saved.
+
+**Explain an article.** Paste an article, choose a model and click **Explain**. The page shows the verdict and the strongest FAKE and REAL terms, and highlights those words **in the article**. Words pushing towards FAKE are marked in orange with a solid underline, words pushing towards REAL in blue with a dotted underline. Random Forest does not give a direction for each word, so its highlighted words are only the most influential ones.
+
+**What each model learned overall.** Choose a model to see the terms it weights most heavily, independent of any article. Weights are on different scales for different models, so compare the order of the terms between models, not the numbers. These lists show what the models really respond to: many terms are names, topics or traces of particular websites rather than signs of falsehood (see [Reading the results](#reading-the-results)).
+
+## Dashboard
+
+An overview of everything saved so far:
+
+- tiles with the total number of predictions, how many were labelled FAKE and REAL, the average confidence and the number of models available;
+- the share of FAKE and REAL verdicts;
+- **Model usage:** saved predictions per model, split by verdict;
+- **Model performance:** each model's F1 score on the test set;
+- **Recent predictions:** the latest five entries.
+
+Click **Refresh** to reload the figures after making new predictions in another tab.
+
+## Analytics
+
+Charts of the saved predictions, with filters at the top:
+
+- **Period:** Last 7 days, Last 30 days, Last 90 days, All time, or Custom (then choose **From** and **To** dates).
+- **Model:** all models or one model.
+- **Source:** all predictions, **Single predictions** only (from Analyze article), or **Comparisons** only.
+
+The page shows totals, **Predictions per day** (stacked by verdict), **Predictions by model** and the **Confidence distribution** (how many predictions fell into each confidence band, from 50–60% to 90–100%). Dates follow UTC.
+
+Every chart has a **Show table** button that shows the same numbers as a table, which is useful for copying figures or when the colours are hard to tell apart.
+
+## History
+
+Every saved prediction, newest first. Dates are shown in your local time.
+
+- **Search article text:** type a word or phrase; the list updates after you stop typing.
+- **Verdict**, **Model**, **Source** and **Sort** (Newest first / Oldest first) narrow and order the list. **Clear filters** resets them.
+- Use **Previous** and **Next** to move between pages, and **Per page** to show 10, 20, 50 or 100 entries.
+
+The table shows a preview of the article, the verdict, the model, whether it was a single prediction or a comparison, the confidence, the processing time and the date.
+
+- Click the preview or **View** to open the full article and all details.
+- Click **Delete** in a row, or in the details window, to delete one prediction.
+- **Clear history** deletes every saved prediction.
+
+Deleting asks for confirmation and cannot be undone. Deleted predictions also disappear from the Dashboard and Analytics.
+
+## Model performance
+
+The test results of each model, measured once after training on 12,438 articles the models had not seen:
+
+- **Accuracy, precision, recall, F1, ROC-AUC** and **Brier score** in a table, and as dot plots for comparison. The dot plots use a zoomed axis, because the scores lie close together; the axis range is printed below each plot.
+- **Confusion matrices:** how many real and fake test articles each model labelled correctly and incorrectly.
+- **Speed:** training time and the time to classify one article.
+- **Cross-dataset experiment:** how each model scores when trained on one dataset and tested on another. This shows how much accuracy drops on articles from sources the model has not seen.
+
+What the measures mean:
+
+| Measure | Meaning | Better |
+|---|---|---|
+| Accuracy | Share of test articles labelled correctly | Higher |
+| Precision | Of the articles labelled FAKE, the share that really were fake | Higher |
+| Recall | Of the fake articles, the share the model found | Higher |
+| F1 | Balance of precision and recall | Higher |
+| ROC-AUC | How well the probabilities rank fake articles above real ones | Higher |
+| Brier score | Average error of the probabilities; also shows over- or under-confidence | Lower |
+
+## About & methodology
+
+Describes the datasets, how the text is cleaned, how the models were trained and evaluated, and the limitations of the system. Its figures come from the same evaluation results as the Model performance page.
+
+## Reading the results
+
+- **Confidence is not certainty.** A confidence of 90% means that the model is fairly sure the wording resembles one class. It does not mean that there is a 90% chance the claims are true or false.
+- **The models judge style.** They learned the wording, topics and habits of the websites in their training data. A false article written in the style of a news agency can be labelled REAL, and a true article written informally can be labelled FAKE.
+- **Check the highlighted words.** If the words behind a verdict are names, dates or website names rather than anything about the claims, the verdict says little about the article's truth.
+- **Compare models.** If the models disagree, or the confidence is between 50% and 60%, the article is ambiguous for them.
+- **Unfamiliar articles are risky.** Topics, periods, languages or formats (such as social-media posts) unlike the training data give less reliable results.
+
+To check whether an article is true, consult the original sources and fact-checking organisations.
+
+## Troubleshooting
+
+| Message or symptom | Cause | What to do |
+|---|---|---|
+| Text must be at least 20 characters (or a too-long message) | The text must be 20–50,000 characters | Paste the full article body, or shorten it |
+| The text contains no usable words after cleaning | After removing links, numbers, symbols and common words nothing is left | Paste ordinary English text |
+| Model '…' is unavailable | That model failed to load on the server | Choose another model; the administrator can check `/health` on the API |
+| Database unavailable | The server cannot reach PostgreSQL | Start the database (or the Docker stack) and try again |
+| Could not load … Is the backend running? | The API is not running or not reachable | Start the backend; check that it is on the address the frontend expects (`http://127.0.0.1:8000` by default) |
+| Dashboard or Analytics are empty | No predictions saved yet, or the filters exclude them | Analyze an article, or widen the period and filters |
