@@ -4,14 +4,15 @@ Only portable SQL (no date_trunc/floor) so it runs on PostgreSQL and SQLite.
 created_at is stored as naive UTC, so date filters and daily buckets are UTC.
 """
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.database.db import get_db
-from app.database.models import Prediction
+from app.database.models import SOURCE_COMPARE, Prediction
+from app.routes.filters import date_range_filters
 from app.schemas.analytics import AnalyticsResponse
 from app.schemas.prediction import ModelName, Source
 
@@ -51,16 +52,7 @@ def analytics(
     source: Source | None = None,
     db: Session = Depends(get_db),
 ):
-    if start and end and start > end:
-        raise HTTPException(status_code=422, detail="start must not be after end.")
-
-    filters = []
-    if start:
-        filters.append(Prediction.created_at >= datetime.combine(start, time.min))
-    if end:
-        filters.append(
-            Prediction.created_at < datetime.combine(end + timedelta(days=1), time.min)
-        )
+    filters = date_range_filters(start, end)
     if model:
         filters.append(Prediction.model == model)
     if source:
@@ -70,12 +62,14 @@ def analytics(
     is_real = case((Prediction.prediction == "REAL", 1), else_=0)
 
     # Summary
-    total, fake, real, avg_conf = (
+    is_compare = case((Prediction.source == SOURCE_COMPARE, 1), else_=0)
+    total, fake, real, avg_conf, compare_count = (
         db.query(
             func.count(Prediction.id),
             func.coalesce(func.sum(is_fake), 0),
             func.coalesce(func.sum(is_real), 0),
             func.avg(Prediction.confidence),
+            func.coalesce(func.sum(is_compare), 0),
         )
         .filter(*filters)
         .one()
@@ -162,6 +156,8 @@ def analytics(
             "real": int(real),
             "fake_share": _share(int(fake), total),
             "avg_confidence": _avg(avg_conf),
+            "predict_count": total - int(compare_count),
+            "compare_count": int(compare_count),
         },
         "daily": daily,
         "per_model": per_model,

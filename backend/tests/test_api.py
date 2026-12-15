@@ -173,6 +173,11 @@ def test_history_preview_is_shortened(client, seeded):
         ({"model": "svm", "prediction": "REAL"}, 1),
         ({"source": "compare"}, 2),
         ({"source": "predict"}, 3),
+        ({"start": "2026-12-01", "end": "2026-12-01"}, 2),  # end day inclusive, UTC
+        ({"start": "2026-12-03"}, 3),
+        ({"end": "2026-12-02"}, 2),
+        ({"start": "2026-12-01", "end": "2026-12-03", "model": "svm"}, 2),
+        ({"start": "2020-01-01", "end": "2020-01-02"}, 0),
     ],
 )
 def test_history_filters(client, seeded, params, expected):
@@ -182,7 +187,8 @@ def test_history_filters(client, seeded, params, expected):
 @pytest.mark.parametrize(
     "params",
     [{"page": 0}, {"page_size": 101}, {"prediction": "MAYBE"}, {"model": "bert"},
-     {"source": "x"}, {"sort": "random"}, {"q": "a" * 201}],
+     {"source": "x"}, {"sort": "random"}, {"q": "a" * 201}, {"start": "not-a-date"},
+     {"start": "2026-12-05", "end": "2026-12-01"}],
 )
 def test_history_rejects_bad_params(client, params):
     assert client.get("/history", params=params).status_code == 422
@@ -228,6 +234,7 @@ def test_analytics_all_time(client, seeded):
     body = client.get("/analytics").json()
     assert body["summary"] == {
         "total": 5, "fake": 2, "real": 3, "fake_share": 0.4, "avg_confidence": 0.742,
+        "predict_count": 3, "compare_count": 2,
     }
     # gaps are filled with zero days
     assert [(d["date"], d["fake"], d["real"]) for d in body["daily"]] == [
@@ -261,6 +268,7 @@ def test_analytics_source_filter(client, seeded):
     body = client.get("/analytics", params={"source": "compare"}).json()
     assert body["source"] == "compare"
     assert body["summary"]["total"] == 2
+    assert (body["summary"]["predict_count"], body["summary"]["compare_count"]) == (0, 2)
 
 
 def test_analytics_empty_period(client, seeded):
