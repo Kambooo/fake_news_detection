@@ -90,6 +90,12 @@ function Home() {
             />
           </div>
 
+          <p className="mt-3 text-sm muted">
+            Confidence is how strongly the wording resembles {isFake ? "FAKE" : "REAL"}{" "}
+            articles in the training data, whose labels come from the publishing site. It is
+            not the chance that the claims are {isFake ? "false" : "true"}.
+          </p>
+
           <p className="mt-3 text-xs muted">
             Saved to <Link to="/history" className="text-accent hover:underline">history</Link> ·
             processed in {formatMs(result.processing_ms)} ·{" "}

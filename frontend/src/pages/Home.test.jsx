@@ -54,6 +54,9 @@ describe("Prediction workflow", () => {
     expect(screen.getByText(/processed in 6\.1 ms/)).toBeInTheDocument();
     expect(screen.getByText("shocking")).toBeInTheDocument();
     expect(screen.getByText(/statistical signals the model learned/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/resembles FAKE articles in the training data.*not the chance that the claims are false/),
+    ).toBeInTheDocument();
   });
 
   it("defaults to Logistic Regression", async () => {
