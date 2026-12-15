@@ -9,6 +9,7 @@ export const CHART_TOKENS = {
     axis: "#c2c2c2",
     real: "#257de0",
     fake: "#f47230",
+    accent: "#2370cd",
   },
   dark: {
     surface: "#191919",
@@ -18,5 +19,6 @@ export const CHART_TOKENS = {
     axis: "#474747",
     real: "#338ced",
     fake: "#e76624",
+    accent: "#338ced",
   },
 };

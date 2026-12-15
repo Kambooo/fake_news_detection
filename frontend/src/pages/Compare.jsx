@@ -1,7 +1,10 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+
 import API from "../api";
+import { Skeleton } from "../components/Skeleton";
 import Verdict from "../components/Verdict";
-import { apiErrorMessage, formatProbability, MODEL_LABELS } from "../format";
+import { apiErrorMessage, formatMs, formatProbability, MODEL_LABELS } from "../format";
 
 const AGREEMENT_TEXT = {
   unanimous: (r) => `All ${r.results.length} models agree: ${r.consensus}`,
@@ -15,6 +18,20 @@ const AGREEMENT_STYLE = {
   majority: "bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200",
   split: "bg-red-50 border-red-300 text-red-800 dark:bg-red-950/40 dark:border-red-800 dark:text-red-200",
 };
+
+/** P(FAKE) on a 0-100% track with the 50% decision threshold marked. */
+function ProbabilityTrack({ value }) {
+  return (
+    <div className="relative h-5 min-w-40" aria-hidden="true">
+      <div className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full bg-gradient-to-r from-real/40 to-fake/40" />
+      <div className="absolute inset-y-0 left-1/2 w-px bg-ink-2" />
+      <div
+        className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink ring-2 ring-surface"
+        style={{ left: `${value * 100}%` }}
+      />
+    </div>
+  );
+}
 
 function Compare() {
   const [text, setText] = useState("");
@@ -42,92 +59,112 @@ function Compare() {
 
   return (
     <div className="page">
-      <div>
-        <h1 className="page-title">Compare models</h1>
-        <p className="page-subtitle">
-          Run every model on the same article and see where they agree.
-          Each model's result is saved to history, marked as a comparison.
-        </p>
+      <h1 className="page-title">Compare models</h1>
+      <p className="page-subtitle">
+        Run every model on the same article and see where they agree. Each model&apos;s
+        result is saved to history, marked as a comparison.
+      </p>
 
-        <div className="card">
-          <textarea
-            className="field h-48 w-full p-4"
-            placeholder="Paste a news article here..."
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
+      <div className="card">
+        <textarea
+          className="field h-48 w-full p-4"
+          placeholder="Paste a news article here..."
+          aria-label="Article text"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
 
-          <button
-            onClick={runComparison}
-            disabled={loading}
-            className="btn-primary mt-4 w-full"
-          >
-            {loading ? "Comparing..." : "Compare All Models"}
-          </button>
+        <button onClick={runComparison} disabled={loading} className="btn-primary mt-4 w-full">
+          {loading ? "Comparing..." : "Compare All Models"}
+        </button>
 
-          {error && (
-            <p className="notice mt-4 whitespace-pre-line">{error}</p>
-          )}
-        </div>
-
-        {result && (
-          <>
-            <div
-              className={`mt-6 border rounded-xl p-4 text-lg font-semibold ${AGREEMENT_STYLE[result.agreement]}`}
-            >
-              {AGREEMENT_TEXT[result.agreement](result)}
-              <span className="block text-sm font-normal mt-1">
-                Average probability of FAKE across models:{" "}
-                {formatProbability(result.mean_fake_probability)}
-              </span>
-            </div>
-
-            <div className="mt-6 grid md:grid-cols-3 gap-6">
-              {result.results.map((r) => {
-                return (
-                  <div key={r.model} className="card">
-                    <h2 className="text-lg font-bold mb-3">
-                      {MODEL_LABELS[r.model] ?? r.model}
-                    </h2>
-                    <Verdict value={r.prediction} size="lg" />
-                    <p className="mt-2">
-                      Confidence: {formatProbability(r.confidence)}
-                    </p>
-
-                    <div className="mt-4">
-                      <div className="mb-1 flex justify-between text-xs muted">
-                        <span>REAL</span>
-                        <span>P(FAKE) = {formatProbability(r.fake_probability)}</span>
-                        <span>FAKE</span>
-                      </div>
-                      <div className="relative h-3 w-full rounded-full bg-gradient-to-r from-real/40 to-fake/40">
-                        <div
-                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-5 rounded bg-ink ring-2 ring-surface"
-                          style={{ left: `${r.fake_probability * 100}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {result.unavailable_models.length > 0 && (
-              <p className="mt-4 text-sm muted">
-                Not loaded:{" "}
-                {result.unavailable_models
-                  .map((m) => MODEL_LABELS[m] ?? m)
-                  .join(", ")}
-              </p>
-            )}
-
-            <p className="mt-6 text-xs muted">
-              Model agreement is not proof: all models learned from the same
-              dataset and can share the same blind spots.
-            </p>
-          </>
-        )}
+        {error && <p className="notice mt-4 whitespace-pre-line">{error}</p>}
       </div>
+
+      {loading && !result && (
+        <div className="card mt-6 space-y-4" role="status" aria-label="Loading">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-8 w-full" />
+          ))}
+        </div>
+      )}
+
+      {result && (
+        <div className={`transition-opacity ${loading ? "opacity-60" : ""}`}>
+          <div className={`mt-6 rounded-xl border p-4 text-lg font-semibold ${AGREEMENT_STYLE[result.agreement]}`}>
+            {AGREEMENT_TEXT[result.agreement](result)}
+            <span className="mt-1 block text-sm font-normal">
+              Average probability of FAKE across models: {formatProbability(result.mean_fake_probability)}
+            </span>
+          </div>
+
+          <div className="card mt-6 overflow-x-auto p-0">
+            <table className="w-full text-sm">
+              <thead className="table-head">
+                <tr>
+                  <th className="p-3">Model</th>
+                  <th className="p-3">Prediction</th>
+                  <th className="p-3 text-right">Confidence</th>
+                  <th className="p-3">
+                    P(FAKE) <span className="font-normal">(line = 50% threshold)</span>
+                  </th>
+                  <th className="p-3 text-right">Processing time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.results.map((r) => (
+                  <tr key={r.model} className="border-t border-line">
+                    <td className="whitespace-nowrap p-3 font-semibold">{MODEL_LABELS[r.model] ?? r.model}</td>
+                    <td className="p-3">
+                      <Verdict value={r.prediction} />
+                    </td>
+                    <td className="p-3 text-right tabular-nums">{formatProbability(r.confidence)}</td>
+                    <td className="p-3">
+                      <div className="flex items-center gap-3">
+                        <ProbabilityTrack value={r.fake_probability} />
+                        <span className="w-14 text-right tabular-nums muted">
+                          {formatProbability(r.fake_probability)}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="p-3 text-right tabular-nums muted">{formatMs(r.processing_ms)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {result.unavailable_models.length > 0 && (
+            <p className="mt-4 text-sm muted">
+              Not loaded: {result.unavailable_models.map((m) => MODEL_LABELS[m] ?? m).join(", ")}
+            </p>
+          )}
+
+          <details className="card mt-6">
+            <summary className="cursor-pointer font-semibold">Why can models disagree?</summary>
+            <div className="mt-3 space-y-2 text-sm leading-relaxed">
+              <p>
+                All models see the same TF-IDF word features, but they combine them differently.
+                Logistic Regression and the linear SVM add up a weight per word; the SVM is trained
+                to maximise the margin between the classes rather than the likelihood. Naive Bayes
+                also adds up per-word weights, but assumes words are independent of each other.
+                The Random Forest votes over 200 decision trees, each built from word thresholds,
+                so it can react to combinations of words the linear models cannot.
+              </p>
+              <p>
+                Articles near the 50% line, or unlike the training data (other topics, years or
+                outlets), are where these differences show up. Agreement does not prove an
+                article is true or false: every model learned from the same datasets and can
+                share the same blind spots. See{" "}
+                <Link to="/explainability" className="text-accent hover:underline">
+                  Explainability
+                </Link>{" "}
+                for the words behind each model&apos;s verdict.
+              </p>
+            </div>
+          </details>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import time
 
-from app.services.explainer import explain
+from app.services.explainer import TOP_N, explain
 from app.services.model_manager import (
     MODEL_FILES,
     MODELS,
@@ -48,7 +48,7 @@ def _classify(model, cleaned, model_name, cleaning_ms):
     }
 
 
-def predict_news(text, model_name, with_explanation=True):
+def predict_news(text, model_name, with_explanation=True, top_n=TOP_N):
     """Classify one article with one model. Does not touch the database."""
     model = get_model(model_name)
     started = time.perf_counter()
@@ -56,7 +56,7 @@ def predict_news(text, model_name, with_explanation=True):
     cleaning_ms = _elapsed_ms(started)
 
     result = _classify(model, cleaned, model_name, cleaning_ms)
-    result["explanation"] = explain(model, cleaned) if with_explanation else None
+    result["explanation"] = explain(model, cleaned, top_n) if with_explanation else None
     return result
 
 

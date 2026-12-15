@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import API from "../api";
 import CrossDataset from "../components/CrossDataset";
+import ScoreDotPlot from "../components/ScoreDotPlot";
+import { SkeletonCard } from "../components/Skeleton";
 import { apiErrorMessage, formatMetric, MODEL_LABELS } from "../format";
 
 const TEST_SET_LABELS = { isot: "ISOT", external: "external" };
@@ -36,6 +38,35 @@ function ConfusionMatrix({ matrix }) {
   );
 }
 
+/** Times start at zero, so bars are honest here (unlike the zoomed score plots). */
+function SpeedBars({ title, rows, format }) {
+  const max = Math.max(...rows.map((r) => r.value ?? 0));
+  return (
+    <figure>
+      <figcaption className="mb-2 flex items-baseline justify-between">
+        <span className="font-semibold">{title}</span>
+        <span className="text-xs muted">lower is faster</span>
+      </figcaption>
+      <ul className="space-y-1.5">
+        {rows.map((row) => (
+          <li key={row.key} className="grid grid-cols-[minmax(0,9rem)_1fr_5rem] items-center gap-3 text-sm">
+            <span className="truncate muted" title={row.label}>
+              {row.label}
+            </span>
+            <span className="h-3 rounded-r bg-surface-2">
+              <span
+                className="block h-3 rounded-r bg-accent"
+                style={{ width: `${max ? ((row.value ?? 0) / max) * 100 : 0}%` }}
+              />
+            </span>
+            <span className="text-right tabular-nums">{row.value == null ? "–" : format(row.value)}</span>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
 function Models() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -50,24 +81,41 @@ function Models() {
   }, []);
 
   if (error) {
-    return <div className="page notice">{error}</div>;
+    return (
+      <div className="page">
+        <h1 className="page-title">Model performance</h1>
+        <p className="notice">{error}</p>
+      </div>
+    );
   }
 
   if (!data) {
-    return <div className="p-8">Loading...</div>;
+    return (
+      <div className="page">
+        <h1 className="page-title">Model performance</h1>
+        <SkeletonCard lines={6} className="mt-6" />
+      </div>
+    );
   }
 
   const trained = data.models.filter((m) => m.metrics);
   const dataset = data.dataset;
   const sample = trained[0]?.metrics;
   const testSets = Object.entries(sample?.by_test_set ?? {});
+  const rowsFor = (pick) =>
+    trained.map(({ key, metrics }) => ({
+      key,
+      label: metrics.display_name ?? MODEL_LABELS[key] ?? key,
+      value: pick(metrics),
+    }));
+  const percent = (v) => formatMetric(v, 1);
   const best = trained.length
     ? trained.reduce((a, b) => (b.metrics.f1 > a.metrics.f1 ? b : a)).key
     : null;
 
   return (
     <div className="page">
-      <h1 className="page-title">Model evaluation</h1>
+      <h1 className="page-title">Model performance</h1>
 
       {!data.metrics_available ? (
         <p className="notice">
@@ -101,6 +149,7 @@ function Models() {
                       <th key={name} className="p-4">F1 {TEST_SET_LABELS[name]}</th>
                     ))}
                   <th className="p-4">ROC-AUC</th>
+                  <th className="p-4" title="Mean squared error of the FAKE probability; lower means better-calibrated confidence">Brier score</th>
                   <th className="p-4">Training time</th>
                   <th className="p-4" title="Average over the whole test set, predicted in one batch">Inference / article</th>
                   <th className="p-4">Status</th>
@@ -112,7 +161,7 @@ function Models() {
                     <td className="p-4 font-semibold">
                       {metrics?.display_name ?? MODEL_LABELS[key] ?? key}
                       {key === best && (
-                        <span className="ml-2 rounded bg-accent/15 px-2 py-0.5 text-xs text-accent">
+                        <span className="ml-2 whitespace-nowrap rounded bg-accent/15 px-2 py-0.5 text-xs text-accent">
                           best F1
                         </span>
                       )}
@@ -130,13 +179,14 @@ function Models() {
                             </td>
                           ))}
                         <td className="p-4 text-center">{metrics.roc_auc.toFixed(4)}</td>
-                        <td className="p-4 text-center">{metrics.training_seconds.toFixed(1)} s</td>
-                        <td className="p-4 text-center">
+                        <td className="p-4 text-center">{metrics.brier?.toFixed(4) ?? "–"}</td>
+                        <td className="whitespace-nowrap p-4 text-center">{metrics.training_seconds.toFixed(1)} s</td>
+                        <td className="whitespace-nowrap p-4 text-center">
                           {metrics.inference_ms_per_article.toFixed(3)} ms
                         </td>
                       </>
                     ) : (
-                      <td colSpan={7 + (testSets.length > 1 ? testSets.length : 0)} className="p-4 text-center muted">
+                      <td colSpan={8 + (testSets.length > 1 ? testSets.length : 0)} className="p-4 text-center muted">
                         No evaluation results for this model
                       </td>
                     )}
@@ -155,8 +205,56 @@ function Models() {
             </table>
           </div>
 
+          <h2 className="mb-1 text-2xl font-bold">Comparison</h2>
+          <p className="mb-4 text-sm muted">
+            Same test articles for every model. The score axes are zoomed in to the range shown
+            under each plot, so small gaps look wider than they would on a 0–100% scale.
+          </p>
+          <div className="mb-8 grid gap-6 md:grid-cols-2">
+            <div className="card space-y-6">
+              <ScoreDotPlot title="Accuracy" rows={rowsFor((m) => m.accuracy)} format={percent} />
+              <ScoreDotPlot title="F1 score (FAKE)" rows={rowsFor((m) => m.f1)} format={percent} />
+            </div>
+            <div className="card space-y-6">
+              <ScoreDotPlot
+                title="ROC-AUC"
+                rows={rowsFor((m) => m.roc_auc)}
+                format={(v) => v.toFixed(3)}
+              />
+              <ScoreDotPlot
+                title="Brier score (calibration)"
+                rows={rowsFor((m) => m.brier)}
+                format={(v) => v.toFixed(3)}
+                lowerIsBetter
+                domain={[0, Math.ceil((Math.max(...trained.map((m) => m.metrics.brier ?? 0)) + 0.005) * 20) / 20]}
+              />
+            </div>
+            {testSets.length > 1 &&
+              testSets.map(([name]) => (
+                <div key={name} className="card">
+                  <ScoreDotPlot
+                    title={`F1 on the ${TEST_SET_LABELS[name]} test split`}
+                    rows={rowsFor((m) => m.by_test_set?.[name]?.f1)}
+                    format={percent}
+                  />
+                </div>
+              ))}
+            <div className="card space-y-6">
+              <SpeedBars
+                title="Training time"
+                rows={rowsFor((m) => m.training_seconds)}
+                format={(v) => `${v.toFixed(1)} s`}
+              />
+              <SpeedBars
+                title="Inference per article (batch)"
+                rows={rowsFor((m) => m.inference_ms_per_article)}
+                format={(v) => `${v.toFixed(3)} ms`}
+              />
+            </div>
+          </div>
+
           <h2 className="text-2xl font-bold mb-4">Confusion matrices</h2>
-          <div className="grid md:grid-cols-3 gap-6 mb-8">
+          <div className="grid gap-6 mb-8 md:grid-cols-2 xl:grid-cols-4">
             {trained.map(({ key, metrics }) => (
               <div key={key} className="card">
                 <h3 className="font-semibold mb-4">{metrics.display_name}</h3>

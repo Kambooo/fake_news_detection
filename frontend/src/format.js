@@ -25,3 +25,30 @@ export function apiErrorMessage(error, fallback) {
   }
   return detail || fallback;
 }
+
+/** Backend timestamps are naive UTC ("2026-12-15T01:07:34"); show local time. */
+export function formatDateTime(iso, short = false) {
+  if (!iso) return "–";
+  const utc = /[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`;
+  const date = new Date(utc);
+  return short
+    ? date.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })
+    : date.toLocaleString();
+}
+
+/** Milliseconds, with one decimal below 10 ms. */
+export function formatMs(ms) {
+  if (ms == null) return "–";
+  return ms < 10 ? `${ms.toFixed(1)} ms` : `${Math.round(ms).toLocaleString()} ms`;
+}
+
+const MODEL_ORDER = Object.keys(MODEL_LABELS);
+
+/** Sort rows by the canonical model order (unknown models last). */
+export function byModelOrder(getKey = (row) => row.model) {
+  const rank = (row) => {
+    const i = MODEL_ORDER.indexOf(getKey(row));
+    return i === -1 ? MODEL_ORDER.length : i;
+  };
+  return (a, b) => rank(a) - rank(b);
+}

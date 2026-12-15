@@ -13,9 +13,11 @@ from app.schemas.prediction import (
     PREVIEW_LENGTH,
     CompareRequest,
     CompareResponse,
+    ExplainRequest,
     HistoryDetail,
     HistoryPage,
     ModelCount,
+    ModelFeatures,
     ModelName,
     PredictionRequest,
     PredictionResponse,
@@ -23,11 +25,13 @@ from app.schemas.prediction import (
     StatsResponse,
     Verdict,
 )
+from app.services.explainer import top_features
 from app.services.model_manager import (
     LOAD_ERRORS,
     MODEL_FILES,
     MODELS,
     ModelUnavailableError,
+    get_model,
     read_cross_dataset,
     read_metrics,
 )
@@ -101,6 +105,26 @@ def compare(request: CompareRequest, db: Session = Depends(get_db)):
         comparison_id, result["agreement"], result["consensus"],
     )
     return {"comparison_id": comparison_id, **result}
+
+
+@router.post("/explain", response_model=PredictionResponse, tags=["explainability"])
+def explain_article(request: ExplainRequest):
+    """Classify and explain one article without saving it to history."""
+    return _run(predict_news, request.text, request.model, True, request.top_n)
+
+
+@router.get(
+    "/models/{model_name}/features",
+    response_model=ModelFeatures,
+    tags=["explainability"],
+)
+def model_features(model_name: ModelName, top_n: int = Query(20, ge=1, le=100)):
+    """The terms a model weights most overall (not tied to an article)."""
+    pipeline = _run(get_model, model_name)
+    features = top_features(pipeline, top_n)
+    if features is None:
+        raise HTTPException(status_code=404, detail="This model has no term weights.")
+    return {"model": model_name, **features}
 
 
 @router.get("/models", tags=["models"])

@@ -35,6 +35,10 @@ class CompareRequest(ArticleText):
     pass
 
 
+class ExplainRequest(PredictionRequest):
+    top_n: int = Field(10, ge=1, le=30, description="Terms per direction")
+
+
 class ExplanationTerm(BaseModel):
     term: str
     weight: float
@@ -59,6 +63,22 @@ class ModelResult(BaseModel):
 
 class PredictionResponse(ModelResult):
     explanation: Explanation | None = None
+
+
+class FeatureWeight(BaseModel):
+    term: str
+    weight: float
+
+
+class ModelFeatures(BaseModel):
+    """What a model learned overall: its most heavily weighted terms."""
+
+    model: str
+    method: Literal["linear_contribution", "importance_weighted"]
+    directional: bool
+    fake_terms: list[FeatureWeight]  # linear models: strongest towards FAKE
+    real_terms: list[FeatureWeight]  # linear models: strongest towards REAL (negative)
+    terms: list[FeatureWeight]  # Random Forest: highest importance, no direction
 
 
 class CompareResponse(BaseModel):

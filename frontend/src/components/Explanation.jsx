@@ -1,41 +1,16 @@
-function TermList({ title, terms, colorClass }) {
-  if (terms.length === 0) return null;
+import TermList from "./TermList";
 
-  const max = Math.max(...terms.map((t) => Math.abs(t.weight)));
-
-  return (
-    <div>
-      <h4 className={`font-semibold mb-2 ${colorClass.text}`}>{title}</h4>
-      <ul className="space-y-1">
-        {terms.map((t) => (
-          <li key={t.term} className="flex items-center gap-2 text-sm">
-            <span className="w-36 truncate" title={t.term}>
-              {t.term}
-            </span>
-            <div className="h-3 flex-1 rounded bg-surface-2">
-              <div
-                className={`h-3 rounded ${colorClass.bar}`}
-                style={{ width: `${(Math.abs(t.weight) / max) * 100}%` }}
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function Explanation({ explanation }) {
+function Explanation({ explanation, title = "Why this result?" }) {
   if (!explanation) return null;
 
   const { directional, terms } = explanation;
 
   return (
     <div className="mt-6 border-t border-line pt-6">
-      <h3 className="text-xl font-bold mb-1">Why this result?</h3>
+      <h3 className="text-xl font-bold mb-1">{title}</h3>
       <p className="mb-4 text-sm muted">
         {directional
-          ? "Terms in this article that pushed the model towards each label (TF-IDF weight × model coefficient)."
+          ? "Terms in this article that pushed the model towards each label (TF-IDF weight × the model's weight for the term)."
           : "Terms in this article the Random Forest relied on most (TF-IDF weight × feature importance). This model does not say which label a term points to."}
       </p>
 
@@ -48,19 +23,19 @@ function Explanation({ explanation }) {
           <TermList
             title="Towards FAKE"
             terms={terms.filter((t) => t.direction === "FAKE")}
-            colorClass={{ text: "text-ink", bar: "bg-fake" }}
+            barClass="bg-fake"
           />
           <TermList
             title="Towards REAL"
             terms={terms.filter((t) => t.direction === "REAL")}
-            colorClass={{ text: "text-ink", bar: "bg-real" }}
+            barClass="bg-real"
           />
         </div>
       ) : (
         <TermList
           title="Most influential terms"
           terms={terms}
-          colorClass={{ text: "text-ink", bar: "bg-ink-2" }}
+          barClass="bg-ink-2"
         />
       )}
 
