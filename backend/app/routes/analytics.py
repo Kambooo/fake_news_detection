@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.database.db import get_db
 from app.database.models import Prediction
 from app.schemas.analytics import AnalyticsResponse
-from app.schemas.prediction import ModelName
+from app.schemas.prediction import ModelName, Source
 
 router = APIRouter()
 
@@ -43,11 +43,12 @@ def _avg(value):
     return round(float(value), 4) if value is not None else None
 
 
-@router.get("/analytics", response_model=AnalyticsResponse)
+@router.get("/analytics", response_model=AnalyticsResponse, tags=["statistics"])
 def analytics(
     start: date | None = None,
     end: date | None = None,
     model: ModelName | None = None,
+    source: Source | None = None,
     db: Session = Depends(get_db),
 ):
     if start and end and start > end:
@@ -62,6 +63,8 @@ def analytics(
         )
     if model:
         filters.append(Prediction.model == model)
+    if source:
+        filters.append(Prediction.source == source)
 
     is_fake = case((Prediction.prediction == "FAKE", 1), else_=0)
     is_real = case((Prediction.prediction == "REAL", 1), else_=0)
@@ -152,6 +155,7 @@ def analytics(
         "start": start,
         "end": end,
         "model": model,
+        "source": source,
         "summary": {
             "total": total,
             "fake": int(fake),

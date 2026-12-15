@@ -13,6 +13,8 @@ RUN pip install --no-cache-dir -r requirements.txt \
 # Only what the API needs at runtime; training data and scripts stay out.
 COPY app ./app
 COPY ml_models ./ml_models
+COPY alembic.ini .
+COPY migrations ./migrations
 
 EXPOSE 8000
 

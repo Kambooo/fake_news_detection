@@ -36,6 +36,7 @@ class AnalyticsResponse(BaseModel):
     start: date | None
     end: date | None
     model: str | None
+    source: str | None
     summary: AnalyticsSummary
     daily: list[DailyCount]
     per_model: list[ModelBreakdown]

@@ -46,7 +46,7 @@ function Compare() {
         <h1 className="page-title">Compare models</h1>
         <p className="page-subtitle">
           Run every model on the same article and see where they agree.
-          Comparisons are not saved to history.
+          Each model's result is saved to history, marked as a comparison.
         </p>
 
         <div className="card">

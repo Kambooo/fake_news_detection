@@ -109,7 +109,7 @@ sequenceDiagram
 
 Confidence is the probability of the predicted class: `max(P(FAKE), 1 − P(FAKE))`. Because every model exposes `predict_proba` (the SVM is calibrated), confidence is a real probability rather than a scaled decision score.
 
-`POST /compare` follows the same path for every loaded model, does not write to the database, and adds an agreement summary (`unanimous`, `majority`, `split`) and the mean FAKE probability.
+`POST /compare` follows the same path for every loaded model, saves one row per model with `source = compare` and a shared `comparison_id`, and adds an agreement summary (`unanimous`, `majority`, `split`) and the mean FAKE probability.
 
 ### Error handling
 
@@ -225,7 +225,7 @@ Coefficients are computed once per loaded model and cached.
 
 ## 7. Data model
 
-Only predictions are persisted. Training metrics are versioned files, not database rows.
+Only predictions are persisted. Training metrics are versioned files, not database rows. The schema is versioned with Alembic (`backend/migrations`); the API applies pending migrations at startup. A comparison is stored as one row per model sharing a `comparison_id`, so analytics can include or exclude comparisons with the `source` filter.
 
 ```mermaid
 erDiagram
@@ -235,7 +235,10 @@ erDiagram
         string prediction "FAKE or REAL"
         float confidence "probability of the predicted class, 0-1"
         string model "logistic | svm | random_forest"
-        datetime created_at "UTC, set on insert"
+        float processing_ms "cleaning + model time, NULL for old rows"
+        string source "predict | compare"
+        string comparison_id "groups the rows of one comparison"
+        datetime created_at "UTC, set on insert, indexed"
     }
 ```
 

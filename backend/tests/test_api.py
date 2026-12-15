@@ -28,11 +28,16 @@ def test_predict_returns_calibrated_result_and_saves_it(client, model):
     expected = body["fake_probability"] if body["prediction"] == "FAKE" else 1 - body["fake_probability"]
     assert body["confidence"] == pytest.approx(expected, abs=1e-4)
     assert body["explanation"]["terms"]
+    assert body["processing_ms"] > 0
 
     history = client.get("/history").json()
-    assert len(history) == 1
-    assert history[0]["model"] == model
-    assert history[0]["prediction"] == body["prediction"]
+    assert history["total"] == 1
+    saved = history["items"][0]
+    assert saved["model"] == model
+    assert saved["prediction"] == body["prediction"]
+    assert saved["source"] == "predict"
+    assert saved["comparison_id"] is None
+    assert saved["processing_ms"] == pytest.approx(body["processing_ms"])
 
 
 def test_predict_defaults_to_logistic(client):
@@ -51,12 +56,12 @@ def test_predict_defaults_to_logistic(client):
 )
 def test_predict_rejects_bad_input(client, payload):
     assert client.post("/predict", json=payload).status_code == 422
-    assert client.get("/history").json() == []
+    assert client.get("/history").json()["total"] == 0
 
 
 # --- /compare -------------------------------------------------------------
 
-def test_compare_runs_every_model_and_is_not_saved(client):
+def test_compare_runs_every_model_and_saves_each_result(client):
     body = client.post("/compare", json={"text": FAKE_STYLE}).json()
 
     assert [r["model"] for r in body["results"]] == MODELS
@@ -65,7 +70,16 @@ def test_compare_runs_every_model_and_is_not_saved(client):
     assert body["agreement"] == expected_agreement
     assert body["consensus"] == ("FAKE" if body["fake_votes"] > body["real_votes"] else "REAL")
     assert body["unavailable_models"] == []
-    assert client.get("/stats").json()["total_predictions"] == 0
+    assert all(r["processing_ms"] > 0 for r in body["results"])
+
+    saved = client.get("/history", params={"source": "compare"}).json()["items"]
+    assert sorted(i["model"] for i in saved) == sorted(MODELS)
+    assert {i["comparison_id"] for i in saved} == {body["comparison_id"]}
+    by_model = {r["model"]: r["prediction"] for r in body["results"]}
+    assert all(i["prediction"] == by_model[i["model"]] for i in saved)
+
+    stats = client.get("/stats").json()
+    assert (stats["predict_count"], stats["compare_count"]) == (0, 3)
 
 
 def test_compare_rejects_short_text(client):
@@ -74,24 +88,25 @@ def test_compare_rejects_short_text(client):
 
 # --- /history, /stats, /model-stats ----------------------------------------
 
-def _add(db, prediction, confidence, model, created_at):
+def _add(db, prediction, confidence, model, created_at, article, source="predict"):
     db.add(Prediction(
-        article="Some article text for testing purposes.",
+        article=article,
         prediction=prediction,
         confidence=confidence,
         model=model,
         created_at=datetime.fromisoformat(created_at),
+        source=source,
     ))
 
 
 @pytest.fixture
 def seeded(db_session):
     rows = [
-        ("FAKE", 0.95, "svm", "2026-12-01 10:00"),
-        ("REAL", 0.55, "logistic", "2026-12-01 23:59"),
-        ("FAKE", 0.72, "svm", "2026-12-03 00:00"),
-        ("REAL", 0.88, "random_forest", "2026-12-05 12:00"),
-        ("REAL", 0.61, "svm", "2026-12-05 13:00"),
+        ("FAKE", 0.95, "svm", "2026-12-01 10:00", "Senate passes the budget bill."),
+        ("REAL", 0.55, "logistic", "2026-12-01 23:59", "Storm hits the coast; 100% of homes lost power."),
+        ("FAKE", 0.72, "svm", "2026-12-03 00:00", "Celebrity secret revealed by insiders."),
+        ("REAL", 0.88, "random_forest", "2026-12-05 12:00", "Central bank holds rates steady.", "compare"),
+        ("REAL", 0.61, "svm", "2026-12-05 13:00", "x" * 1000, "compare"),
     ]
     for row in rows:
         _add(db_session, *row)
@@ -99,14 +114,76 @@ def seeded(db_session):
     return rows
 
 
-def test_history_is_newest_first_and_limited(client, seeded):
-    history = client.get("/history", params={"limit": 2}).json()
-    assert [h["created_at"][:16] for h in history] == ["2026-12-05T13:00", "2026-12-05T12:00"]
+def _history(client, **params):
+    response = client.get("/history", params=params)
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_history_is_newest_first_and_paginated(client, seeded):
+    first = _history(client, page_size=2)
+    assert (first["total"], first["page"], first["pages"]) == (5, 1, 3)
+    assert [h["created_at"][:16] for h in first["items"]] == ["2026-12-05T13:00", "2026-12-05T12:00"]
+    last = _history(client, page_size=2, page=3)
+    assert [h["created_at"][:16] for h in last["items"]] == ["2026-12-01T10:00"]
+    assert _history(client, page_size=2, page=4)["items"] == []
+
+
+def test_history_sort_oldest(client, seeded):
+    items = _history(client, sort="oldest")["items"]
+    assert items[0]["created_at"][:16] == "2026-12-01T10:00"
+
+
+def test_history_preview_is_shortened(client, seeded):
+    long_item = _history(client, page_size=1)["items"][0]
+    assert long_item["article_length"] == 1000
+    assert len(long_item["preview"]) == 280
+    assert "article" not in long_item
+
+
+@pytest.mark.parametrize(
+    "params, expected",
+    [
+        ({"q": "BUDGET"}, 1),            # case-insensitive
+        ({"q": "100%"}, 1),              # % is matched literally, not as a wildcard
+        ({"q": "_"}, 0),                 # so is _
+        ({"q": "nothing like this"}, 0),
+        ({"prediction": "FAKE"}, 2),
+        ({"model": "svm"}, 3),
+        ({"model": "svm", "prediction": "REAL"}, 1),
+        ({"source": "compare"}, 2),
+        ({"source": "predict"}, 3),
+    ],
+)
+def test_history_filters(client, seeded, params, expected):
+    assert _history(client, **params)["total"] == expected
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"page": 0}, {"page_size": 101}, {"prediction": "MAYBE"}, {"model": "bert"},
+     {"source": "x"}, {"sort": "random"}, {"q": "a" * 201}],
+)
+def test_history_rejects_bad_params(client, params):
+    assert client.get("/history", params=params).status_code == 422
+
+
+def test_history_detail_and_delete_one(client, seeded):
+    item = _history(client, q="Celebrity")["items"][0]
+
+    detail = client.get(f"/history/{item['id']}").json()
+    assert detail["article"] == "Celebrity secret revealed by insiders."
+    assert detail["model"] == "svm"
+
+    assert client.delete(f"/history/{item['id']}").status_code == 204
+    assert client.get(f"/history/{item['id']}").status_code == 404
+    assert client.delete(f"/history/{item['id']}").status_code == 404
+    assert _history(client)["total"] == 4
 
 
 def test_clear_history(client, seeded):
     assert client.delete("/history").json()["deleted"] == 5
-    assert client.get("/history").json() == []
+    assert _history(client)["total"] == 0
 
 
 def test_stats(client, seeded):
@@ -115,6 +192,8 @@ def test_stats(client, seeded):
         "fake_count": 2,
         "real_count": 3,
         "avg_confidence": pytest.approx(74.2),
+        "predict_count": 3,
+        "compare_count": 2,
     }
 
 
@@ -158,6 +237,12 @@ def test_analytics_model_filter_and_padding(client, seeded):
     assert [m["model"] for m in body["per_model"]] == ["svm"]
 
 
+def test_analytics_source_filter(client, seeded):
+    body = client.get("/analytics", params={"source": "compare"}).json()
+    assert body["source"] == "compare"
+    assert body["summary"]["total"] == 2
+
+
 def test_analytics_empty_period(client, seeded):
     body = client.get("/analytics", params={"start": "2020-01-01", "end": "2020-01-02"}).json()
     assert body["summary"]["total"] == 0
@@ -166,7 +251,8 @@ def test_analytics_empty_period(client, seeded):
 
 @pytest.mark.parametrize(
     "params",
-    [{"start": "2026-12-05", "end": "2026-12-01"}, {"model": "bert"}, {"start": "not-a-date"}],
+    [{"start": "2026-12-05", "end": "2026-12-01"}, {"model": "bert"}, {"start": "not-a-date"},
+     {"source": "x"}],
 )
 def test_analytics_rejects_bad_filters(client, params):
     assert client.get("/analytics", params=params).status_code == 422

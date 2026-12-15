@@ -4,6 +4,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ModelName = Literal["logistic", "svm", "random_forest"]
+Verdict = Literal["FAKE", "REAL"]
+Source = Literal["predict", "compare"]
 
 MIN_TEXT_LENGTH = 20
 MAX_TEXT_LENGTH = 50_000
@@ -47,10 +49,12 @@ class Explanation(BaseModel):
 
 
 class ModelResult(BaseModel):
-    prediction: Literal["FAKE", "REAL"]
+    prediction: Verdict
     confidence: float = Field(..., ge=0, le=1)
     fake_probability: float = Field(..., ge=0, le=1)
     model: str
+    # Text cleaning + TF-IDF + classifier, in milliseconds.
+    processing_ms: float
 
 
 class PredictionResponse(ModelResult):
@@ -58,31 +62,55 @@ class PredictionResponse(ModelResult):
 
 
 class CompareResponse(BaseModel):
+    comparison_id: str
     results: list[ModelResult]
     agreement: Literal["unanimous", "majority", "split"]
-    consensus: Literal["FAKE", "REAL"] | None
+    consensus: Verdict | None
     fake_votes: int
     real_votes: int
     mean_fake_probability: float
     unavailable_models: list[str]
 
 
+PREVIEW_LENGTH = 280
+
+
 class HistoryItem(BaseModel):
+    """A saved prediction in the history list; the article is shortened."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    article: str
+    preview: str
+    article_length: int
     prediction: str
     confidence: float
     model: str | None
+    processing_ms: float | None
+    source: Source
+    comparison_id: str | None
     created_at: datetime
+
+
+class HistoryDetail(HistoryItem):
+    article: str
+
+
+class HistoryPage(BaseModel):
+    items: list[HistoryItem]
+    total: int
+    page: int
+    page_size: int
+    pages: int
 
 
 class StatsResponse(BaseModel):
     total_predictions: int
     fake_count: int
     real_count: int
-    avg_confidence: float
+    avg_confidence: float  # percentage, 0-100
+    predict_count: int  # saved from the single-model form
+    compare_count: int  # saved from the Compare page (one row per model)
 
 
 class ModelCount(BaseModel):
