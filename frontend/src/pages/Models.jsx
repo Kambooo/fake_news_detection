@@ -4,7 +4,7 @@ import API from "../api";
 import CrossDataset from "../components/CrossDataset";
 import ScoreDotPlot from "../components/ScoreDotPlot";
 import { SkeletonCard } from "../components/Skeleton";
-import { apiErrorMessage, formatMetric, MODEL_LABELS } from "../format";
+import { apiErrorMessage, formatMetric, formatSeconds, MODEL_LABELS } from "../format";
 
 const TEST_SET_LABELS = { isot: "ISOT", external: "external" };
 
@@ -181,7 +181,7 @@ function Models() {
                           ))}
                         <td className="p-4 text-center">{metrics.roc_auc.toFixed(4)}</td>
                         <td className="p-4 text-center">{metrics.brier?.toFixed(4) ?? "–"}</td>
-                        <td className="whitespace-nowrap p-4 text-center">{metrics.training_seconds.toFixed(1)} s</td>
+                        <td className="whitespace-nowrap p-4 text-center">{formatSeconds(metrics.training_seconds)}</td>
                         <td className="whitespace-nowrap p-4 text-center">
                           {metrics.inference_ms_per_article.toFixed(3)} ms
                         </td>
@@ -244,7 +244,7 @@ function Models() {
               <SpeedBars
                 title="Training time"
                 rows={rowsFor((m) => m.training_seconds)}
-                format={(v) => `${v.toFixed(1)} s`}
+                format={formatSeconds}
               />
               <SpeedBars
                 title="Inference per article (batch)"

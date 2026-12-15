@@ -37,6 +37,12 @@ export function formatDateTime(iso, short = false) {
     : date.toLocaleString();
 }
 
+/** Training durations: seconds below 2 minutes, then minutes (DistilBERT trains for ~40 min). */
+export function formatSeconds(seconds) {
+  if (seconds == null) return "–";
+  return seconds < 120 ? `${seconds.toFixed(1)} s` : `${(seconds / 60).toFixed(1)} min`;
+}
+
 /** Milliseconds, with one decimal below 10 ms. */
 export function formatMs(ms) {
   if (ms == null) return "–";
