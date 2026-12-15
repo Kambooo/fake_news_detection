@@ -213,7 +213,7 @@ flowchart LR
     TI & TW --> out[("cross_dataset.json<br/>→ Models and About pages")]
 ```
 
-Setup A scores well on ISOT but only about 55–60% accuracy on WELFake, roughly the majority-class baseline. The ISOT-only models therefore do not transfer to news from other sources. Setup B keeps most of the in-domain performance and substantially improves the external score, so the app serves the setup-B models.
+Setup A scores well on ISOT but only 54–61% accuracy on WELFake, close to the 56% of always answering REAL. The ISOT-only models therefore do not transfer to news from other sources. Setup B keeps most of the in-domain performance and substantially improves the external score, so the app serves the setup-B models.
 
 ## 6. Explainability
 
@@ -277,19 +277,22 @@ flowchart TD
     app --> layout["Layout.jsx<br/>sidebar, theme toggle"]
     layout --> home["Home<br/>/predict"]
     layout --> compare["Compare<br/>/compare"]
-    layout --> dash["Dashboard<br/>/stats, /history"]
+    layout --> explain["Explainability<br/>/explain, /models/{m}/features"]
+    layout --> dash["Dashboard<br/>/stats, /history, /analytics, /models"]
     layout --> analytics["Analytics<br/>/analytics"]
     layout --> history["History<br/>/history"]
-    layout --> models["Models<br/>/models"]
+    layout --> models["Model performance<br/>/models"]
     layout --> about["About<br/>/models"]
 
-    home & compare --> verdict["Verdict, Explanation"]
-    dash & analytics & models --> charts["charts.jsx<br/>ChartCard, Legend, DataTable, StatTile"]
+    home & compare & explain --> verdict["Verdict, Explanation, TermList,<br/>HighlightedText"]
+    dash & analytics & models --> charts["charts.jsx, ScoreDotPlot<br/>ChartCard, Legend, DataTable, StatTile"]
+    history --> modal["Modal, ConfirmDialog"]
     models & about --> cross["CrossDataset"]
-    home & compare & dash & analytics & history & models & about --> api["api.js (axios)"]
+    home & compare & explain & dash & analytics & history & models & about --> api["api.js (axios)"]
+    main --> toast["ToastProvider<br/>(notifications)"]
 ```
 
-Colours are CSS variables mapped to Tailwind classes, so components need no dark-mode variants. Charts use a colour-blind-safe blue (REAL) / orange (FAKE) pair, and every chart has a legend and a table view.
+Colours are CSS variables mapped to Tailwind classes, so components need no dark-mode variants. Charts use a colour-blind-safe blue (REAL) / orange (FAKE) pair, and every chart has a legend and a table view. Model scores are drawn as dot plots rather than bars: the scores lie close together (0.86–0.94 accuracy), and bars would either hide the differences (axis from 0) or exaggerate them (truncated axis); the dot plots print their axis range. Highlighted words in explanations are marked by colour and by underline style (solid for FAKE, dotted for REAL), so they do not rely on colour alone. Loading states use skeleton placeholders, destructive actions need confirmation in a modal dialog, and outcomes are reported with notifications announced to screen readers.
 
 ## 10. Deployment
 
@@ -306,13 +309,15 @@ flowchart LR
 
 | Layer | Tool | Covered |
 |---|---|---|
-| Backend | pytest + FastAPI `TestClient`, temporary SQLite database | Every endpoint (success, validation errors, empty-after-cleaning), history and analytics aggregation with known data, CORS, dateline and boilerplate removal, explanation signs |
-| Frontend | Vitest + Testing Library (jsdom) | Formatters, Verdict, Explanation disclaimer, chart table toggle, theme persistence, Compare page with mocked API (success and error) |
+| Backend API | pytest + FastAPI `TestClient`, temporary SQLite database | Every endpoint (success, validation errors, empty-after-cleaning), comparisons saved per model, history search/filters/sort/pagination/detail/delete, statistics and analytics against hand-computed numbers, CORS, OpenAPI documentation |
+| Machine learning | pytest | Saved models are fitted TF-IDF pipelines with valid probabilities; explanation weights reproduce each model's own decision score (so explanations add up to what the model computed); evaluation metrics against a hand-computed example; deduplication and stratified, reproducible split; dateline and boilerplate removal |
+| Database and reliability | pytest | Migrations on fresh and pre-migration databases; lost database connections give 503 and other errors 500 without leaking details; sessions are rolled back and closed; request logs exclude query strings |
+| Frontend | Vitest + Testing Library (jsdom), API mocked | Navigation to every page; prediction workflow and error messages; Compare, History (filters, debounced search, paging, detail dialog, confirmed delete), Dashboard, Analytics and Explainability pages; dialog focus handling; notifications; formatters, charts' table view, theme |
 | System | GitHub Actions + Docker Compose | Builds the full stack on every push; checks all models load, a prediction is persisted in PostgreSQL and the SPA is served |
 
 ## 12. Limitations
 
-- The models learn the style of their training sources (mostly 2015–2018 US political news), not the truth of claims. Articles in other styles, languages or time periods may be misclassified.
+- The models learn the style of their training sources (mostly US political news from the mid-2010s), not the truth of claims. Articles in other styles, languages or time periods may be misclassified.
 - Bag-of-words features ignore word order beyond bigrams and cannot check facts against external knowledge.
 - Labels are per source, not per claim: a true sentence published on a site labelled "fake" is still labelled fake.
 - Analytics describe the predictions made through this app, not the prevalence of fake news.
