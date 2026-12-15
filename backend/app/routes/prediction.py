@@ -1,6 +1,7 @@
 import logging
 import math
 import uuid
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.database.db import get_db
 from app.database.models import SOURCE_COMPARE, SOURCE_PREDICT, Prediction
+from app.routes.filters import date_range_filters
 from app.schemas.prediction import (
     PREVIEW_LENGTH,
     CompareRequest,
@@ -182,11 +184,13 @@ def get_history(
     prediction: Verdict | None = None,
     model: ModelName | None = None,
     source: Source | None = None,
+    start: date | None = Query(None, description="First UTC day to include"),
+    end: date | None = Query(None, description="Last UTC day to include"),
     sort: Literal["newest", "oldest"] = "newest",
     db: Session = Depends(get_db),
 ):
     """Saved predictions, filtered, sorted by date and paginated."""
-    query = db.query(Prediction)
+    query = db.query(Prediction).filter(*date_range_filters(start, end))
     if q and q.strip():
         query = query.filter(
             Prediction.article.ilike(f"%{_escape_like(q.strip())}%", escape="\\")

@@ -9,6 +9,8 @@ class AnalyticsSummary(BaseModel):
     real: int
     fake_share: float  # 0-1
     avg_confidence: float | None  # 0-1, None when there are no predictions
+    predict_count: int  # saved from /predict
+    compare_count: int  # saved from /compare (one row per model)
 
 
 class DailyCount(BaseModel):
