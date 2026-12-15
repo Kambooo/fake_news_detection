@@ -244,9 +244,11 @@ function About() {
               articles falls to roughly the level of always answering REAL. Most
               real articles from other outlets are labelled FAKE: the models learned
               what Reuters articles look like rather than what makes news reliable.
-              DistilBERT, pretrained on general English, holds up somewhat better
-              but makes the opposite mistake: it labels most of the external fake
-              articles REAL. Either way, one dataset is not enough. Adding
+              DistilBERT, pretrained on general English, makes the opposite
+              mistake: it labels most of the external fake articles REAL. That
+              gives it a higher accuracy but a lower F1, so it does not
+              generalise clearly better. Either way, one dataset is not enough.
+              Adding
               external articles to the training data recovers most of the
               external accuracy at a small cost on ISOT, so{" "}
               <strong>the app uses the combined models</strong>. Their external test

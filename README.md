@@ -42,7 +42,7 @@ Each dataset is split 80/20 (stratified, `random_state=42`) and the train splits
 | Random Forest | 0.893 | 0.879 | 0.929 | 0.806 |
 | Naive Bayes (calibrated) | 0.862 | 0.855 | 0.940 | 0.744 |
 
-Source-specific boilerplate (Reuters datelines, image credits, tweet embeds, newsletter footers, etc.) is stripped before training, because it identifies the class almost perfectly and would otherwise inflate the scores. The cross-dataset experiment (Models page) shows that TF-IDF models trained on ISOT alone score 54–61% accuracy on unseen WELFake articles, close to the 56% of always answering REAL, and DistilBERT 66%, which is why the app uses combined training.
+Source-specific boilerplate (Reuters datelines, image credits, tweet embeds, newsletter footers, etc.) is stripped before training, because it identifies the class almost perfectly and would otherwise inflate the scores. The cross-dataset experiment (Models page) shows that TF-IDF models trained on ISOT alone score 54–61% accuracy on unseen WELFake articles, close to the 56% of always answering REAL; DistilBERT reaches 66% but mostly by answering REAL (F1 for FAKE 0.47). This is why the app uses combined training.
 
 ## Installation
 
@@ -183,7 +183,7 @@ Setup B (ISOT + WELFake) is the served model: it is saved to `ml_models/distilbe
 cd backend && python -m pytest                       # 114 tests; temporary SQLite DB, no PostgreSQL needed
 cd backend && python -m pytest tests/test_ml.py      # one file
 cd backend && python -m pytest -k history            # tests whose name contains "history"
-cd frontend && npm test                              # 65 tests, Vitest + Testing Library (jsdom)
+cd frontend && npm test                              # 66 tests, Vitest + Testing Library (jsdom)
 cd frontend && npx vitest run src/pages/History.test.jsx
 cd frontend && npm run lint
 ```
