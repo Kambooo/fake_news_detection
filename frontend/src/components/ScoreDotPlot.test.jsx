@@ -26,6 +26,15 @@ describe("ScoreDotPlot", () => {
     expect(screen.getByText("lower is better")).toBeInTheDocument();
   });
 
+  it("draws interval lines and names them for screen readers", () => {
+    const withInterval = [{ ...rows[0], low: 0.9, high: 0.97 }, rows[1]];
+    render(<ScoreDotPlot title="Accuracy" rows={withInterval} format={pct} />);
+    expect(screen.getAllByTestId("interval")).toHaveLength(1);
+    expect(screen.getByText("95% confidence interval: 90.0% to 97.0%")).toBeInTheDocument();
+    // the axis range includes the interval, not only the dots
+    expect(screen.getByText("100.0%")).toBeInTheDocument();
+  });
+
   it("renders nothing without values", () => {
     const { container } = render(
       <ScoreDotPlot title="F1" rows={[{ key: "a", label: "A", value: null }]} format={pct} />,

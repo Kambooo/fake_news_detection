@@ -3,10 +3,24 @@ import { Link } from "react-router-dom";
 import API from "../api";
 import CrossDataset from "../components/CrossDataset";
 import ScoreDotPlot from "../components/ScoreDotPlot";
+import Significance from "../components/Significance";
 import { SkeletonCard } from "../components/Skeleton";
 import { apiErrorMessage, formatMetric, formatSeconds, MODEL_LABELS } from "../format";
 
 const TEST_SET_LABELS = { isot: "ISOT", external: "external" };
+
+/** 95% confidence interval under a score in the summary table. */
+function IntervalNote({ interval }) {
+  if (!interval) return null;
+  return (
+    // relative: keeps the absolutely positioned sr-only text inside the table's
+    // scroll container (otherwise it widens the page on phones)
+    <div className="relative whitespace-nowrap text-xs muted">
+      <span className="sr-only">95% confidence interval </span>
+      {(interval.low * 100).toFixed(1)}–{(interval.high * 100).toFixed(1)}
+    </div>
+  );
+}
 
 function ConfusionMatrix({ matrix }) {
   // rows = true [REAL, FAKE], columns = predicted [REAL, FAKE]
@@ -102,12 +116,22 @@ function Models() {
   const dataset = data.dataset;
   const sample = trained[0]?.metrics;
   const testSets = Object.entries(sample?.by_test_set ?? {});
-  const rowsFor = (pick) =>
-    trained.map(({ key, metrics }) => ({
-      key,
-      label: metrics.display_name ?? MODEL_LABELS[key] ?? key,
-      value: pick(metrics),
-    }));
+  const intervals = data.significance?.intervals ?? {};
+  // pickInterval(intervals of one model) -> { low, high } from significance.json
+  const rowsFor = (pick, pickInterval) =>
+    trained.map(({ key, metrics }) => {
+      const interval = pickInterval?.(intervals[key]);
+      return {
+        key,
+        label: metrics.display_name ?? MODEL_LABELS[key] ?? key,
+        value: pick(metrics),
+        low: interval?.low,
+        high: interval?.high,
+      };
+    });
+  const labels = Object.fromEntries(
+    data.models.map(({ key, metrics }) => [key, metrics?.display_name ?? MODEL_LABELS[key] ?? key]),
+  );
   const percent = (v) => formatMetric(v, 1);
   const gpuModels = trained.filter((m) => m.metrics.device && m.metrics.device !== "CPU");
   const best = trained.length
@@ -134,6 +158,8 @@ function Models() {
             , a {dataset.test_size * 100}% stratified split of each dataset (seed{" "}
             {dataset.random_state}). FAKE is the positive class for precision,
             recall and F1.
+            {data.significance &&
+              " The small ranges under accuracy and F1 are 95% confidence intervals."}
           </p>
 
           <div className="card mb-8 overflow-x-auto p-0">
@@ -169,10 +195,16 @@ function Models() {
                     </td>
                     {metrics ? (
                       <>
-                        <td className="p-4 text-center">{formatMetric(metrics.accuracy)}</td>
+                        <td className="p-4 text-center">
+                          {formatMetric(metrics.accuracy)}
+                          <IntervalNote interval={intervals[key]?.combined?.accuracy} />
+                        </td>
                         <td className="p-4 text-center">{formatMetric(metrics.precision)}</td>
                         <td className="p-4 text-center">{formatMetric(metrics.recall)}</td>
-                        <td className="p-4 text-center">{formatMetric(metrics.f1)}</td>
+                        <td className="p-4 text-center">
+                          {formatMetric(metrics.f1)}
+                          <IntervalNote interval={intervals[key]?.combined?.f1} />
+                        </td>
                         {testSets.length > 1 &&
                           testSets.map(([name]) => (
                             <td key={name} className="p-4 text-center muted">
@@ -210,11 +242,21 @@ function Models() {
           <p className="mb-4 text-sm muted">
             Same test articles for every model. The score axes are zoomed in to the range shown
             under each plot, so small gaps look wider than they would on a 0–100% scale.
+            {data.significance &&
+              " On the accuracy and F1 plots, the lines through the dots are 95% confidence intervals; most are narrower than the dots (the table above lists them)."}
           </p>
           <div className="mb-8 grid gap-6 md:grid-cols-2">
             <div className="card space-y-6">
-              <ScoreDotPlot title="Accuracy" rows={rowsFor((m) => m.accuracy)} format={percent} />
-              <ScoreDotPlot title="F1 score (FAKE)" rows={rowsFor((m) => m.f1)} format={percent} />
+              <ScoreDotPlot
+                title="Accuracy"
+                rows={rowsFor((m) => m.accuracy, (i) => i?.combined?.accuracy)}
+                format={percent}
+              />
+              <ScoreDotPlot
+                title="F1 score (FAKE)"
+                rows={rowsFor((m) => m.f1, (i) => i?.combined?.f1)}
+                format={percent}
+              />
             </div>
             <div className="card space-y-6">
               <ScoreDotPlot
@@ -235,7 +277,7 @@ function Models() {
                 <div key={name} className="card">
                   <ScoreDotPlot
                     title={`F1 on the ${TEST_SET_LABELS[name]} test split`}
-                    rows={rowsFor((m) => m.by_test_set?.[name]?.f1)}
+                    rows={rowsFor((m) => m.by_test_set?.[name]?.f1, (i) => i?.[name]?.f1)}
                     format={percent}
                   />
                 </div>
@@ -259,6 +301,11 @@ function Models() {
                 </p>
               )}
             </div>
+          </div>
+
+          <h2 className="mb-4 text-2xl font-bold">How certain are these numbers?</h2>
+          <div className="mb-8">
+            <Significance data={data.significance} labels={labels} />
           </div>
 
           <h2 className="text-2xl font-bold mb-4">Confusion matrices</h2>
