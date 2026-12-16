@@ -56,6 +56,7 @@ describe("Explainability page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Explain" }));
 
     expect(API.post).toHaveBeenCalledWith("/explain", { text: ARTICLE, model: "logistic", top_n: 10 });
+    expect(await screen.findByText("P(unreliable-source style)", { exact: false })).toHaveTextContent("90.0%");
     const marked = await screen.findAllByTitle("Pushed towards FAKE");
     expect(marked.map((m) => m.textContent)).toEqual(["WATCH", "video"]);
   });

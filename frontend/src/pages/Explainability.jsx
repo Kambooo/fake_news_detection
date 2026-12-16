@@ -7,7 +7,7 @@ import ModelSelect from "../components/ModelSelect";
 import { SkeletonCard } from "../components/Skeleton";
 import TermList from "../components/TermList";
 import Verdict from "../components/Verdict";
-import { apiErrorMessage, formatMs, formatProbability, MODEL_LABELS } from "../format";
+import { apiErrorMessage, formatMs, formatProbability, MODEL_LABELS, STYLE_SCORE_LABEL } from "../format";
 
 const TOP_TERMS = 15;
 
@@ -70,7 +70,8 @@ function ArticleExplainer() {
             <span className="text-sm muted">{MODEL_LABELS[result.model] ?? result.model} says</span>
             <Verdict value={result.prediction} size="lg" />
             <span className="text-sm">
-              Confidence <strong className="tabular-nums">{formatProbability(result.confidence)}</strong>
+              {STYLE_SCORE_LABEL}{" "}
+              <strong className="tabular-nums">{formatProbability(result.fake_probability)}</strong>
             </span>
             <span className="text-sm muted">{formatMs(result.processing_ms)}</span>
           </div>

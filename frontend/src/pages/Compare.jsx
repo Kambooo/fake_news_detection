@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import API from "../api";
+import ProbabilityTrack from "../components/ProbabilityTrack";
 import { Skeleton } from "../components/Skeleton";
 import Verdict from "../components/Verdict";
-import { apiErrorMessage, formatMs, formatProbability, MODEL_LABELS } from "../format";
+import { apiErrorMessage, formatMs, formatProbability, MODEL_LABELS, STYLE_SCORE_LABEL } from "../format";
 
 const AGREEMENT_TEXT = {
   unanimous: (r) => `All ${r.results.length} models agree: ${r.consensus}`,
@@ -18,20 +19,6 @@ const AGREEMENT_STYLE = {
   majority: "bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200",
   split: "bg-red-50 border-red-300 text-red-800 dark:bg-red-950/40 dark:border-red-800 dark:text-red-200",
 };
-
-/** P(FAKE) on a 0-100% track with the 50% decision threshold marked. */
-function ProbabilityTrack({ value }) {
-  return (
-    <div className="relative h-5 min-w-40" aria-hidden="true">
-      <div className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full bg-gradient-to-r from-real/40 to-fake/40" />
-      <div className="absolute inset-y-0 left-1/2 w-px bg-ink-2" />
-      <div
-        className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink ring-2 ring-surface"
-        style={{ left: `${value * 100}%` }}
-      />
-    </div>
-  );
-}
 
 function Compare() {
   const [text, setText] = useState("");
@@ -94,7 +81,7 @@ function Compare() {
           <div className={`mt-6 rounded-xl border p-4 text-lg font-semibold ${AGREEMENT_STYLE[result.agreement]}`}>
             {AGREEMENT_TEXT[result.agreement](result)}
             <span className="mt-1 block text-sm font-normal">
-              Average probability of FAKE across models: {formatProbability(result.mean_fake_probability)}
+              Average {STYLE_SCORE_LABEL} across models: {formatProbability(result.mean_fake_probability)}
             </span>
           </div>
 
@@ -104,9 +91,8 @@ function Compare() {
                 <tr>
                   <th className="p-3">Model</th>
                   <th className="p-3">Prediction</th>
-                  <th className="p-3 text-right">Confidence</th>
                   <th className="p-3">
-                    P(FAKE) <span className="font-normal">(line = 50% threshold)</span>
+                    {STYLE_SCORE_LABEL} <span className="font-normal">(line = 50% threshold)</span>
                   </th>
                   <th className="p-3 text-right">Processing time</th>
                 </tr>
@@ -118,7 +104,6 @@ function Compare() {
                     <td className="p-3">
                       <Verdict value={r.prediction} />
                     </td>
-                    <td className="p-3 text-right tabular-nums">{formatProbability(r.confidence)}</td>
                     <td className="p-3">
                       <div className="flex items-center gap-3">
                         <ProbabilityTrack value={r.fake_probability} />
@@ -135,10 +120,10 @@ function Compare() {
           </div>
 
           <p className="mt-3 text-sm muted">
-            Confidence is each model&apos;s probability for its own verdict: how strongly the
-            wording resembles FAKE or REAL articles in the training data, whose labels come from
-            the publishing site. It is not the chance that the claims are false or true, and a
-            confident model can still be wrong.
+            {STYLE_SCORE_LABEL} is each model&apos;s probability of FAKE: how strongly the wording
+            resembles the articles from unreliable sites in the training data, whose labels come
+            from the publishing site. Above 50% the model says FAKE. It is not the chance that the
+            claims are false, and a model far from the line can still be wrong.
           </p>
 
           {result.unavailable_models.length > 0 && (

@@ -33,6 +33,11 @@ describe("History page", () => {
     expect(lastParams()).toEqual({ page: 1, page_size: 20, sort: "newest" });
     expect(within(screen.getByRole("table")).getByText("Comparison")).toBeInTheDocument();
     expect(screen.getByText("Showing 1–2 of 2")).toBeInTheDocument();
+    // rows keep the verdict's confidence (0.9); the table shows P(FAKE) under its own name
+    expect(screen.getByRole("columnheader", { name: "P(unreliable-source style)" })).toBeInTheDocument();
+    const [, real, fake] = screen.getAllByRole("row");
+    expect(real).toHaveTextContent("10.0%");
+    expect(fake).toHaveTextContent("90.0%");
   });
 
   it("sends filters, sort and debounced search to the API", async () => {

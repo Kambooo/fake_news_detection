@@ -5,7 +5,15 @@ import API from "../api";
 import { ConfirmDialog, Modal } from "../components/Modal";
 import { Skeleton } from "../components/Skeleton";
 import Verdict from "../components/Verdict";
-import { apiErrorMessage, formatDateTime, formatMs, formatProbability, MODEL_LABELS } from "../format";
+import {
+  apiErrorMessage,
+  formatDateTime,
+  formatMs,
+  formatProbability,
+  MODEL_LABELS,
+  STYLE_SCORE_LABEL,
+  styleProbability,
+} from "../format";
 import { useToast } from "../toast/ToastContext";
 
 const PAGE_SIZES = [10, 20, 50, 100];
@@ -79,8 +87,8 @@ function DetailModal({ id, onClose, onDelete }) {
               </dd>
             </div>
             <div>
-              <dt className="text-sm muted">Confidence</dt>
-              <dd className="mt-1 font-semibold tabular-nums">{formatProbability(item.confidence)}</dd>
+              <dt className="text-sm muted">{STYLE_SCORE_LABEL}</dt>
+              <dd className="mt-1 font-semibold tabular-nums">{formatProbability(styleProbability(item))}</dd>
             </div>
             <div>
               <dt className="text-sm muted">Model</dt>
@@ -296,7 +304,7 @@ function History() {
                   <th className="p-3">Verdict</th>
                   <th className="p-3">Model</th>
                   <th className="p-3">Source</th>
-                  <th className="p-3 text-right">Confidence</th>
+                  <th className="p-3 text-right">{STYLE_SCORE_LABEL}</th>
                   <th className="p-3 text-right">Time</th>
                   <th className="p-3">Date</th>
                   <th className="p-3">
@@ -325,7 +333,7 @@ function History() {
                     <td className="whitespace-nowrap p-3">
                       <SourceBadge source={item.source} />
                     </td>
-                    <td className="p-3 text-right tabular-nums">{formatProbability(item.confidence)}</td>
+                    <td className="p-3 text-right tabular-nums">{formatProbability(styleProbability(item))}</td>
                     <td className="whitespace-nowrap p-3 text-right tabular-nums muted">
                       {formatMs(item.processing_ms)}
                     </td>
