@@ -134,6 +134,13 @@ function Compare() {
             </table>
           </div>
 
+          <p className="mt-3 text-sm muted">
+            Confidence is each model&apos;s probability for its own verdict: how strongly the
+            wording resembles FAKE or REAL articles in the training data, whose labels come from
+            the publishing site. It is not the chance that the claims are false or true, and a
+            confident model can still be wrong.
+          </p>
+
           {result.unavailable_models.length > 0 && (
             <p className="mt-4 text-sm muted">
               Not loaded: {result.unavailable_models.map((m) => MODEL_LABELS[m] ?? m).join(", ")}
@@ -144,12 +151,18 @@ function Compare() {
             <summary className="cursor-pointer font-semibold">Why can models disagree?</summary>
             <div className="mt-3 space-y-2 text-sm leading-relaxed">
               <p>
-                All models see the same TF-IDF word features, but they combine them differently.
-                Logistic Regression and the linear SVM add up a weight per word; the SVM is trained
-                to maximise the margin between the classes rather than the likelihood. Naive Bayes
-                also adds up per-word weights, but assumes words are independent of each other.
-                The Random Forest votes over 200 decision trees, each built from word thresholds,
-                so it can react to combinations of words the linear models cannot.
+                The four TF-IDF models see the same word features, but they combine them
+                differently. Logistic Regression and the linear SVM add up a weight per word; the
+                SVM is trained to maximise the margin between the classes rather than the
+                likelihood. Naive Bayes also adds up per-word weights, but assumes words are
+                independent of each other. The Random Forest votes over 200 decision trees, each
+                built from word thresholds, so it can react to combinations of words the linear
+                models cannot.
+              </p>
+              <p>
+                DistilBERT does not use these word features. It reads the text itself, including
+                word order, punctuation and capital letters, but only the first 256 tokens (word
+                pieces), so it does not see the rest of a long article.
               </p>
               <p>
                 Articles near the 50% line, or unlike the training data (other topics, years or
