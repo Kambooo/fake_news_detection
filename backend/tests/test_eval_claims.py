@@ -1,0 +1,194 @@
+"""The claim-check evaluation's helpers (train/eval_claims.py): its synthetic
+sets, summaries, review sample and CSV, without models or network."""
+
+import csv
+import json
+import math
+
+import pandas as pd
+import pytest
+
+from app.services.claims.extract import extract_claims
+from train import eval_claims as ev
+
+S, C, N = ev.SUPPORTED, ev.CONTRADICTED, ev.NOT_ENOUGH_EVIDENCE
+
+
+def test_sanity_set_has_20_pairs_of_a_true_and_a_false_claim():
+    claims = ev.SANITY_CLAIMS
+    assert len(claims) == 40
+    assert len({c["id"] for c in claims}) == 40
+    pairs = {}
+    for c in claims:
+        pairs.setdefault(c["pair"], []).append(c)
+    assert len(pairs) == 20
+    for members in pairs.values():
+        assert sorted(m["expected"] for m in members) == [C, S]
+        assert len({m["kind"] for m in members}) == 1
+    kinds = [members[0]["kind"] for members in pairs.values()]
+    assert kinds.count("true_false") == 14
+    assert kinds.count("negation") == 6
+
+
+def test_real_fact_articles_differ_only_in_the_key_claim_which_is_extracted():
+    by_pair = {}
+    for case in ev.REAL_FACT_CASES:
+        by_pair.setdefault(case["pair"], {})[case["version"]] = case
+    assert len(by_pair) == 3
+    for pair in by_pair.values():
+        true, false = pair["true"], pair["false"]
+        assert (true["expected"], false["expected"]) == (S, C)
+        assert true["text"].replace(true["key_claim"], "KEY") == false["text"].replace(false["key_claim"], "KEY")
+        for case in (true, false):
+            claims = extract_claims(case["text"]).claims
+            result = {"claims": [{"checked": c.checked, "verdict": S} for c in claims]}
+            assert ev.key_claim_verdict(case, result) == S
+
+
+def row(pair, expected, verdict, kind="true_false", topic="capital", conflict=False):
+    return {"pair": pair, "expected": expected, "verdict": verdict, "kind": kind,
+            "topic": topic, "conflict": conflict}
+
+
+def test_sanity_summary_counts_misses_and_wrong_verdicts_apart():
+    rows = [
+        row("P1", S, S), row("P1", C, C),  # both right, opposite verdicts
+        row("P2", S, N), row("P2", C, C),  # a miss
+        row("P3", S, C, kind="negation", topic="science"), row("P3", C, C, kind="negation", topic="science"),
+    ]
+    summary = ev.summarize_sanity(rows)
+    assert summary["n"] == 6
+    assert summary["correct"] == 4
+    assert summary["accuracy"] == round(4 / 6, 4)
+    assert summary["decided"] == 5
+    assert summary["wrong"] == 1
+    assert summary["accuracy_when_decided"] == 0.8
+    assert summary["confusion"][S] == {S: 1, C: 1, N: 1}
+    assert summary["pairs"] == {"n": 3, "both_correct": 1, "opposite_verdicts": 1}
+    assert summary["by_kind"]["negation"] == {"n": 2, "correct": 1, "wrong": 1}
+
+
+def claim(verdict, conflict=False):
+    return {"verdict": verdict, "conflict": conflict}
+
+
+def test_news_summary_shares_and_time_limit():
+    articles = [
+        {"dataset": "ISOT", "label": "FAKE", "claims": [claim(S), claim(N), claim(N, conflict=True)],
+         "claims_checked": 3, "claims_found": 5, "sentences": 9, "requests": 6, "ms_first": 120_000,
+         "ms_cached": 1500, "cached_verdicts_differ": False, "warnings": ["w"]},
+        {"dataset": "WELFake", "label": "REAL", "claims": [], "claims_checked": 0, "claims_found": 0,
+         "sentences": 2, "requests": 0, "ms_first": 30, "ms_cached": 20,
+         "cached_verdicts_differ": False, "warnings": []},
+    ]
+    summary = ev.summarize_news(articles, served_budget_s=90)
+    overall = summary["overall"]
+    assert (overall["claims"], overall["supported"], overall["not_enough_evidence"]) == (3, 1, 2)
+    assert overall["conflicts"] == 1
+    assert overall["share_supported"] == round(1 / 3, 4)
+    assert overall["articles_with_a_decided_claim"] == 1
+    assert summary["by_label"]["REAL"]["claims"] == 0
+    assert summary["by_label"]["REAL"]["share_supported"] is None
+    assert set(summary["by_dataset_and_label"]) == {"ISOT FAKE", "WELFake REAL"}
+    assert summary["articles_without_claims"] == 1
+    assert summary["articles_with_more_check_worthy_than_checked"] == 1
+    assert summary["articles_over_served_budget"] == 1
+    assert summary["seconds_first_pass"]["max"] == 120.0
+    assert summary["articles_with_warnings"] == 1
+
+
+def decided(verdict, i):
+    return {"verdict": verdict, "claim": f"{verdict} {i}"}
+
+
+def test_review_sample_is_balanced_deterministic_and_fills_from_the_larger_side():
+    pool = [decided(S, i) for i in range(40)] + [decided(C, i) for i in range(10)]
+    picked = ev.pick_review(pool, size=50)
+    assert len(picked) == 50
+    assert sum(p["verdict"] == C for p in picked) == 10
+    assert picked == ev.pick_review(pool, size=50)
+    even = [decided(S, i) for i in range(30)] + [decided(C, i) for i in range(30)]
+    assert sum(p["verdict"] == S for p in ev.pick_review(even, size=50)) == 25
+    assert len(ev.pick_review(pool[:3], size=50)) == 3
+
+
+def test_review_csv_round_trip_and_summary(tmp_path):
+    rows = [
+        {"verdict": S, "claim": "Ottawa is the capital of Canada; really", "evidence_text": "line one\nline two"},
+        {"verdict": C, "claim": "Claim two"},
+        {"verdict": C, "claim": "Claim three"},
+        {"verdict": C, "claim": "Claim four"},
+    ]
+    path = tmp_path / "review.csv"
+    ev.write_review_csv(rows, path)
+    assert path.read_bytes().startswith(b"\xef\xbb\xbf")  # BOM for Excel
+    read = ev.read_review_csv(path)
+    assert [r["review_id"] for r in read] == ["R01", "R02", "R03", "R04"]
+    assert read[0]["claim"] == rows[0]["claim"]
+    assert read[0]["evidence_text"] == "line one\nline two"
+
+    marks = [("correct", ""), ("Wrong", "yes"), ("wrong", "no"), ("", "")]
+    for r, (mark, mismatch) in zip(read, marks):
+        r["mark"], r["time_mismatch"] = mark, mismatch
+    # as if saved again by a spreadsheet that uses commas
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=ev.REVIEW_COLUMNS)
+        writer.writeheader()
+        writer.writerows(read)
+    summary = ev.summarize_review(ev.read_review_csv(path))
+    assert (summary["rows"], summary["marked"]) == (4, 3)
+    assert summary["overall"] == {"marked": 3, "correct": 1, "wrong": 2, "irrelevant": 0,
+                                  "share_correct": round(1 / 3, 4)}
+    assert summary["by_verdict"][S]["share_correct"] == 1.0
+    assert summary["wrong_contradicted"] == 2
+    assert summary["wrong_contradicted_from_time_mismatch"] == 1
+
+    read[3]["mark"] = "maybe"
+    with pytest.raises(ValueError, match="R04"):
+        ev.summarize_review(read)
+
+
+def test_update_section_keeps_the_other_sections(tmp_path):
+    path = tmp_path / "eval.json"
+    ev.update_section("sanity", {"n": 40}, path=path)
+    ev.update_section("news", {"n": 100}, path=path)
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert report["sanity"] == {"n": 40}
+    assert report["news"] == {"n": 100}
+    assert report["fever"] is None
+    assert "note" in report
+    with pytest.raises(ValueError):
+        ev.update_section("other", {}, path=path)
+
+
+def test_find_raw_text_matches_title_and_cleaned_text():
+    raw = pd.DataFrame({
+        "title": ["Same title", "Same title", math.nan],
+        "text": ["First VERSION", "Second Version", "No Title Here"],
+    })
+    clean = str.lower
+    assert ev.find_raw_text(raw, "Same title", "second version", clean) == "Second Version"
+    assert ev.find_raw_text(raw, math.nan, "no title here", clean) == "No Title Here"
+    with pytest.raises(LookupError):
+        ev.find_raw_text(raw, "Same title", "third version", clean)
+
+
+def test_counting_cache_counts_stored_answers(tmp_path):
+    cache = ev.CountingCache(tmp_path, max_age_days=1)
+    cache.set("a", {"x": 1})
+    cache.set("b", {"x": 2})
+    assert cache.stored == 2
+    assert cache.get("a") == {"x": 1}
+
+
+def evidence(similarity, decisive=False):
+    return {"source": "wikipedia", "title": f"T{similarity}", "url": "u", "text": "x" * 500,
+            "similarity": similarity, "entailment": 0.1, "contradiction": 0.2, "relevant": True,
+            "decisive": decisive, "rating": None}
+
+
+def test_evidence_summary_prefers_decisive_items_and_truncates():
+    items = [evidence(0.9), evidence(0.6, decisive=True), evidence(0.5)]
+    assert [e["title"] for e in ev.evidence_summary(items)] == ["T0.6"]
+    assert [e["title"] for e in ev.evidence_summary(items[::2])] == ["T0.9"]
+    assert len(ev.evidence_summary(items, text_chars=100)[0]["text"]) == 100
