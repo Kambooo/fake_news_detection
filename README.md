@@ -6,6 +6,8 @@ A web application that classifies English news articles as **FAKE** or **REAL** 
 
 > The models learn the **writing style** of their training data, not facts. A prediction is a statistical signal, not a fact check.
 
+An optional **claim check** is a second, separate signal: it picks the factual claims of an article, looks for evidence on Wikipedia (and in published fact-checks, if a Google Fact Check Tools key is set) and lets a natural language inference model judge each claim SUPPORTED, CONTRADICTED or NOT ENOUGH EVIDENCE. It is never combined with the style models into one score. It is available through the API (`POST /verify-claims`).
+
 - **Backend:** FastAPI, SQLAlchemy 2, PostgreSQL, scikit-learn; optionally PyTorch + Hugging Face Transformers (`backend/`)
 - **Frontend:** React 19, Vite, Tailwind CSS v4, Recharts (`frontend/`)
 - **Documentation:** [thesis documentation](docs/THESIS_ARCHITECTURE.md) (requirements, architecture, method, results, limitations), [API reference](docs/API.md), [user manual](docs/USER_MANUAL.md)
@@ -145,12 +147,16 @@ sudo apt install python3.13 python3.13-venv postgresql-17 nodejs git
 | `DATABASE_URL` | PostgreSQL connection with the psycopg 3 driver, e.g. `postgresql://postgres:PASSWORD@localhost:5432/fake_news_db` |
 | `CORS_ORIGINS` | Comma-separated frontend origins allowed to call the API |
 | `LOG_LEVEL` | `DEBUG`, `INFO` (default), `WARNING` or `ERROR` |
+| `CLAIM_CHECK_USER_AGENT` | Optional claim check: the User-Agent sent to Wikipedia. Add contact details (an e-mail address or URL), e.g. `ClaimCheck/0.1 (https://example.org; me@example.org)`: Wikimedia allows 200 requests per minute with them and 10 without, which makes a check several times slower |
+| `FACTCHECK_API_KEY` | Optional claim check: a Google Fact Check Tools API key; without it only Wikipedia is searched |
+| `CLAIM_CHECK_ENABLED` | `0` switches the claim check off (the tests do this) |
+| `CLAIM_*` | Further claim-check settings, with their defaults in `backend/app/services/claims/config.py`: `CLAIM_NLI_DIR` (`nli`), `CLAIM_DEVICE` (`auto`, `cpu` or `cuda`), `CLAIM_CHECK_BUDGET_S` (90 s per article), `CLAIM_MAX_CLAIMS` (8), `CLAIM_TOP_PASSAGES` (5), `CLAIM_RETRIEVAL_TIMEOUT_S` (10), `CLAIM_CACHE_MAX_AGE_DAYS` (30) and the thresholds `CLAIM_T_SUPPORT`, `CLAIM_T_CONTRADICT`, `CLAIM_T_RELEVANCE` (0.5, 0.7, 0.5) |
 
 The database tables are created and updated by Alembic migrations, which the API applies at startup (or run `alembic upgrade head` in `backend/`). On first start the backend downloads the NLTK English stopword list, which needs internet access once. The frontend calls `http://127.0.0.1:8000` unless `VITE_API_URL` is set.
 
 ### Checking the installation
 
-- http://127.0.0.1:8000/health lists the loaded models; the four TF-IDF models should be there. `model_errors` lists `distilbert` unless it is installed (see below).
+- http://127.0.0.1:8000/health lists the loaded models; the four TF-IDF models should be there. `model_errors` lists `distilbert` unless it is installed (see below). `claim_check` says whether the optional claim check is available and, if not, why.
 - Open http://localhost:5173, paste an article on the Analyze page and click **Analyze article**. The result should appear and the History page should list it.
 
 ## Development
@@ -180,10 +186,45 @@ python -m train.train_distilbert --setups B A C   # ~1.5 h on a GTX 1660; B alon
 
 Setup B (ISOT + WELFake) is the served model: it is saved to `ml_models/distilbert/` and added to `metrics.json`. Setups A and C only add DistilBERT's rows to `cross_dataset.json`. `--limit 2000` runs a short trial that saves nothing, and `--fp16` enables mixed precision (faster only on GPUs with tensor cores; 4.7 times slower on a GTX 1660). Restart the API afterwards; it then serves DistilBERT on the GPU if CUDA is available, otherwise on the CPU (about 54 ms per article). The frontend shows models the API has not loaded as "(not available)".
 
+### Optional: claim check
+
+The claim check (`POST /verify-claims`) picks the factual sentences of an article, searches Wikipedia for evidence and lets a natural language inference (NLI) model judge each claim SUPPORTED, CONTRADICTED or NOT ENOUGH EVIDENCE. Nothing is trained. It needs PyTorch and transformers (as for DistilBERT), two pretrained models and NLTK's sentence data; the download script pins each model to a fixed revision:
+
+```bash
+cd backend
+pip install -r requirements-dl.txt           # if not done for DistilBERT (for the CUDA build of torch, see above)
+python -m data.download_claim_models         # NLI model (378 MB), sentence embedder (91 MB) and NLTK punkt_tab
+python -m data.download_claim_models --xsmall    # optional: also the small NLI model (292 MB), for comparison
+```
+
+| Model | Licence | Trained on | Used for |
+|---|---|---|---|
+| [`MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli`](https://huggingface.co/MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli) | MIT | MultiNLI, FEVER-NLI, ANLI | Judging claim and evidence (`ml_models/nli/`) |
+| [`sentence-transformers/all-MiniLM-L6-v2`](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | Apache 2.0 | Over 1 billion sentence pairs | Ranking passages by similarity (`ml_models/embedder/`) |
+| [`cross-encoder/nli-deberta-v3-xsmall`](https://huggingface.co/cross-encoder/nli-deberta-v3-xsmall) | Apache 2.0 | SNLI, MultiNLI | Optional smaller NLI model (`ml_models/nli_xsmall/`; serve it with `CLAIM_NLI_DIR=nli_xsmall`) |
+
+Restart the API afterwards; `/health` then shows `"claim_check": {"available": true, …}`. The models are not in the repository or the Docker image, so the Docker stack runs without the claim check (like DistilBERT), and CI tests it with stand-ins for the models and Wikipedia.
+
+**What leaves the computer.** Each check sends search terms taken from the claims (names, a year or keywords) to Wikipedia, and, if `FACTCHECK_API_KEY` is set, the claims themselves to Google Fact Check Tools. The app runs a check only when the user asks for one. Answers are cached in `backend/data/cache/` (git-ignored) for 30 days, and older cached answers stand in when Wikipedia cannot be reached.
+
+**Speed.** Wikimedia allows 10 requests a minute from clients without contact details in the `User-Agent` and 200 with them, and each claim needs 2. Set `CLAIM_CHECK_USER_AGENT` (see Configuration) to check new articles quickly. Measured on 3 articles with 8 claims each (`python -m train.claim_timing`, `ml_models/claim_timing.json`):
+
+| Setting | Mean per article | Slowest |
+|---|---|---|
+| First check, 10 requests a minute (no contact details), GTX 1660 | 97 s | 104 s |
+| Cached evidence, DeBERTa-v3-base, GTX 1660 | 1.4 s | 1.6 s |
+| Cached evidence, DeBERTa-v3-base, CPU | 7.3 s | 8.2 s |
+| Cached evidence, DeBERTa-v3-xsmall, GTX 1660 | 0.9 s | 1.1 s |
+| Cached evidence, DeBERTa-v3-xsmall, CPU | 4.7 s | 5.7 s |
+
+A check stops after 90 s; the claims left are marked as not checked, and checking the article again continues from the cache.
+
+**What a verdict means.** A verdict points to evidence; it is not a fact-check. The thresholds are defaults that have not been evaluated on labelled claims yet. The NLI model can misread a passage, and [docs/API.md](docs/API.md#post-verify-claims) shows a real wrong CONTRADICTED for a true claim. Most claims in news articles get NOT ENOUGH EVIDENCE because Wikipedia does not cover them: 22 of the 24 claims in the timing articles.
+
 ## Tests
 
 ```bash
-cd backend && python -m pytest                       # 154 tests; temporary SQLite DB, no PostgreSQL needed
+cd backend && python -m pytest                       # 249 tests; temporary SQLite DB, no PostgreSQL needed
 cd backend && python -m pytest tests/test_ml.py      # one file
 cd backend && python -m pytest -k history            # tests whose name contains "history"
 cd frontend && npm test                              # 74 tests, Vitest + Testing Library (jsdom)
@@ -200,6 +241,11 @@ cd frontend && npm run lint
 | Backend | `tests/test_migrations.py` | Fresh and pre-migration databases upgrade (and downgrade) correctly, keeping existing rows |
 | Backend | `tests/test_reliability.py` | Database failures give 503 and other errors 500 without leaking details; sessions are rolled back and closed; logs exclude query strings; API docs are served |
 | Backend | `tests/test_significance.py` | Bootstrap resampling, McNemar p-values, Holm correction, calibration error and title matching against hand-computed values; the report's checks against `metrics.json` |
+| Backend | `tests/test_claims_extract.py` | Claim extraction: kept and skipped sentences with their reasons, character offsets into the original text, reported speech, "told Reuters" keeps its words, the limit of 8 claims |
+| Backend | `tests/test_claims_retrieve.py` | Evidence retrieval with mocked HTTP (no network): Wikipedia search and pages, passage splitting and ranking, rate-limit pacing and the retry after HTTP 429, timeouts, the cache and its stale fallback, Fact Check results, a missing key, a key never shown in warnings |
+| Backend | `tests/test_claims_verify.py` | The decision rule with a fake NLI model: thresholds, the relevance gate, conflicts, fact-check ratings in the valid direction only, the time limit, failing sources, no overall verdict |
+| Backend | `tests/test_claims_api.py` | `/verify-claims` with fakes (result saved, listed, fetched, deleted), `503`, `504` and `422`, the `claim_check` key in `/health` |
+| Backend | `tests/test_claims_models.py` | The downloaded models: label order read from the config, "safe" / "not safe" against one passage give opposite stances, the embedder ranks the relevant passage first (skipped unless the models are installed) |
 | Frontend | `src/App.test.jsx` | Sidebar navigation to every page |
 | Frontend | `src/pages/*.test.jsx` | Predict workflow and error messages, Compare, History (filters, search, paging, detail dialog, confirmed delete), Dashboard, Analytics filters, Explainability, Model performance (confidence intervals, McNemar table, calibration) |
 | Frontend | `src/components/*.test.jsx`, `src/toast/*.test.jsx` | Confirmation dialog (focus, Escape, focus trap), notifications, dot plot, highlighting, explanation, chart table view, theme |
@@ -221,7 +267,10 @@ GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and 
 | DELETE | `/history` | Delete all saved predictions |
 | GET | `/stats`, `/model-stats` | Totals and counts per model |
 | GET | `/analytics?start=&end=&model=&source=` | Daily counts, per-model breakdown, confidence bands |
-| GET | `/health` | Loaded models and load errors |
+| POST | `/verify-claims` | `{text}` → a verdict per claim with its evidence (optional claim check; asks Wikipedia); saved to `claim_checks` |
+| GET | `/claim-checks?page=&page_size=` | Saved claim checks |
+| GET, DELETE | `/claim-checks/{id}` | One saved claim check; delete it |
+| GET | `/health` | Loaded models, load errors and the claim check's status |
 
 Request and response examples: [docs/API.md](docs/API.md). `model` is one of `logistic`, `svm`, `random_forest`, `naive_bayes`, `distilbert` (503 if it is not installed). Article text must be 20–50,000 characters.
 

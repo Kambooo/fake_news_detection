@@ -162,6 +162,55 @@ really better than logistic regression's 0.928?). Uses the saved models only.
 
 ## Phase 2. Claim-checking backend (highest priority)
 
+Done on 16 December 2026 (branch `feature/claims-backend`, stacked on `feature/statistics`;
+decided while you were away, so the points marked *to confirm* need your OK). Choices that
+affect numbers:
+
+- **Sentences:** NLTK Punkt (`punkt_tab`), not spaCy: it is already a dependency and gives
+  character offsets. Reported speech ("X said that Y", "Y, X said", "Y, according to X"):
+  only Y is checked, because the attribution cannot be checked on Wikipedia; Y needs at
+  least 4 words. Claims are ranked by the number of signal kinds (name, number, date), then
+  by position.
+- **Retrieval:** one `generator=search` request returns the introductions of the top 3
+  pages, and the best page is read in full up to "See also"/"References"; passages of 3
+  sentences, at most 40 per page by keyword overlap, the top 5 by MiniLM cosine similarity.
+  Wikimedia now limits clients without contact details in the `User-Agent` to 10 requests
+  a minute (200 with them); the first live runs failed with HTTP 429. Requests are paced
+  (6.5 s apart, 0.35 s with contact details) and retried once after `Retry-After`.
+- **`T_RELEVANCE` = 0.5** from 12 hand-checked claims (a scratch probe, not a test set):
+  decisive passages had similarity ≥ 0.59, an unrelated page 0.41–0.48. Passages from the
+  right page about something else (0.61–0.74) pass the gate; in the probe they caused 4
+  conflicts (3 true claims with a spurious contradiction, 1 false claim with a spurious
+  support), each NOT_ENOUGH_EVIDENCE, and no wrong verdict. `T_SUPPORT` 0.5 and
+  `T_CONTRADICT` 0.7 as planned.
+- **Fact-check ratings:** documented in `docs/API.md`; a TRUE rating needs P(reviewed claim
+  entails ours) ≥ 0.5, a FALSE rating P(our claim entails the reviewed one) ≥ 0.5.
+- **Downloads** (*to confirm*; licences checked): DeBERTa-v3-base-mnli-fever-anli (MIT,
+  378 MB), all-MiniLM-L6-v2 (Apache 2.0, 91 MB) and, for the timing comparison only,
+  nli-deberta-v3-xsmall (Apache 2.0, 292 MB). The served NLI model was trained on FEVER-NLI,
+  which is built from FEVER claims: Phase 4 must check which FEVER splits it saw.
+- **Time per article** (3 articles, 8 claims each, `ml_models/claim_timing.json`): the first
+  check at 10 requests a minute took 97 s on average (max 104 s); with cached evidence
+  DeBERTa-v3-base took 1.4 s on the GTX 1660 and 7.3 s on the CPU, xsmall 0.9 s and 4.7 s.
+  Verdicts over the 24 claims: base 1 SUPPORTED, 1 CONTRADICTED, 22 NOT_ENOUGH_EVIDENCE;
+  xsmall 0, 3, 21. Base stays the served model (FEVER in its training data).
+- **Time limit** 90 s per article: at 10 requests a minute an uncached article with 8 claims
+  can exceed it, and the last claims come back as not checked. Contact details in
+  `CLAIM_CHECK_USER_AGENT` avoid that (*to confirm*: whose contact details).
+- **Known failure** found while capturing `docs/API.md`: "The Eiffel Tower in Paris was
+  completed in 1889 for the World's Fair" came out CONTRADICTED (P = 0.94, from a passage
+  about the tower's planned dismantling; the xsmall model agrees). A compound claim whose
+  parts are in different passages cannot be supported by any single passage, but one
+  passage can contradict it. Candidates for Phase 4, to compare on the tuning split and
+  not adopted now: the top passages of a page joined into one premise, split compound
+  claims, a stricter `T_CONTRADICT`.
+- **API** (*to confirm*, rule 6): `/health` has a new `claim_check` key; new endpoints
+  `POST /verify-claims` (503 unavailable, 504 no source reachable), `GET /claim-checks`,
+  `GET`/`DELETE /claim-checks/{id}`; table `claim_checks` (migration `0003`), without a
+  link to predictions (nothing uses one yet).
+- **Tests:** 95 new backend tests (5 need the downloaded models); 249 in all, 248 passed and
+  1 skipped locally (the one that needs DistilBERT missing); CI runs 240.
+
 ### Package layout
 
 `backend/app/services/claims/`:
