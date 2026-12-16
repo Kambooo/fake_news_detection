@@ -22,11 +22,24 @@ def _columns(engine):
 NEW_COLUMNS = {"processing_ms", "source", "comparison_id"}
 
 
+CLAIM_CHECK_COLUMNS = {
+    "id", "created_at", "article", "results", "claims_checked", "supported",
+    "contradicted", "not_enough_evidence", "processing_ms", "nli_model",
+}
+
+
 def test_fresh_database_upgrades_and_downgrades(tmp_path):
     engine = sa.create_engine(f"sqlite:///{(tmp_path / 'fresh.db').as_posix()}")
     with engine.begin() as connection:
         command.upgrade(_config(connection), "head")
     assert NEW_COLUMNS <= _columns(engine)
+    claim_columns = {c["name"] for c in sa.inspect(engine).get_columns("claim_checks")}
+    assert claim_columns == CLAIM_CHECK_COLUMNS
+
+    with engine.begin() as connection:
+        command.downgrade(_config(connection), "0002")
+    assert not sa.inspect(engine).has_table("claim_checks")
+    assert sa.inspect(engine).has_table("predictions")
 
     with engine.begin() as connection:
         command.downgrade(_config(connection), "base")
