@@ -10,7 +10,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.config import CORS_ORIGINS, LOG_LEVEL
 from app.database.db import migrate_db
 from app.routes.analytics import router as analytics_router
+from app.routes.claims import router as claims_router
 from app.routes.prediction import router
+from app.services import claims
 from app.services.model_manager import LOAD_ERRORS, MODELS, TRANSFORMER_MODELS, load_models
 
 logging.basicConfig(
@@ -29,6 +31,12 @@ async def lifespan(app: FastAPI):
             logger.info("Optional model %s not loaded: %s", name, error)
         else:
             logger.error("Model %s failed to load: %s", name, error)
+    claims.load()
+    claim_check = claims.status()
+    if claim_check["available"]:
+        logger.info("Claim check loaded: %s", claim_check["nli_model"])
+    else:  # optional, like DistilBERT
+        logger.info("Claim check not loaded: %s", claim_check["reason"])
     try:
         migrate_db()
         logger.info("Database schema is up to date")
@@ -95,6 +103,7 @@ async def unhandled_error_handler(request: Request, exc: Exception):
 
 app.include_router(router)
 app.include_router(analytics_router)
+app.include_router(claims_router)
 
 
 @app.get("/", tags=["system"])
@@ -107,4 +116,6 @@ def health():
     return {
         "models_loaded": sorted(MODELS),
         "model_errors": LOAD_ERRORS,
+        # Under its own key: the claim check is not a classifier.
+        "claim_check": claims.status(),
     }

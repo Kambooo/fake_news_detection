@@ -10,6 +10,9 @@ from pathlib import Path
 _DB_DIR = tempfile.mkdtemp(prefix="fnd-tests-")
 os.environ["DATABASE_URL"] = f"sqlite:///{Path(_DB_DIR, 'test.db').as_posix()}"
 os.environ["CORS_ORIGINS"] = "http://localhost:5173"
+# Never load the NLI model for the shared app; tests that need the claim
+# check install fakes (tests/claim_fakes.py).
+os.environ["CLAIM_CHECK_ENABLED"] = "0"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
