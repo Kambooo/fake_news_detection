@@ -3,15 +3,26 @@
  * the axis does not start at zero: model scores sit close together, and a
  * truncated bar would exaggerate the differences. The axis range is printed.
  *
- * rows: [{ key, label, value }], higher = better unless lowerIsBetter.
+ * rows: [{ key, label, value, low?, high? }], higher = better unless
+ * lowerIsBetter. A row with low and high gets a line behind its dot for that
+ * interval (intervalLabel names it, e.g. a 95% confidence interval).
  */
-export default function ScoreDotPlot({ title, rows, format, lowerIsBetter = false, domain }) {
+export default function ScoreDotPlot({
+  title,
+  rows,
+  format,
+  lowerIsBetter = false,
+  domain,
+  intervalLabel = "95% confidence interval",
+}) {
   const values = rows.map((r) => r.value).filter((v) => v != null);
   if (values.length === 0) return null;
 
-  const [min, max] = domain ?? niceDomain(values);
-  const position = (v) => ((v - min) / (max - min)) * 100;
+  const extent = rows.flatMap((r) => [r.value, r.low, r.high]).filter((v) => v != null);
+  const [min, max] = domain ?? niceDomain(extent);
+  const position = (v) => ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100;
   const best = lowerIsBetter ? Math.min(...values) : Math.max(...values);
+  const hasInterval = (row) => row.value != null && row.low != null && row.high != null;
 
   return (
     <figure>
@@ -25,8 +36,27 @@ export default function ScoreDotPlot({ title, rows, format, lowerIsBetter = fals
             <span className="truncate muted" title={row.label}>
               {row.label}
             </span>
-            <span className="relative h-5">
+            <span
+              className="relative h-5"
+              title={hasInterval(row) ? `${intervalLabel}: ${format(row.low)} to ${format(row.high)}` : undefined}
+            >
               <span className="absolute inset-x-0 top-1/2 h-px bg-line" aria-hidden="true" />
+              {hasInterval(row) && (
+                <>
+                  <span
+                    className="absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-ink-2"
+                    style={{
+                      left: `${position(row.low)}%`,
+                      width: `${position(row.high) - position(row.low)}%`,
+                    }}
+                    aria-hidden="true"
+                    data-testid="interval"
+                  />
+                  <span className="sr-only">
+                    {intervalLabel}: {format(row.low)} to {format(row.high)}
+                  </span>
+                </>
+              )}
               {row.value != null && (
                 <span
                   className={`absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface ${

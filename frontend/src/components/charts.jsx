@@ -4,15 +4,17 @@ import { useChartTokens } from "../theme/ThemeContext";
 /**
  * Card wrapping one chart: title, legend (>= 2 series), and a table view so
  * no value is only reachable by hovering. `table` = { columns, rows }.
+ * `level` is the title's heading level (3 inside a section with its own h2).
  */
-export function ChartCard({ title, subtitle, legend, table, children, empty }) {
+export function ChartCard({ title, subtitle, legend, table, children, empty, level = 2 }) {
   const [showTable, setShowTable] = useState(false);
+  const Heading = `h${level}`;
 
   return (
     <section className="card">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <Heading className="text-lg font-semibold">{title}</Heading>
           {subtitle && <p className="text-sm muted">{subtitle}</p>}
         </div>
         <div className="flex items-center gap-4">
