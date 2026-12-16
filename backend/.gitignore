@@ -6,5 +6,10 @@ __pycache__/
 .pytest_cache/
 data/external/
 ml_models/distilbert/
+# claim check: downloaded models and the retrieval cache
+ml_models/nli/
+ml_models/nli_xsmall/
+ml_models/embedder/
+data/cache/
 # per-article results kept by python -m train.significance --cache
 .cache/

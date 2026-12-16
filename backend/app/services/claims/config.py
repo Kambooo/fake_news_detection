@@ -1,0 +1,90 @@
+"""Settings of the claim check, from the environment (backend/.env) or defaults.
+
+Every number here can change a verdict, so each one is written down here and
+returned with every result (see verify.ClaimChecker.versions). The thresholds
+are defaults for now: Phase 4 of docs/plan/CLAIM_CHECK_PLAN.md tunes them on a
+labelled tuning split, never on the test split.
+"""
+
+import os
+import re
+
+from app.config import BASE_DIR, MODELS_DIR
+
+
+def _flag(name, default):
+    return os.getenv(name, default).strip().lower() not in {"0", "false", "no", "off", ""}
+
+
+def _float(name, default):
+    return float(os.getenv(name, default))
+
+
+def _int(name, default):
+    return int(os.getenv(name, default))
+
+
+# Off: the module is not loaded and /verify-claims returns 503. The tests
+# switch it off, so a machine with the NLI model does not load it for every run.
+ENABLED = _flag("CLAIM_CHECK_ENABLED", "1")
+
+# --- Claim extraction (extract.py) ---
+MAX_CLAIMS = _int("CLAIM_MAX_CLAIMS", "8")
+MIN_CLAIM_WORDS = 6  # per sentence
+MIN_CONTENT_WORDS = 4  # per reported content: "Germany borders France, X said" is 3
+MAX_CLAIM_WORDS = 60  # longer "sentences" are usually several run together
+
+# --- Evidence retrieval (retrieve.py) ---
+WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
+WIKIPEDIA_PAGE_URL = "https://en.wikipedia.org/wiki/"
+FACTCHECK_API = "https://factchecktools.googleapis.com/v1alpha1/claims:search"
+FACTCHECK_API_KEY = os.getenv("FACTCHECK_API_KEY", "").strip()
+# Wikimedia asks API clients for a User-Agent with contact details, e.g.
+# "ClaimCheck/0.1 (https://example.org/about; me@example.org) httpx/0.29".
+# The default names the software only, with no personal details; set
+# CLAIM_CHECK_USER_AGENT to add a contact (an e-mail address or a URL).
+USER_AGENT = os.getenv(
+    "CLAIM_CHECK_USER_AGENT",
+    "ClaimCheckPrototype/0.1 (fake news detection research prototype)",
+).strip()
+USER_AGENT_HAS_CONTACT = bool(re.search(r"@|https?://", USER_AGENT))
+# Wikimedia's API rate limits (new in 2026; mediawiki.org/wiki/Wikimedia_APIs/Rate_limits):
+# 200 requests per minute for an anonymous client whose User-Agent has contact
+# details, 10 per minute without. Requests are paced to stay under them.
+WIKIPEDIA_INTERVAL_S = _float(
+    "CLAIM_WIKIPEDIA_INTERVAL_S", "0.35" if USER_AGENT_HAS_CONTACT else "6.5"
+)
+RETRY_AFTER_DEFAULT_S = 5  # after HTTP 429/503 without a Retry-After header
+RETRY_AFTER_MAX_S = 60
+TOP_PAGES = 3  # Wikipedia pages per claim: their introductions, and the first page in full
+PASSAGE_SENTENCES = 3  # sentences per evidence passage
+MAX_PASSAGES_PER_PAGE = 40  # most keyword overlap first, before embedding
+TOP_PASSAGES = _int("CLAIM_TOP_PASSAGES", "5")  # passages scored by the NLI model
+TIMEOUT_S = _float("CLAIM_RETRIEVAL_TIMEOUT_S", "10")  # per HTTP call
+BUDGET_S = _float("CLAIM_CHECK_BUDGET_S", "90")  # whole article; later claims are skipped
+FACTCHECK_INTERVAL_S = 0.1  # requests to one service are made one at a time
+CACHE_DIR = BASE_DIR / "data" / "cache"
+CACHE_MAX_AGE_DAYS = _float("CLAIM_CACHE_MAX_AGE_DAYS", "30")  # older entries are refetched
+
+# --- Models (nli.py) ---
+NLI_DIR = MODELS_DIR / os.getenv("CLAIM_NLI_DIR", "nli")
+EMBEDDER_DIR = MODELS_DIR / "embedder"
+DEVICE = os.getenv("CLAIM_DEVICE", "auto")  # auto, cpu or cuda
+NLI_MAX_LENGTH = 512  # tokens of passage + claim
+NLI_BATCH_SIZE = 16
+
+# --- Decision rule (verify.py) ---
+T_SUPPORT = _float("CLAIM_T_SUPPORT", "0.5")
+# Stricter: a wrong "contradicted" is the more harmful mistake.
+T_CONTRADICT = _float("CLAIM_T_CONTRADICT", "0.7")
+# Cosine similarity (all-MiniLM-L6-v2) between the claim and a passage below
+# which the passage may not decide a verdict. NLI models often call a passage
+# on the same topic, but about another year or figure, a contradiction.
+# 0.5 from 12 hand-written claims about well-known facts (live Wikipedia,
+# 16 December 2026): every passage that decided a verdict correctly had a
+# similarity of 0.59 or more, while passages from an unrelated page (the 1996
+# Everest disaster, for "Mount Everest is the highest mountain in Africa")
+# scored 0.41-0.48 and were called contradictions. Passages from the right
+# page about another event (0.61-0.74) cannot be told apart this way; the
+# conflict rule in verify.py turns them into NOT_ENOUGH_EVIDENCE.
+T_RELEVANCE = _float("CLAIM_T_RELEVANCE", "0.5")
