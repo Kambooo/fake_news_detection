@@ -7,6 +7,8 @@ and internet access for Wikipedia:
     python -m train.eval_claims --part robustness   # the robustness articles + real-fact wire articles
     python -m train.eval_claims --part news         # 100 test articles; writes the review CSV
     python -m train.eval_claims --part review       # reads the marked review CSV
+    python -m train.eval_claims --part liar         # 100 LIAR statements rated by PolitiFact
+                                                    # (python -m data.download_liar first)
 
 Each part rewrites only its own section of ml_models/claim_check_eval.json.
 
@@ -53,7 +55,8 @@ SEED = 42
 NEWS_PER_LABEL = 25  # per dataset and label: 25 fake + 25 real from each test split
 REVIEW_SIZE = 50
 EVAL_BUDGET_S = 3600  # per article: the evaluation waits for every paced request
-SECTIONS = ("sanity", "robustness", "news", "review", "fever")
+LIAR_PER_SIDE = 50  # LIAR statements per side of the five-label mapping
+SECTIONS = ("sanity", "robustness", "news", "review", "fever", "liar")
 
 # --- Sanity set ---------------------------------------------------------------
 # SYNTHETIC: written by the author of this project (with Claude) about
@@ -377,6 +380,52 @@ def summarize_review(rows):
         "wrong_contradicted_from_time_mismatch": sum(
             norm(r["time_mismatch"]) in ("yes", "y", "1", "true") for r in wrong_contradicted
         ),
+    }
+
+
+def liar_sample(liar, per_side=LIAR_PER_SIDE, seed=SEED):
+    """per_side statements from each side of the five-label mapping (FAKE =
+    pants-fire, false, barely-true; REAL = mostly-true, true), with a "side"
+    column; the same statements for the same data and seed."""
+    import pandas as pd
+
+    from train.liar import binary_labels
+
+    labels = binary_labels(liar["rating"], "five_labels")
+    picked = []
+    for label, side in ((FAKE_LABEL, "FAKE"), (REAL_LABEL, "REAL")):
+        pool = liar[labels == label]
+        picked.append(pool.sample(min(per_side, len(pool)), random_state=seed).assign(side=side))
+    return pd.concat(picked)
+
+
+def summarize_liar(rows):
+    """Per side and overall: how many statements gave a checked claim, any
+    evidence, relevant evidence (past the relevance gate) and a decided
+    verdict. A statement counts once per verdict that any of its claims got."""
+    def shares(group):
+        n = len(group)
+        counts = {
+            "statements": n,
+            "with_a_checked_claim": sum(r["claims_checked"] > 0 for r in group),
+            "with_evidence": sum(r["evidence_found"] for r in group),
+            "with_relevant_evidence": sum(r["relevant_evidence"] for r in group),
+            "with_a_decided_claim": sum(r["supported"] + r["contradicted"] > 0 for r in group),
+            "with_a_supported_claim": sum(r["supported"] > 0 for r in group),
+            "with_a_contradicted_claim": sum(r["contradicted"] > 0 for r in group),
+            "with_a_conflict": sum(r["conflicts"] > 0 for r in group),
+            "errors": sum(bool(r.get("error")) for r in group),
+        }
+        return counts | {f"share_{k}": rate(counts[k], n) for k in counts if k.startswith("with_")}
+
+    notes = Counter(c["note"] for r in rows for c in r["claims"] if c["note"])
+    return {
+        "overall": shares(rows),
+        "by_side": {side: shares([r for r in rows if r["side"] == side]) for side in ("FAKE", "REAL")},
+        "notes": dict(notes.most_common()),
+        "claims_per_statement": describe_values([r["claims_checked"] for r in rows]),
+        "requests_per_statement": describe_values([r["requests"] for r in rows]),
+        "seconds_per_statement": describe_values([r["seconds"] for r in rows]),
     }
 
 
@@ -723,9 +772,80 @@ def run_review(path):
     print(json.dumps(summary, indent=2))
 
 
+LIAR_NOTE = (
+    f"{LIAR_PER_SIDE} statements from each side of the five-label mapping (FAKE = pants-fire, "
+    f"false, barely-true; REAL = mostly-true, true; random_state={SEED}), LIAR's three files "
+    "together after cleaning (train/liar.py), checked end to end (extraction, retrieval, NLI, "
+    "decision) with live Wikipedia and no time limit. PolitiFact's 'Says ...' prefix is removed "
+    "first, so the claim itself is checked. The statements date primarily from 2007-2016 "
+    "(Wang, 2017); today's Wikipedia may describe a later state. Thresholds are the served "
+    "defaults, not tuned on LIAR."
+)
+
+
+def liar_row(item, result):
+    """One statement's outcome: counts, verdicts and evidence, without its text
+    (LIAR is for research use only; the id finds it in data/external/liar/)."""
+    claims = result["claims"]
+    return {
+        "id": item["id"], "rating": item["rating"], "side": item["side"], "split": item["split"],
+        **{k: result["summary"][k] for k in ("sentences", "claims_found", "claims_checked")},
+        **verdict_counts(claims),
+        "evidence_found": any(c["evidence"] for c in claims),
+        "relevant_evidence": any(e["relevant"] for c in claims for e in c["evidence"]),
+        "warnings": result["warnings"],
+        "claims": [
+            {"verdict": c["verdict"], "conflict": c["conflict"], "note": c["note"],
+             "evidence": len(c["evidence"]), "relevant": sum(e["relevant"] for e in c["evidence"]),
+             "top_title": c["evidence"][0]["title"] if c["evidence"] else None,
+             "top_similarity": c["evidence"][0]["similarity"] if c["evidence"] else None}
+            for c in claims
+        ],
+    }
+
+
+def run_liar():
+    from train.liar import SAYS_PREFIX, claim_text, load_liar
+
+    sample = liar_sample(load_liar())
+    checker, cache, settings = make_checker(EVAL_BUDGET_S)
+    rows = []
+    for i, (_, item) in enumerate(sample.iterrows(), 1):
+        before = cache.stored
+        started = time.perf_counter()
+        try:
+            row = liar_row(item, checker.check(claim_text(item["statement"])))
+        except EvidenceUnavailableError as exc:
+            row = {"id": item["id"], "rating": item["rating"], "side": item["side"],
+                   "split": item["split"], "error": str(exc), "sentences": 0, "claims_found": 0,
+                   "claims_checked": 0, **verdict_counts([]), "evidence_found": False,
+                   "relevant_evidence": False, "warnings": [], "claims": []}
+        row["requests"] = cache.stored - before
+        row["seconds"] = round(time.perf_counter() - started, 1)
+        rows.append(row)
+        print(f"{i:3d}/{len(sample)} {item['side']} {item['rating']:<11} {row['seconds']:6.1f} s  "
+              f"requests {row['requests']:2d}  "
+              + ("ERROR" if "error" in row else
+                 f"claims {row['claims_checked']}  S{row['supported']} C{row['contradicted']} "
+                 f"N{row['not_enough_evidence']}  relevant={row['relevant_evidence']}"))
+    summary = summarize_liar(rows)
+    update_section("liar", {
+        "created": now(),
+        "note": LIAR_NOTE,
+        "versions": checker.versions(),
+        "settings": settings,
+        "requests": cache.stored,
+        "says_prefix_removed": int(sum(bool(SAYS_PREFIX.match(s.strip())) for s in sample["statement"])),
+        "summary": summary,
+        "statements": rows,
+    })
+    print(json.dumps(summary, indent=2))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--part", required=True, choices=("sanity", "robustness", "news", "review"))
+    parser.add_argument("--part", required=True,
+                        choices=("sanity", "robustness", "news", "review", "liar"))
     parser.add_argument("--review-file", default=str(REVIEW_PATH))
     args = parser.parse_args()
     if args.part == "sanity":
@@ -734,6 +854,8 @@ def main():
         run_robustness()
     elif args.part == "news":
         run_news()
+    elif args.part == "liar":
+        run_liar()
     else:
         run_review(args.review_file)
     print(f"Saved {RESULTS_PATH}")

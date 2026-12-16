@@ -156,6 +156,7 @@ def test_update_section_keeps_the_other_sections(tmp_path):
     assert report["sanity"] == {"n": 40}
     assert report["news"] == {"n": 100}
     assert report["fever"] is None
+    assert report["liar"] is None
     assert "note" in report
     with pytest.raises(ValueError):
         ev.update_section("other", {}, path=path)
@@ -192,3 +193,58 @@ def test_evidence_summary_prefers_decisive_items_and_truncates():
     assert [e["title"] for e in ev.evidence_summary(items)] == ["T0.6"]
     assert [e["title"] for e in ev.evidence_summary(items[::2])] == ["T0.9"]
     assert len(ev.evidence_summary(items, text_chars=100)[0]["text"]) == 100
+
+
+def test_liar_sample_is_balanced_deterministic_and_skips_half_true():
+    liar = pd.DataFrame({
+        "id": [f"{i}.json" for i in range(30)],
+        "rating": ["false", "true", "half-true"] * 10,
+        "statement": [f"Statement {i}" for i in range(30)],
+        "split": ["train"] * 30,
+    })
+    sample = ev.liar_sample(liar, per_side=4)
+    assert sample["id"].tolist() == ev.liar_sample(liar, per_side=4)["id"].tolist()
+    assert sample["side"].value_counts().to_dict() == {"FAKE": 4, "REAL": 4}
+    assert set(sample.loc[sample["side"] == "FAKE", "rating"]) == {"false"}
+    assert set(sample.loc[sample["side"] == "REAL", "rating"]) == {"true"}
+    assert len(ev.liar_sample(liar, per_side=50)) == 20  # only 10 per side exist
+
+
+def liar_result(verdicts, relevant):
+    """A check() result with one claim per verdict; relevant None = no evidence."""
+    claims = [
+        {"verdict": v, "conflict": False,
+         "note": "No passage was close enough to the claim to decide." if v == N else None,
+         "evidence": [] if r is None else [evidence(0.7) | {"relevant": r}]}
+        for v, r in zip(verdicts, relevant)
+    ]
+    n = len(claims)
+    return {"claims": claims, "warnings": [],
+            "summary": {"sentences": max(n, 1), "claims_found": n, "claims_checked": n}}
+
+
+def test_liar_rows_and_summary_count_statements_not_claims():
+    item = {"id": "1.json", "rating": "false", "side": "FAKE", "split": "test",
+            "statement": "Says the tax rose."}
+    rows = [
+        ev.liar_row(item, liar_result([S, C], [True, True])) | {"requests": 4, "seconds": 13.0},
+        ev.liar_row(item, liar_result([N], [False])) | {"requests": 2, "seconds": 6.5},
+        ev.liar_row(item | {"side": "REAL", "rating": "true"}, liar_result([], []))
+        | {"requests": 0, "seconds": 0.1},
+    ]
+    assert "statement" not in rows[0]  # LIAR texts stay out of the results file
+    assert rows[0]["claims"][0]["top_title"] == "T0.7"
+    assert rows[1]["evidence_found"] and not rows[1]["relevant_evidence"]
+
+    summary = ev.summarize_liar(rows)
+    fake, real = summary["by_side"]["FAKE"], summary["by_side"]["REAL"]
+    assert fake["statements"] == 2
+    assert fake["with_a_checked_claim"] == 2
+    assert fake["with_relevant_evidence"] == 1
+    assert fake["with_a_decided_claim"] == 1
+    assert fake["with_a_supported_claim"] == fake["with_a_contradicted_claim"] == 1
+    assert fake["share_with_evidence"] == 1.0
+    assert real["with_a_checked_claim"] == 0
+    assert summary["overall"]["statements"] == 3
+    assert summary["notes"] == {"No passage was close enough to the claim to decide.": 1}
+    assert summary["requests_per_statement"]["max"] == 4
