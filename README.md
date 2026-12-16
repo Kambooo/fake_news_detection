@@ -67,7 +67,7 @@ docker compose up --build
 - Frontend: http://localhost:5173
 - API: http://localhost:8000 (interactive documentation at `/docs`)
 
-Stop with `Ctrl+C`, or `docker compose down` (add `-v` to delete the database volume as well). Set `POSTGRES_PASSWORD` in a root `.env` file to change the database password (default `postgres`). The API URL is built into the frontend bundle; change the `VITE_API_URL` build argument in `docker-compose.yml` if the API is not on `localhost:8000`.
+Stop with `Ctrl+C`, or `docker compose down` (add `-v` to delete the database volume as well). The database password defaults to `postgres`, which is acceptable only on your own machine (the database has no port outside the Compose network). Anywhere else, put `POSTGRES_PASSWORD=<your password>` in a `.env` file in the repository root (git-ignored) before the first start. PostgreSQL sets the password only when it creates the volume, so changing it later also needs `docker compose down -v`, which deletes the saved predictions. The backend container runs as an unprivileged user, not as root. The API URL is built into the frontend bundle; change the `VITE_API_URL` build argument in `docker-compose.yml` if the API is not on `localhost:8000`.
 
 ### Option 2: local setup on Windows
 
@@ -249,10 +249,10 @@ The times are for a first run at 10 requests a minute. Wikipedia answers are kep
 ## Tests
 
 ```bash
-cd backend && python -m pytest                       # 269 tests; temporary SQLite DB, no PostgreSQL needed
+cd backend && python -m pytest                       # 270 tests; temporary SQLite DB, no PostgreSQL needed
 cd backend && python -m pytest tests/test_ml.py      # one file
 cd backend && python -m pytest -k history            # tests whose name contains "history"
-cd frontend && npm test                              # 102 tests, Vitest + Testing Library (jsdom)
+cd frontend && npm test                              # 106 tests, Vitest + Testing Library (jsdom)
 cd frontend && npx vitest run src/pages/History.test.jsx
 cd frontend && npm run lint
 ```
