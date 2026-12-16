@@ -74,8 +74,8 @@ Docker: `docker compose up --build` from the repo root (postgres:17, backend on 
 
 ## Current work plan
 The original roadmap (Phases 1–4: reliability fixes, evaluation, UI, tests/Docker/docs) is complete.
-Current work follows `docs/plan/CLAIM_CHECK_PLAN.md` (claim-checking module, BiLSTM,
-fact-checker-labelled test sets, statistics, clean-up, thesis docs). When a task relates to it,
+Current work follows `docs/plan/CLAIM_CHECK_PLAN.md` (statistics, claim-checking module,
+BiLSTM, fact-checker-labelled test sets, tuning, clean-up, thesis docs). When a task relates to it,
 read that file first and follow its ground rules (section 1): show a plan before each phase,
 stop and report after each phase, and wait for approval.
-Progress: Phase 0 not started.
+Progress: Phase 0 done (16 December 2026); Phase 1 in progress on `feature/statistics`.

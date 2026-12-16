@@ -46,7 +46,9 @@ empty), evaluate on fact-checker-labelled data, and fix the small issues from th
 3. **Show a plan first** at the start of each phase (files to touch, new dependencies,
    anything risky) and wait for my OK.
 4. **Branches.** One branch per phase (`feature/claims-backend`, `feature/claims-frontend`,
-   ...). Commit with clear messages. Do not push or merge without asking me.
+   ...). Commit with clear messages. Do not push or merge without asking me. CI runs on
+   pushes to master and on pull requests only, so a phase branch is tested locally until
+   it is merged.
 5. **Never overwrite existing results.** Before anything rewrites `metrics.json`,
    `cross_dataset.json`, `robustness.json`, `bias_report.json` or a saved model, copy the
    current files to a versioned folder (same pattern as `ml_models/preprocessing_v1/`).
@@ -77,7 +79,7 @@ empty), evaluate on fact-checker-labelled data, and fix the small issues from th
 
 ---
 
-## Phase 0. Reconnaissance (no code changes)
+## Phase 0. Reconnaissance (no code changes; done on 16 December 2026)
 
 - Read `CLAUDE.md`, `README.md`, `docs/THESIS_ARCHITECTURE.md` (especially §3, §7, §11,
   §16–18), `app/main.py`, `services/model_manager.py`, `services/predictor.py`,
@@ -89,7 +91,7 @@ empty), evaluate on fact-checker-labelled data, and fix the small issues from th
 - Report: anything in this plan that conflicts with the code as it is, and your proposed
   package layout and dependency list for Phase 2.
 
-Already known from the review on 16 December 2026 (re-check, do not take on trust):
+Findings of the review and of Phase 0 (16 December 2026); the phases below include them:
 
 - `ArticleText` exists in `schemas/prediction.py`; the next Alembic revision is `0003`;
   `tests/test_migrations.py` exists.
@@ -98,9 +100,17 @@ Already known from the review on 16 December 2026 (re-check, do not take on trus
 - `requirements.txt` has no HTTP client; `httpx` is only in `requirements-dev.txt`.
 - The CI smoke test checks the `/health` fields exactly (rule 7).
 - `prepare_transformer_text` still deletes some words in ordinary prose (see 2.1).
+- NLTK's `punkt_tab` sentence data is not installed locally and not downloaded in CI
+  (see 2.1).
+- `train/external.py` returns no WELFake titles (see Phase 1).
+- The shared test client starts the full app, models included (see 2.7).
 - The Home page's "Confidence" is the probability of the predicted class,
-  max(P(FAKE), P(REAL)), not P(FAKE) (see Phase 3).
-- The concept document is not in the repository (see Phase 5).
+  max(P(FAKE), P(REAL)), not P(FAKE); History, Analytics and Dashboard store only
+  `confidence`. `useModelStatus` reads only `models_loaded` and `model_errors`,
+  `HighlightedText` marks words rather than character ranges, and `Verdict` knows only
+  REAL/FAKE (see Phase 3).
+- The concept document is not in the repository, and the thesis does not mention an LSTM
+  anywhere yet (see Phase 5).
 
 ---
 
@@ -112,14 +122,21 @@ really better than logistic regression's 0.928?). Uses the saved models only.
 - `train/significance.py` → `ml_models/significance.json`:
   - bootstrap 95% confidence intervals (1,000 resamples, fixed seed) for accuracy and F1
     per model and test set;
-  - McNemar tests between every pair of models on the same test set;
+  - McNemar tests between every pair of models on the same test set, with Holm's
+    correction over all the tests;
   - calibration: expected calibration error (10 bins), reliability-diagram data, and the
     number and share of errors made at ≥ 90% confidence (the second audit found 71 of
     DistilBERT's 129 WELFake errors there);
   - the scores without the near-duplicates (cosine ≥ 0.9) and without the test articles
     whose title also occurs in the training split (34 ISOT, 155 WELFake).
-- Models page: the intervals (`ScoreDotPlot` with error bars, or a table view) and the
-  reliability diagrams (in `ChartCard`, with a table view).
+    `train/external.py` drops the WELFake titles: keep the column (the split uses only
+    text and label; check row by row that it does not change).
+- `/models` serves `significance.json` under a `significance` key (approved on
+  16 December 2026, rule 6).
+- Models page: the intervals (`ScoreDotPlot` with error bars, or a table view), the
+  reliability diagrams as small multiples (one small chart per model, so no five-colour
+  palette is needed) in a `ChartCard` with a table view, and a table of the McNemar
+  results.
 - Thesis §11: intervals, McNemar results, calibration and confident errors, title
   overlaps.
 - Small fixes from the second audit (16 December 2026):
@@ -129,8 +146,8 @@ really better than logistic regression's 0.928?). Uses the saved models only.
   - Thesis §11: the Random Forest file is 28.4 MB since `e53dc63`; the table still says
     53.0 MB and the text "20–50 times larger" (it is now 11–27 times).
   - `bias_report.py`: fit the probe vectorizers inside each cross-validation fold (a
-    `Pipeline` in `cross_val_score`), re-run it (rule 5: keep the old `bias_report.json`),
-    and sync the numbers in the README and the thesis.
+    `Pipeline` in `cross_val_score`), re-run it (rule 5: keep the old file in
+    `ml_models/bias_report_v1/`), and sync the numbers in the README and the thesis.
   - Thesis §7: say that "via:" in ordinary prose takes the rest of its sentence, that a
     run of capitalised words before "contributed to this report" is removed even in
     prose, and that the words Reuters, Breitbart and copyright are removed wherever they
@@ -153,17 +170,21 @@ really better than logistic regression's 0.928?). Uses the saved models only.
 | `cache.py` | Disk cache for retrieval results (also makes an offline demo possible) |
 | `config.py` (or in `app/config.py`) | Thresholds, limits, timeouts, model names, from env/defaults |
 
-Plus `backend/app/routes/claims.py`, `backend/app/schemas/claims.py`, and a new optional
-requirements file `requirements-claims.txt` (or extend `requirements-dl.txt` if that is
-cleaner; explain the choice). It needs at least `httpx` (the runtime requirements have no
-HTTP client) and `sentencepiece` (for the DeBERTa-v3 tokenizer).
+Plus `backend/app/routes/claims.py`, `backend/app/schemas/claims.py`, and a small
+`claims/__init__.py` that records whether the checker loaded and why not, like
+`model_manager` does for the classifiers. Dependencies proposed in Phase 0 (confirm them
+in the Phase 2 plan): `httpx==0.29.0` in the runtime `requirements.txt` (small, and the
+tests already use it); no new requirements file, because torch and transformers are
+already in `requirements-dl.txt` (add a comment there); `sentencepiece` only if loading
+the tokenizer fails without it (the model repositories ship a ready `tokenizer.json`).
 
 ### 2.1 Claim extraction (`extract.py`)
 
 - Sentence split with NLTK (already a dependency) or spaCy `en_core_web_sm` if it is
   clearly better; justify the choice and keep the dependency optional. NLTK needs its
-  `punkt_tab` data in Docker and CI (the stopwords are fetched at first use by
-  `_load_stopwords`; follow the same pattern or download at build time).
+  `punkt_tab` data, which is not installed locally and not downloaded in CI: add it to
+  the `nltk.downloader` line in `.github/workflows/ci.yml`. Docker does not need it (no
+  claim module there).
 - Work on the **original text** and keep character offsets into it: the UI highlights the
   text the user pasted. Use the boilerplate patterns only to skip sentences that are
   boilerplate; do not pass claims through `strip_boilerplate`, which still deletes words
@@ -185,7 +206,7 @@ HTTP client) and `sentencepiece` (for the DeBERTa-v3 tokenizer).
 - **Wikipedia:** MediaWiki API (`action=query&list=search`, then plain-text extracts).
   Take the top 3 pages, split into passages of a few sentences, rank passages against the
   claim with a small sentence-embedding model (e.g. `sentence-transformers/all-MiniLM-L6-v2`,
-  Apache 2.0; or mean-pooled embeddings via `transformers` to avoid an extra package), keep
+  Apache 2.0, 87 MB; or mean-pooled embeddings via `transformers` to avoid an extra package), keep
   the top `TOP_PASSAGES` (default 5) together with their similarity scores (the relevance
   gate in 2.4 needs them). The extracts API returns a whole page for only one page per
   request, and pages such as "Donald Trump" are very long: cap the passages per page, or
@@ -203,11 +224,18 @@ HTTP client) and `sentencepiece` (for the DeBERTa-v3 tokenizer).
 ### 2.3 NLI (`nli.py`)
 
 - A pretrained NLI model from Hugging Face trained on MNLI/FEVER/ANLI, e.g.
-  `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (roughly 0.7 GB: ask before downloading,
-  rule 6). Check the licence and the label order in its config (do not assume
-  entailment = index 0). Write down which FEVER-derived data it was trained on; Phase 4
-  needs it. Consider a smaller variant if CPU latency is too high; measure both on CPU
-  and on the GTX 1660 and report.
+  `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (MIT; 352 MB, because its weights are
+  stored in half precision: load them as float32, since the GTX 1660 and the CPU are
+  slow in half precision; ask before downloading, rule 6). Read the label order from the
+  config, never assume it: this model uses 0 = entailment, 1 = neutral,
+  2 = contradiction; the `cross-encoder/nli-deberta-v3-*` models use 0 = contradiction,
+  1 = entailment, 2 = neutral. Write down which FEVER-derived data it was trained on;
+  Phase 4 needs it. Consider a smaller variant if CPU latency is too high, e.g.
+  `cross-encoder/nli-deberta-v3-xsmall` (Apache 2.0, 270 MB, trained on SNLI and MNLI
+  only, so it has never seen FEVER); measure both on CPU and on the GTX 1660 and report.
+- Download the models once with a script pinned to a model revision, into
+  `ml_models/nli/` and `ml_models/embedder/` (git-ignored and docker-ignored, like
+  `ml_models/distilbert/`). The API never downloads anything at startup.
 - Loaded once in the FastAPI lifespan, like `model_manager` does; imports of torch and
   transformers only inside the load function. Load failure → module unavailable, API
   still starts, `/health` lists the reason.
@@ -272,6 +300,9 @@ verdict, number of claims found, processing time, warnings, module/model version
   NOT_ENOUGH_EVIDENCE when nothing is retrieved.
 - API tests: module available (with fakes) and unavailable (503), validation errors,
   `/health` still satisfies the CI smoke-test check, the migration test still passes.
+- The shared test client starts the full app, so on a machine with the NLI model every
+  local test run would load it: add a setting (e.g. `CLAIM_CHECK_ENABLED`) that
+  `tests/conftest.py` switches off; the API tests inject fakes.
 - A test marked to run only when torch and the NLI model are present (like
   `DISTILBERT_AVAILABLE`): "X is safe" vs "X is not safe" with the same evidence passage
   gives opposite stances.
@@ -288,17 +319,22 @@ verdict, number of claims found, processing time, warnings, module/model version
   **The label must describe the number shown:** "P(unreliable-source style)" fits
   `fake_probability`, not the current "Confidence" value, which is the probability of the
   predicted class. Use the same wording on every page that shows the score (Compare,
-  History, Analytics, Dashboard), or explain in the phase plan why not. Keep the existing
+  History, Analytics, Dashboard), or explain in the phase plan why not. Those pages store
+  only `confidence`, but P(FAKE) follows from the stored verdict (P(FAKE) = confidence
+  for FAKE, 1 − confidence for REAL), so no migration is needed. Keep the existing
   not-a-fact-check notice.
 - **New page `/claims` ("Claim check")** in the sidebar: paste an article, see each
   extracted claim with its verdict, the evidence snippet, the source link and the scores;
-  the claim sentences highlighted in the article (reuse `HighlightedText` ideas).
+  the claim sentences highlighted in the article (`HighlightedText` marks words, not
+  character ranges, so this needs a new offset-based component).
 - **Verdict styling:** three states with an icon + text label, never colour only. Do not
   use red/green, and do not reuse the REAL/FAKE blue and orange either: that would tie the
   claim verdicts to the style verdicts. Add new tokens to both `index.css` and
   `theme/tokens.js`, checked with the dataviz palette validator in light and dark mode.
+  `Verdict` knows only REAL/FAKE: add a separate claim-verdict badge.
 - Loading state (it can take 10–30 s): skeletons and a per-step status if feasible;
-  unavailable state when `/health` says the module is off; partial-result warnings.
+  unavailable state when `/health` says the module is off (`useModelStatus` reads only
+  `models_loaded` and `model_errors`: extend it or add a hook); partial-result warnings.
 - Next to the button: which services receive the sentences (Wikipedia; Google Fact Check
   if enabled).
 - Text under the panel: "Claims are checked against Wikipedia and published fact-checks.
@@ -316,10 +352,12 @@ verdict, number of claims found, processing time, warnings, module/model version
 Script `backend/train/eval_claims.py` → `ml_models/claim_check_eval.json`.
 
 1. **FEVER** (check the licence; ask before downloading).
-   - **Contamination check first:** the NLI model was trained partly on FEVER-derived
-     data (2.3). Confirm that the evaluation splits were not part of it. Even then, FEVER
-     is in-domain for this model and unlike news (short claims edited from Wikipedia
-     sentences), so report the FEVER results as a best case, not as performance on news.
+   - **Contamination check first:** the suggested NLI model lists FEVER among its
+     training data (2.3). Confirm that the evaluation splits were not part of it. Even
+     then, FEVER is in-domain for this model and unlike news (short claims edited from
+     Wikipedia sentences), so report the FEVER results as a best case, not as performance
+     on news. Scoring the xsmall cross-encoder (2.3), which never saw FEVER, on the same
+     claims shows how much that helps.
    - Use the labelled shared-task splits: tune `T_SUPPORT`, `T_CONTRADICT` and
      `T_RELEVANCE` on one labelled split (e.g. a sample of `paper_dev`) and report on
      another (e.g. `paper_test`), never the same. Sample sizes around 1,000 claims per
