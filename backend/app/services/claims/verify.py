@@ -220,6 +220,15 @@ class ClaimChecker:
             "max_claims": self.max_claims,
         }
 
+    def check_claim(self, text, deadline=None):
+        """Retrieve, score and decide one claim, as check() does for each
+        extracted claim: (retrieval, scored, verdict, conflict). Raises
+        BudgetExceeded when the deadline (time.monotonic()) has passed."""
+        retrieval = self.retriever.retrieve(text, deadline)
+        scored = score_evidence(self.nli, text, retrieval.evidence, self.thresholds)
+        verdict, conflict = decide(scored)
+        return retrieval, scored, verdict, conflict
+
     def check(self, text):
         """Extract, retrieve, score and decide. Raises EvidenceUnavailableError
         if every claim's retrieval failed."""
@@ -231,7 +240,7 @@ class ClaimChecker:
 
         for index, claim in enumerate(extraction.claims):
             try:
-                retrieval = self.retriever.retrieve(claim.checked, deadline)
+                retrieval, scored, verdict, conflict = self.check_claim(claim.checked, deadline)
             except BudgetExceeded:
                 not_checked += 1
                 claims.append(_claim_json(
@@ -244,8 +253,6 @@ class ClaimChecker:
             for warning in retrieval.warnings:
                 if warning not in warnings:
                     warnings.append(warning)
-            scored = score_evidence(self.nli, claim.checked, retrieval.evidence, self.thresholds)
-            verdict, conflict = decide(scored)
             note = _note(verdict, conflict, retrieval, scored)
             claims.append(_claim_json(index, claim, retrieval.query, verdict, conflict, note, scored))
 
