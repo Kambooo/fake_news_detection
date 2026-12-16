@@ -29,13 +29,15 @@ def _elapsed_ms(started):
     return round((time.perf_counter() - started) * 1000, 2)
 
 
-def _is_transformer(model):
-    return getattr(model, "input_kind", None) == "transformer"
+def _is_neural(model):
+    """The BiLSTM ("sequence") and DistilBERT ("transformer") read lightly
+    cleaned text and explain themselves."""
+    return getattr(model, "input_kind", None) in ("sequence", "transformer")
 
 
 def _model_input(model, text, cleaned):
-    """TF-IDF models read clean_text output; DistilBERT reads lightly cleaned text."""
-    return prepare_transformer_text(text) if _is_transformer(model) else cleaned
+    """TF-IDF models read clean_text output; the neural models lightly cleaned text."""
+    return prepare_transformer_text(text) if _is_neural(model) else cleaned
 
 
 def _classify(model, text, cleaned, model_name, cleaning_ms):
@@ -67,7 +69,7 @@ def predict_news(text, model_name, with_explanation=True, top_n=TOP_N):
     result = _classify(model, text, cleaned, model_name, cleaning_ms)
     if not with_explanation:
         result["explanation"] = None
-    elif _is_transformer(model):
+    elif _is_neural(model):
         result["explanation"] = model.explain(prepare_transformer_text(text), top_n)
     else:
         result["explanation"] = explain(model, cleaned, top_n)

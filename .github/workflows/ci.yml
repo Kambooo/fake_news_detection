@@ -58,11 +58,11 @@ jobs:
       - name: Build and start the stack
         run: docker compose up --build --detach --wait --wait-timeout 300
 
-      # The image has the four TF-IDF models; DistilBERT (no PyTorch in the image) is the only allowed load error.
+      # The image has the four TF-IDF models; the BiLSTM and DistilBERT (no PyTorch in the image) are the only allowed load errors.
       - name: Backend has every model loaded
         run: |
           curl -fsS http://localhost:8000/health | tee health.json
-          python3 -c "import json; d = json.load(open('health.json')); assert sorted(d['models_loaded']) == ['logistic', 'naive_bayes', 'random_forest', 'svm'], d; assert set(d['model_errors']) <= {'distilbert'}, d"
+          python3 -c "import json; d = json.load(open('health.json')); assert sorted(d['models_loaded']) == ['logistic', 'naive_bayes', 'random_forest', 'svm'], d; assert set(d['model_errors']) <= {'bilstm', 'distilbert'}, d"
 
       - name: Prediction is saved to PostgreSQL
         run: |

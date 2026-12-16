@@ -1,7 +1,7 @@
 """How sure are the test-set results? Intervals, significance and calibration.
 
 Run from backend/ after training (~20 min, most of it text cleaning; DistilBERT
-needs ~2 min on the GTX 1660):
+needs ~2 min on the GTX 1660, the BiLSTM less):
     python -m train.significance            # -> ml_models/significance.json
     python -m train.significance --cache    # also keep the per-article results in
                                             # .cache/; later --cache runs reuse them
@@ -45,7 +45,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from app.services.model_manager import MODEL_FILES
+from app.services.model_manager import MODEL_FILES, OPTIONAL_MODELS, load_optional_model
 from train.bias_report import max_train_similarity
 from train.common import (
     BASE_DIR,
@@ -223,15 +223,16 @@ def _fingerprint(texts, labels):
 
 
 def load_models():
-    """({name: model}, {name: reason}) for the TF-IDF pipelines and DistilBERT."""
+    """({name: model}, {name: reason}) for the TF-IDF pipelines and the
+    optional neural models (BiLSTM, DistilBERT)."""
     models = {name: joblib.load(MODELS_DIR / filename) for name, filename in MODEL_FILES.items()}
     unavailable = {}
-    try:
-        from app.services.transformer_model import TransformerClassifier
-        models["distilbert"] = TransformerClassifier.load()
-    except Exception as exc:  # torch or weights missing: TF-IDF models only
-        print("DistilBERT not evaluated:", type(exc).__name__, exc)
-        unavailable["distilbert"] = type(exc).__name__
+    for name in OPTIONAL_MODELS:
+        try:
+            models[name] = load_optional_model(name)
+        except Exception as exc:  # torch or weights missing: evaluate the others
+            print(f"{name} not evaluated:", type(exc).__name__, exc)
+            unavailable[name] = type(exc).__name__
     return models, unavailable
 
 
@@ -267,7 +268,7 @@ def collect():
         offset += n
         for key, model in models.items():
             X = (df["transformer_text"].loc[X_test.index]
-                 if getattr(model, "input_kind", "text") == "transformer" else X_test)
+                 if getattr(model, "input_kind", "text") in ("sequence", "transformer") else X_test)
             start = time.perf_counter()
             fake_column = list(model.classes_).index(FAKE_LABEL)
             inputs["p_fake"][key][name] = np.asarray(model.predict_proba(X))[:, fake_column]

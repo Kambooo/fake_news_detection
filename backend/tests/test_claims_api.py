@@ -48,7 +48,7 @@ def test_health_reports_the_claim_check_under_its_own_key(client):
     }
     # The CI smoke test's check still holds: no claim-check entries among the models.
     assert sorted(body["models_loaded"]) == sorted(SERVED_MODELS)
-    assert set(body["model_errors"]) <= {"distilbert"}
+    assert set(body["model_errors"]) <= {"bilstm", "distilbert"}
     assert set(CLASSICAL_MODELS) <= set(body["models_loaded"])
 
 
