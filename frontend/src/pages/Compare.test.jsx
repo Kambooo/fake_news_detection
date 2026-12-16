@@ -63,7 +63,7 @@ describe("Compare page", () => {
     expect(rows[2]).not.toHaveTextContent("70.0%");
     // what the score means, and that DistilBERT does not use the TF-IDF features
     expect(screen.getByText(/It is not the chance that the claims are false/)).toBeInTheDocument();
-    expect(screen.getByText(/DistilBERT does not use these word features/)).toBeInTheDocument();
+    expect(screen.getByText(/BiLSTM and DistilBERT do not use these word features/)).toBeInTheDocument();
   });
 
   it("shows the backend's validation message", async () => {

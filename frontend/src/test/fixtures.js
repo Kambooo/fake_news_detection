@@ -221,7 +221,10 @@ export function features(model) {
 
 export const HEALTH = {
   models_loaded: ["logistic", "naive_bayes", "random_forest", "svm"],
-  model_errors: { distilbert: "PyTorch and transformers are not installed" },
+  model_errors: {
+    bilstm: "PyTorch is not installed",
+    distilbert: "PyTorch and transformers are not installed",
+  },
   claim_check: {
     available: true,
     reason: null,

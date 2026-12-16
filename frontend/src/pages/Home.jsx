@@ -114,7 +114,7 @@ function Home() {
             <Link to="/compare" className="text-accent hover:underline">compare all models</Link>
           </p>
 
-          <Explanation explanation={result.explanation} />
+          <Explanation explanation={result.explanation} model={result.model} />
         </section>
       )}
 
