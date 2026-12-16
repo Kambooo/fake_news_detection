@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiErrorMessage, formatMetric, formatProbability, formatSeconds } from "./format";
+import { apiErrorMessage, formatMetric, formatProbability, formatSeconds, styleProbability } from "./format";
 
 describe("formatProbability", () => {
   it("never shows a rounded 100% or 0%", () => {
@@ -57,5 +57,17 @@ describe("apiErrorMessage", () => {
     expect(apiErrorMessage(new Error("Network Error"), "Is the backend running?")).toBe(
       "Is the backend running?",
     );
+  });
+});
+
+describe("styleProbability", () => {
+  it("uses P(FAKE) when the API sends it", () => {
+    expect(styleProbability({ prediction: "REAL", confidence: 0.8, fake_probability: 0.2 })).toBe(0.2);
+  });
+
+  it("derives P(FAKE) from the verdict for saved predictions", () => {
+    expect(styleProbability({ prediction: "FAKE", confidence: 0.9 })).toBe(0.9);
+    expect(styleProbability({ prediction: "REAL", confidence: 0.75 })).toBe(0.25);
+    expect(styleProbability({ prediction: "REAL", confidence: null })).toBeNull();
   });
 });

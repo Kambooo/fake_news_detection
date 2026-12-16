@@ -23,8 +23,9 @@ describe("Dashboard", () => {
     expect(tile("Total predictions")).toHaveTextContent("3");
     expect(tile("Total predictions")).toHaveTextContent("2 single, 1 from comparisons");
     expect(tile("Models available")).toHaveTextContent("2 / 2");
-    expect(tile("Average confidence")).toHaveTextContent("80.5%");
-    expect(screen.getByText("Article number 1 about the budget")).toBeInTheDocument();
+    expect(tile("Average confidence in the verdict")).toHaveTextContent("80.5%");
+    // recent list: P(unreliable-source style) follows from the verdict (REAL at 90% -> 10%)
+    expect(screen.getByText("Article number 1 about the budget").closest("li")).toHaveTextContent("10.0%");
     // model performance dot plot: best F1 is highlighted
     expect(screen.getByText("93.0%")).toHaveClass("font-semibold");
   });
@@ -65,7 +66,7 @@ describe("Dashboard", () => {
     await userEvent.selectOptions(screen.getByLabelText("Model"), "naive_bayes");
 
     expect((await screen.findAllByText("No predictions match these filters.")).length).toBeGreaterThan(0);
-    expect(tile("Average confidence")).toHaveTextContent("–");
+    expect(tile("Average confidence in the verdict")).toHaveTextContent("–");
   });
 
   it("refreshes on demand", async () => {

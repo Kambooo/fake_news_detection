@@ -16,6 +16,8 @@ import {
   formatMetric,
   formatProbability,
   MODEL_LABELS,
+  STYLE_SCORE_LABEL,
+  styleProbability,
 } from "../format";
 import { useToast } from "../toast/ToastContext";
 
@@ -203,7 +205,10 @@ function Dashboard() {
           />
           <StatTile label="Labelled FAKE" value={summary.fake.toLocaleString()} />
           <StatTile label="Labelled REAL" value={summary.real.toLocaleString()} />
-          <StatTile label="Average confidence" value={formatProbability(summary.avg_confidence)} />
+          <StatTile
+            label="Average confidence in the verdict"
+            value={formatProbability(summary.avg_confidence)}
+          />
           <StatTile
             label="Models available"
             value={`${loadedCount} / ${models.length}`}
@@ -280,6 +285,9 @@ function Dashboard() {
               View all →
             </Link>
           </div>
+          {recent.length > 0 && (
+            <p className="-mt-2 mb-1 text-xs muted">The number is the {STYLE_SCORE_LABEL}.</p>
+          )}
           {recent.length === 0 ? (
             <p className="muted">{filtered ? "No predictions match these filters." : "Nothing here yet."}</p>
           ) : (
@@ -293,7 +301,10 @@ function Dashboard() {
                   <span className="hidden text-sm muted sm:inline">
                     {MODEL_LABELS[item.model] ?? item.model}
                   </span>
-                  <span className="text-sm tabular-nums muted">{formatProbability(item.confidence)}</span>
+                  <span className="text-sm tabular-nums muted" title={STYLE_SCORE_LABEL}>
+                    <span className="sr-only">{STYLE_SCORE_LABEL} </span>
+                    {formatProbability(styleProbability(item))}
+                  </span>
                 </li>
               ))}
             </ul>
