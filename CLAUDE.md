@@ -27,6 +27,7 @@ python -m train.significance             # bootstrap 95% CIs, McNemar (Holm), ca
 python -m train.robustness               # synthetic style/claim/wording check on all loaded models -> ml_models/robustness.json
 python -m data.download_claim_models     # optional claim check: NLI model (378 MB) + embedder (91 MB) + punkt_tab, pinned revisions; --xsmall adds the small NLI model
 python -m train.claim_timing             # claim check time per article on GPU/CPU (3 example articles, live Wikipedia) -> ml_models/claim_timing.json
+python -m train.eval_claims --part sanity   # claim-check evaluation -> ml_models/claim_check_eval.json; parts sanity (~7 min), robustness (~7 min), news (100 test articles, ~2.5 h, writes claim_check_review.csv), review (reads the marked CSV); evidence cached in data/cache/eval/
 ```
 
 Tests use a temporary SQLite DB (`tests/conftest.py` sets `DATABASE_URL` before importing the app) and the real `.pkl` models, so no PostgreSQL is needed. conftest also sets `CLAIM_CHECK_ENABLED=0`, so the shared app never loads the NLI model; claim-check tests install fakes from `tests/claim_fakes.py` (`FakeNli`, `FakeEmbedder`, `FakeRetriever`, `httpx.MockTransport` handlers for Wikipedia) via `claims.set_checker`, and never touch the network. `tests/test_claims_models.py` runs only with the downloaded models. `train_lstm.py` and `train_bert.py` are empty (DistilBERT is `train_distilbert.py`). `tests/conftest.py` exposes `DISTILBERT_AVAILABLE` (weights present and torch importable) and `SERVED_MODELS`; `tests/test_transformer.py` and the DistilBERT parts of `test_api.py` adapt to it, so the suite passes with and without DistilBERT (CI has none). Node is at `C:\Program Files\nodejs` if it is not on PATH.
@@ -83,5 +84,5 @@ BiLSTM, fact-checker-labelled test sets, tuning, clean-up, thesis docs). When a 
 read that file first and follow its ground rules (section 1): show a plan before each phase,
 stop and report after each phase, and wait for approval.
 Progress: Phase 0 done (16 December 2026); Phase 1 done on `feature/statistics`, Phase 2 on
-`feature/claims-backend` and Phase 3 on `feature/claims-frontend`, each stacked on the one before;
-none is merged yet.
+`feature/claims-backend`, Phase 3 on `feature/claims-frontend` and Phase 4 (partly) on
+`feature/claims-eval`, each stacked on the one before; none is merged yet.

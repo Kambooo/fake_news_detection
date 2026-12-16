@@ -444,6 +444,77 @@ The phase as planned:
 
 ## Phase 4. Claim-checking evaluation
 
+Partly done on 16 December 2026 (branch `feature/claims-eval`, stacked on
+`feature/claims-frontend`; decided while you were away, so the points marked *to confirm*
+need your OK). `python -m train.eval_claims --part sanity|robustness|news|review` writes one
+section each of `ml_models/claim_check_eval.json`. Wikipedia answers are cached in
+`data/cache/eval/` (git-ignored), so reruns send no requests. All runs use the served
+settings (thresholds 0.5 / 0.7 / 0.5, 8 claims, 5 passages, no fact-check key, no contact
+details in the `User-Agent`); nothing was tuned on these sets.
+
+- **FEVER (steps 1 and 5): not run, waiting for you.** Contamination: the NLI model was
+  trained on MNLI, ANLI and NLI-FEVER train (763,913 pairs); NLI-FEVER's train part is built
+  from FEVER's train claims, and its dev and test parts are FEVER's shared-task `paper_dev`
+  and `paper_test`, so those two are not training data (the dataset card notes 3 claims
+  shared between dev and train). The model card reports 0.777 accuracy on NLI-FEVER dev:
+  FEVER is in-domain, so its results are a best case. Licence CC BY-SA 3.0. Gold evidence is
+  given as page and sentence ids in the 2017 dump (over 1 GB, rule 6);
+  `copenlu/fever_gold_evidence` has the sentence text for SUPPORTS/REFUTES claims (its NOT
+  ENOUGH INFO evidence is retrieved, not gold; licence metadata cc-by-sa-3.0 and gpl-3.0).
+  *Choose:* (a) the claims only, end-to-end with live Wikipedia; (b) also the copenlu gold
+  evidence for the oracle step; (c) also the dump. Tuning the thresholds on `paper_dev` is
+  Phase 7 (ask first).
+- **Sanity set** (40 author-written claims, synthetic): 27 correct, 0 wrong, 13
+  NOT_ENOUGH_EVIDENCE (9 of them conflicts: one passage supports, another contradicts).
+  65 Wikipedia requests. Typical misses: a passage about a later event contradicts the claim
+  (S13, the French Revolution began in 1789: the flight to Varennes in 1791, P = 0.993); a
+  loosely related sentence supports a false claim and a conflict saves it (S02, Sydney as
+  capital: "Australia's financial capital", P = 0.838); retrieval finds the wrong page
+  (S25, "Au" → Astronomical unit), a heading as a passage (S21), a query without the decisive
+  words (S12), similarity just under the gate (S35, 0.451). The extractor itself would skip
+  S29, S39 and S40 (too short); the evaluation checks each claim directly.
+- **Robustness articles:** the 12 Northbridge articles give 42 claims, 41
+  NOT_ENOUGH_EVIDENCE and 1 CONTRADICTED (C3: "David Ruiz" matches an unrelated David Ruiz
+  on Wikipedia, P = 0.912). B1, the absurd claim, is not SUPPORTED. The style scores match
+  `robustness.json`. Three new wire-style pairs with a true and a false version (R1 Amazon,
+  R2 Berlin Wall, R3 capital of New Zealand): R1 as expected (SUPPORTED / CONTRADICTED); R2
+  true version NOT_ENOUGH_EVIDENCE (conflict), false version CONTRADICTED; R3 true version
+  SUPPORTED, false version (Auckland) NOT_ENOUGH_EVIDENCE (conflict: "Between 1842 and 1865
+  Auckland was the capital" contradicts at 0.996, but another passage supports). The style
+  models say REAL for both versions of every pair, and their P(FAKE) moves by at most 0.02.
+  So the claim check gives the true and the false version different verdicts in all three
+  pairs (fully as expected only in R1), while the style models cannot tell them apart.
+- **News articles** (25 FAKE- and 25 REAL-labelled from each test split, seed 42, live
+  Wikipedia): 599 claims from 100 articles (6.0 per article; 50 articles had more
+  check-worthy sentences than the 8 checked; 2 had none). 22 SUPPORTED (3.7%), 35
+  CONTRADICTED (5.8%), 542 NOT_ENOUGH_EVIDENCE (90.5%, 3 of them conflicts); 41 articles
+  have at least one decided claim. The verdicts do not follow the publisher labels: claims
+  from REAL-labelled articles were CONTRADICTED more often (7.0% against 4.3%) and SUPPORTED
+  less often (2.9% against 4.7%). Time: 10.9 requests and 77 s per article on average
+  without a cache (median 89 s, max 131 s); 47 of the 100 articles would exceed the served
+  90 s limit, so the last claims would come back unchecked. With the evidence cached and the
+  90 s limit applied, an article takes 1.8 s on average and every verdict is the same. 11 articles had warnings, none failed.
+- **Review sheet:** `ml_models/claim_check_review.csv` holds 50 of the 57 decided verdicts
+  (22 SUPPORTED, 28 CONTRADICTED) with the claim, the evidence passage and its link.
+  Semicolon-separated UTF-8, so Excel opens it as columns. *Please mark* each row in `mark`
+  as `correct`, `wrong` or `irrelevant` (the evidence is about something else), and put
+  `yes` in `time_mismatch` when a wrong CONTRADICTED comes from the article's age; then
+  `python -m train.eval_claims --part review` adds the shares to the JSON. A first reading
+  (not marks): many decided verdicts rest on passages about another time or event (R24, "No
+  charges have been brought against Netanyahu" in 2017, contradicted by the 2019
+  indictment; R35, a Yemen famine figure contradicted by a passage on Gaza in 2024), and
+  some claims are not sentences: Punkt splits after "Gov." (R04, R09: "...and New Jersey
+  Gov."), and a heading (R11) and a site footer (R40) passed the extractor.
+- **Step 6 (results on the Models or About page): not done.** It needs a new `/models` key
+  (rule 6), and the numbers are not final before the review marks and FEVER. *To confirm.*
+- **For Phase 7:** the conflict rule causes most NOT_ENOUGH_EVIDENCE on clear cases (9 of 40
+  sanity claims; 2 of the 6 versions of the real-fact pairs). Candidates, to compare on
+  FEVER `paper_dev` only: majority or best-passage decisions instead of "any contradiction
+  blocks", a stricter `T_CONTRADICT`, preferring passages from the page that matches the
+  claim's subject. **For Phase 8:** add "Gov." and similar titles to Punkt's abbreviations
+  (then rerun the news part, about 2 hours).
+- The thesis chapter on the claim check (method and these results) is left for Phase 9.
+
 Script `backend/train/eval_claims.py` → `ml_models/claim_check_eval.json`.
 
 1. **FEVER** (check the licence; ask before downloading).
