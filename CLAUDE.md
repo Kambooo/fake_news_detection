@@ -72,8 +72,10 @@ Docker: `docker compose up --build` from the repo root (postgres:17, backend on 
 5. **Explainability disclaimer:** Top TF-IDF features show statistical model signals, not factual verification—always reflect this in the UI.
 6. **Incremental workflow:** Complete one phase at a time, verify endpoints/tests, and summarize changed files before moving on.
 
-## Implementation Roadmap
-- **Phase 1 (Core Reliability & ML Fixes):** Fix TF-IDF vectorizer mismatch and deduplication across `train_*.py`, calibrate `LinearSVC`, move PostgreSQL URL to `.env` with proper FastAPI `Depends(get_db)` session management, add input validation/CORS/error handling, and verify `POST /predict`, `/history`, and `/stats`.
-- **Phase 2 (Academic Value & Evaluation):** Save real test metrics (Accuracy, Precision, Recall, F1, Confusion Matrix, training/inference time) to JSON/DB, replace the hardcoded frontend `Models` table, build the **Model Comparison** page (all models on one article + agreement/disagreement), and add **TF-IDF Explainability**.
-- **Phase 3 (UI & Analytics Polish):** Upgrade sidebar navigation, dark/light theme, Recharts analytics dashboard with date/model filters, and **About / Methodology** page.
-- **Phase 4 (Testing, Docker & Thesis Docs):** Add `pytest` + frontend tests, `docker-compose.yml` (PostgreSQL + FastAPI + React), `README.md`, and `docs/THESIS_ARCHITECTURE.md` with Mermaid diagrams.
+## Current work plan
+The original roadmap (Phases 1–4: reliability fixes, evaluation, UI, tests/Docker/docs) is complete.
+Current work follows `docs/plan/CLAIM_CHECK_PLAN.md` (claim-checking module, BiLSTM,
+fact-checker-labelled test sets, statistics, clean-up, thesis docs). When a task relates to it,
+read that file first and follow its ground rules (section 1): show a plan before each phase,
+stop and report after each phase, and wait for approval.
+Progress: Phase 0 not started.

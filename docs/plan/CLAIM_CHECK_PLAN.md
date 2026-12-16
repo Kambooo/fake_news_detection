@@ -1,0 +1,504 @@
+# Work plan: claim checking and the remaining thesis work
+
+This file is a work plan for Claude Code in the repository `Kambooo/fake_news_detection`.
+Follow it phase by phase. It builds on the state at commit `e53dc63` (preprocessing
+revision done, `preprocessing_v1/` kept, `bias_report.py` and `robustness.py` in place).
+
+Deadline: the thesis defence is about 8 weeks away (mid-February 2027; the plan was
+written on 16 December 2026). Code freeze is at the end of Phase 8: Phase 9 writes the
+final numbers into the documents, so the code must not change under it. Everything after
+Phase 9 is thesis writing.
+
+Revised on 16 December 2026 after a review against the code: the statistics and the small
+fixes from the second audit moved to a new Phase 1 (the later phases are renumbered), and
+claim extraction, the decision rule, the evaluation, the UI and the CI handling were
+tightened.
+
+---
+
+## 0. Why this work exists (read first)
+
+The 5 served models classify **writing style**, not truth. Both training datasets label
+articles by publisher (ISOT: REAL = Reuters only). `ml_models/robustness.json` shows it:
+the Reuters-style absurd claim (case B1) gets P(FAKE) of 0.005 from DistilBERT and under
+0.13 from every TF-IDF model, and negating a claim (B3 vs B4) does not reverse any verdict.
+The thesis already says this honestly (§11, §16).
+
+The main goal of this plan is a **claim-checking module**: a second, independent signal
+that checks the article's factual claims against outside evidence with a natural language
+inference (NLI) model, and answers per claim SUPPORTED / CONTRADICTED / NOT ENOUGH EVIDENCE.
+
+Secondary goals: back up the existing results with confidence intervals and significance
+tests (first, because they are cheap), complete the three-way comparison promised in the
+concept document (the deep-learning model, a BiLSTM, is missing: `train_lstm.py` is
+empty), evaluate on fact-checker-labelled data, and fix the small issues from the audits.
+
+---
+
+## 1. Ground rules (apply to every phase)
+
+1. **Follow `CLAUDE.md`.** Its engineering rules, conventions and commands apply. In
+   particular: inspect before editing, one phase at a time, verify and summarise changed
+   files before moving on, keep docs numbers/test counts/UI labels in sync, state only
+   verified results.
+2. **Stop after each phase.** Show: files changed, tests run and their results, new
+   numbers, open questions. Then wait for my OK before the next phase.
+3. **Show a plan first** at the start of each phase (files to touch, new dependencies,
+   anything risky) and wait for my OK.
+4. **Branches.** One branch per phase (`feature/claims-backend`, `feature/claims-frontend`,
+   ...). Commit with clear messages. Do not push or merge without asking me.
+5. **Never overwrite existing results.** Before anything rewrites `metrics.json`,
+   `cross_dataset.json`, `robustness.json`, `bias_report.json` or a saved model, copy the
+   current files to a versioned folder (same pattern as `ml_models/preprocessing_v1/`).
+6. **Ask before**: any download over ~100 MB, any dataset or model whose licence you have
+   not checked, any GPU training run longer than ~15 minutes, any change to the public
+   API shape of existing endpoints, any retraining of the served models.
+7. **Tests stay offline and CI stays green without PyTorch.** CI has no torch and no
+   DistilBERT, and no test may call the network (Wikipedia, Google). Every new feature
+   that needs torch, transformers or the network must be optional, exactly like
+   DistilBERT: the API starts without it, `/health` reports it as unavailable, and the
+   frontend shows "(not available)". Unit tests mock the network and the models. The CI
+   smoke test checks `/health` exactly (`.github/workflows/ci.yml`: `models_loaded` must
+   be the four TF-IDF models, `model_errors` may contain only `distilbert`): report a new
+   module under its own key, and add any new optional model to that check.
+8. **Honest numbers only.** If a result is worse than hoped, report it as it is. Never
+   tune thresholds on a test set. Write down every choice that affects a number
+   (label mappings, thresholds, sample sizes, seeds).
+9. **No single "truth score".** The style score and the claim check are always shown as
+   two separate signals. The claim check never writes FAKE/REAL into the `predictions`
+   table and is never averaged with the style models.
+10. **Environment.** Windows, Python 3.13 venv in `backend/venv`, GTX 1660 GPU (6 GB),
+    run Vitest from PowerShell (see `CLAUDE.md`). Wikimedia requires a descriptive
+    `User-Agent` header on API calls.
+11. **Outside services only on request.** The claim check sends sentences of the user's
+    article to Wikipedia (and to Google, if the Fact Check key is set). In the app it
+    runs only when the user asks for it, never automatically, and the UI and
+    `docs/USER_MANUAL.md` say which services receive the text.
+
+---
+
+## Phase 0. Reconnaissance (no code changes)
+
+- Read `CLAUDE.md`, `README.md`, `docs/THESIS_ARCHITECTURE.md` (especially §3, §7, §11,
+  §16–18), `app/main.py`, `services/model_manager.py`, `services/predictor.py`,
+  `services/transformer_model.py`, `routes/prediction.py`, `schemas/prediction.py`,
+  `train/robustness.py`, `tests/conftest.py`, `frontend/src/App.jsx`, `pages/Home.jsx`,
+  `components/Layout.jsx`, `components/Verdict.jsx`, `format.js`, `theme/tokens.js`,
+  `.github/workflows/ci.yml`, `backend/Dockerfile`, `docker-compose.yml`.
+- Run the backend tests and the frontend lint/tests/build to confirm the starting state.
+- Report: anything in this plan that conflicts with the code as it is, and your proposed
+  package layout and dependency list for Phase 2.
+
+Already known from the review on 16 December 2026 (re-check, do not take on trust):
+
+- `ArticleText` exists in `schemas/prediction.py`; the next Alembic revision is `0003`;
+  `tests/test_migrations.py` exists.
+- The routes are synchronous `def` functions, so slow HTTP calls run in FastAPI's thread
+  pool and do not block other requests.
+- `requirements.txt` has no HTTP client; `httpx` is only in `requirements-dev.txt`.
+- The CI smoke test checks the `/health` fields exactly (rule 7).
+- `prepare_transformer_text` still deletes some words in ordinary prose (see 2.1).
+- The Home page's "Confidence" is the probability of the predicted class,
+  max(P(FAKE), P(REAL)), not P(FAKE) (see Phase 3).
+- The concept document is not in the repository (see Phase 5).
+
+---
+
+## Phase 1. Statistics and small fixes for the existing results (no retraining)
+
+Cheap, and it backs up the numbers the defence will ask about first (is SVM's 0.936
+really better than logistic regression's 0.928?). Uses the saved models only.
+
+- `train/significance.py` → `ml_models/significance.json`:
+  - bootstrap 95% confidence intervals (1,000 resamples, fixed seed) for accuracy and F1
+    per model and test set;
+  - McNemar tests between every pair of models on the same test set;
+  - calibration: expected calibration error (10 bins), reliability-diagram data, and the
+    number and share of errors made at ≥ 90% confidence (the second audit found 71 of
+    DistilBERT's 129 WELFake errors there);
+  - the scores without the near-duplicates (cosine ≥ 0.9) and without the test articles
+    whose title also occurs in the training split (34 ISOT, 155 WELFake).
+- Models page: the intervals (`ScoreDotPlot` with error bars, or a table view) and the
+  reliability diagrams (in `ChartCard`, with a table view).
+- Thesis §11: intervals, McNemar results, calibration and confident errors, title
+  overlaps.
+- Small fixes from the second audit (16 December 2026):
+  - Compare page, "Why can models disagree?": it says all models see the same TF-IDF
+    features, which is wrong for DistilBERT. Fix it, and add the confidence explanation
+    the Home page already has.
+  - Thesis §11: the Random Forest file is 28.4 MB since `e53dc63`; the table still says
+    53.0 MB and the text "20–50 times larger" (it is now 11–27 times).
+  - `bias_report.py`: fit the probe vectorizers inside each cross-validation fold (a
+    `Pipeline` in `cross_val_score`), re-run it (rule 5: keep the old `bias_report.json`),
+    and sync the numbers in the README and the thesis.
+  - Thesis §7: say that "via:" in ordinary prose takes the rest of its sentence, that a
+    run of capitalised words before "contributed to this report" is removed even in
+    prose, and that the words Reuters, Breitbart and copyright are removed wherever they
+    appear. All are rare; changing the patterns would mean retraining all five models.
+
+---
+
+## Phase 2. Claim-checking backend (highest priority)
+
+### Package layout
+
+`backend/app/services/claims/`:
+
+| File | Job |
+|---|---|
+| `extract.py` | Split the article into sentences and pick check-worthy claims |
+| `retrieve.py` | Find evidence: Wikipedia, and optionally Google Fact Check Tools |
+| `nli.py` | Load the NLI model once; score (claim, evidence) pairs |
+| `verify.py` | Combine everything into per-claim verdicts and an article summary |
+| `cache.py` | Disk cache for retrieval results (also makes an offline demo possible) |
+| `config.py` (or in `app/config.py`) | Thresholds, limits, timeouts, model names, from env/defaults |
+
+Plus `backend/app/routes/claims.py`, `backend/app/schemas/claims.py`, and a new optional
+requirements file `requirements-claims.txt` (or extend `requirements-dl.txt` if that is
+cleaner; explain the choice). It needs at least `httpx` (the runtime requirements have no
+HTTP client) and `sentencepiece` (for the DeBERTa-v3 tokenizer).
+
+### 2.1 Claim extraction (`extract.py`)
+
+- Sentence split with NLTK (already a dependency) or spaCy `en_core_web_sm` if it is
+  clearly better; justify the choice and keep the dependency optional. NLTK needs its
+  `punkt_tab` data in Docker and CI (the stopwords are fetched at first use by
+  `_load_stopwords`; follow the same pattern or download at build time).
+- Work on the **original text** and keep character offsets into it: the UI highlights the
+  text the user pasted. Use the boilerplate patterns only to skip sentences that are
+  boilerplate; do not pass claims through `strip_boilerplate`, which still deletes words
+  in prose ("told Reuters" becomes "told"; "via: a leaked spreadsheet" disappears).
+- A sentence is check-worthy if it contains a named entity or capitalised name, a number,
+  a date or a measurable fact, and is not a question, quote-only, opinion ("I think",
+  "should"), or shorter than ~6 words.
+- Skip sentences that start with an unresolved pronoun ("He said…", "This was…"): they
+  cannot be checked out of context. Decide how reported speech ("X said that Y") is
+  handled (check Y, or the whole sentence) and document the choice.
+- Return up to `MAX_CLAIMS` (default 8), keeping their order and character offsets
+  (for highlighting in the UI).
+- Rule-based and fully unit-tested: it must be explainable in the thesis.
+
+### 2.2 Evidence retrieval (`retrieve.py`)
+
+- **Query building:** turn a claim into a search query (entities + key nouns), not the raw
+  sentence.
+- **Wikipedia:** MediaWiki API (`action=query&list=search`, then plain-text extracts).
+  Take the top 3 pages, split into passages of a few sentences, rank passages against the
+  claim with a small sentence-embedding model (e.g. `sentence-transformers/all-MiniLM-L6-v2`,
+  Apache 2.0; or mean-pooled embeddings via `transformers` to avoid an extra package), keep
+  the top `TOP_PASSAGES` (default 5) together with their similarity scores (the relevance
+  gate in 2.4 needs them). The extracts API returns a whole page for only one page per
+  request, and pages such as "Donald Trump" are very long: cap the passages per page, or
+  keep only passages that share a keyword with the claim before ranking them.
+- **Google Fact Check Tools API (optional):** `claims:search` with the key from env var
+  `FACTCHECK_API_KEY`. If the key is missing, skip it and say so in the response. Show the
+  publisher's own rating text ("False", "Mostly false", ...) as is; map it to a stance only
+  for unambiguous ratings, and document the mapping.
+- Use `httpx`, so the tests can replace the network with `httpx.MockTransport`. Timeouts
+  on every call (`RETRIEVAL_TIMEOUT_S`), a polite rate limit, a `User-Agent`, and a disk
+  cache keyed by query (`backend/data/cache/`, git-ignored and docker-ignored). A failing
+  source must never fail the whole request: return what is available plus a `warnings`
+  list.
+
+### 2.3 NLI (`nli.py`)
+
+- A pretrained NLI model from Hugging Face trained on MNLI/FEVER/ANLI, e.g.
+  `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (roughly 0.7 GB: ask before downloading,
+  rule 6). Check the licence and the label order in its config (do not assume
+  entailment = index 0). Write down which FEVER-derived data it was trained on; Phase 4
+  needs it. Consider a smaller variant if CPU latency is too high; measure both on CPU
+  and on the GTX 1660 and report.
+- Loaded once in the FastAPI lifespan, like `model_manager` does; imports of torch and
+  transformers only inside the load function. Load failure → module unavailable, API
+  still starts, `/health` lists the reason.
+- Batch the (claim, passage) pairs; use the GPU if available.
+
+### 2.4 Decision rule (`verify.py`)
+
+For each claim, over all its evidence passages:
+
+- Only passages with retrieval similarity ≥ `T_RELEVANCE` may decide a verdict. NLI models
+  often call a passage on the same topic, but about a different year or figure, a
+  contradiction.
+- `SUPPORTED` if max P(entailment) ≥ `T_SUPPORT`
+- `CONTRADICTED` if max P(contradiction) ≥ `T_CONTRADICT`, by default stricter than
+  `T_SUPPORT`, because a wrong "contradicted" is the more harmful mistake
+- if both fire on different passages: `NOT_ENOUGH_EVIDENCE` with `conflict: true`, and
+  both passages are returned and shown
+- otherwise `NOT_ENOUGH_EVIDENCE`
+- a fact-check match with an unambiguous rating can decide the claim; it is shown as the
+  evidence with its link
+
+Defaults for now: `T_SUPPORT` 0.5, `T_CONTRADICT` 0.7, `T_RELEVANCE` set from a few
+hand-checked examples and written down. All three are tuned in Phase 4 on a labelled
+tuning split, never on the test split. Keep `TOP_PASSAGES` the same for tuning and use:
+the maximum over more passages gives more chances for a false verdict.
+
+Per claim return: claim text, offsets, verdict, conflict flag, scores, best evidence
+snippet, source title and URL, source type (wikipedia/factcheck). Per article: counts per
+verdict, number of claims found, processing time, warnings, module/model versions.
+**No overall FAKE/REAL and no combined score.**
+
+### 2.5 API
+
+- `POST /verify-claims` with the same text validation as `/predict` (reuse
+  `ArticleText`). A **separate endpoint**, not part of `/predict`, so predictions stay
+  fast; the frontend calls it only when the user asks (rule 11).
+- Report the module in `/health` under its own key, e.g.
+  `claim_check: {available, reason, nli_model}`, never in `models_loaded` or
+  `model_errors` (rule 7). This changes an existing endpoint's response, so it goes into
+  the phase plan for my OK (rule 6).
+- 503 with a clear message if the module is unavailable; 504-style message or partial
+  result if retrieval times out.
+- Add the router in `main.py`. Update `docs/API.md` with real captured responses.
+
+### 2.6 Storage (optional but recommended)
+
+- New table `claim_checks` via a new Alembic revision `0003_...`: id, created_at,
+  article (or a hash and a preview), results JSON (SQLAlchemy `JSON`, portable to SQLite),
+  counts per verdict, processing_ms, nli_model. Portable SQL only (tests use SQLite).
+- Optional `prediction_id`/`comparison_id` link if the check was run together with a
+  prediction. Do not change the `predictions` table.
+
+### 2.7 Tests
+
+- Unit tests for extraction on fixed texts: claims kept; opinions, questions and
+  pronoun-led sentences dropped; offsets correct in the original text; a claim containing
+  "told Reuters" keeps the word.
+- Retrieval with mocked HTTP (no network): Wikipedia success, empty result, timeout,
+  missing Fact Check key.
+- Verification with a **fake NLI scorer** injected (no torch in CI): threshold logic, the
+  relevance gate, a conflict giving NOT_ENOUGH_EVIDENCE with the flag set,
+  NOT_ENOUGH_EVIDENCE when nothing is retrieved.
+- API tests: module available (with fakes) and unavailable (503), validation errors,
+  `/health` still satisfies the CI smoke-test check, the migration test still passes.
+- A test marked to run only when torch and the NLI model are present (like
+  `DISTILBERT_AVAILABLE`): "X is safe" vs "X is not safe" with the same evidence passage
+  gives opposite stances.
+- Report the average and maximum time per article on CPU and GPU for 3 example articles.
+
+---
+
+## Phase 3. Claim-checking frontend
+
+- **Home page:** after a prediction, a **"Check claims"** button calls `/verify-claims`
+  and shows a second panel, "Claim check", next to the existing result. It does not run
+  automatically: it takes 10–30 s and sends the text to outside services (rule 11). The
+  existing panel is renamed to make clear it is a style signal, e.g. "Writing style".
+  **The label must describe the number shown:** "P(unreliable-source style)" fits
+  `fake_probability`, not the current "Confidence" value, which is the probability of the
+  predicted class. Use the same wording on every page that shows the score (Compare,
+  History, Analytics, Dashboard), or explain in the phase plan why not. Keep the existing
+  not-a-fact-check notice.
+- **New page `/claims` ("Claim check")** in the sidebar: paste an article, see each
+  extracted claim with its verdict, the evidence snippet, the source link and the scores;
+  the claim sentences highlighted in the article (reuse `HighlightedText` ideas).
+- **Verdict styling:** three states with an icon + text label, never colour only. Do not
+  use red/green, and do not reuse the REAL/FAKE blue and orange either: that would tie the
+  claim verdicts to the style verdicts. Add new tokens to both `index.css` and
+  `theme/tokens.js`, checked with the dataviz palette validator in light and dark mode.
+- Loading state (it can take 10–30 s): skeletons and a per-step status if feasible;
+  unavailable state when `/health` says the module is off; partial-result warnings.
+- Next to the button: which services receive the sentences (Wikipedia; Google Fact Check
+  if enabled).
+- Text under the panel: "Claims are checked against Wikipedia and published fact-checks.
+  Recent or local news often has no evidence yet, so 'not enough evidence' is common and
+  does not mean the claim is false."
+- Optional: show claim checks in History (separate filter or tab) if 2.6 was done.
+- Tests in the existing style (`vi.mock` of `src/api.js`, `renderWithProviders`, fixtures
+  in `src/test/fixtures.js`, `beforeEach(() => { ... })` with braces). Follow the ESLint
+  React Compiler rules from `CLAUDE.md`. Lint, tests and build must pass.
+
+---
+
+## Phase 4. Claim-checking evaluation
+
+Script `backend/train/eval_claims.py` → `ml_models/claim_check_eval.json`.
+
+1. **FEVER** (check the licence; ask before downloading).
+   - **Contamination check first:** the NLI model was trained partly on FEVER-derived
+     data (2.3). Confirm that the evaluation splits were not part of it. Even then, FEVER
+     is in-domain for this model and unlike news (short claims edited from Wikipedia
+     sentences), so report the FEVER results as a best case, not as performance on news.
+   - Use the labelled shared-task splits: tune `T_SUPPORT`, `T_CONTRADICT` and
+     `T_RELEVANCE` on one labelled split (e.g. a sample of `paper_dev`) and report on
+     another (e.g. `paper_test`), never the same. Sample sizes around 1,000 claims per
+     split, stratified by label, fixed seed.
+   - **(a) Oracle evidence:** give the NLI model FEVER's gold evidence sentences. This
+     measures the NLI step alone. FEVER gives the evidence as page and sentence numbers in
+     its 2017 Wikipedia dump, which is well over 1 GB: ask before downloading it, or use a
+     preprocessed copy that includes the sentence text (check its licence, and that it is
+     not the NLI model's training data). NOT ENOUGH INFO claims have no gold evidence:
+     document how they are handled (e.g. retrieved evidence, or excluded with a note).
+   - **(b) End-to-end:** the real pipeline with live Wikipedia retrieval. Note that FEVER
+     was built on a 2017 Wikipedia dump, so live pages differ; report this as a limitation.
+   - Report accuracy, macro-F1, per-class precision/recall/F1, confusion matrix,
+     retrieval hit rate where measurable, time per claim.
+2. **News articles from the app's own test sets.** This is the check of how the module
+   behaves on its real input.
+   - Run the checker on 100 test articles (50 ISOT, 50 WELFake, fixed seed): claims found
+     per article, the share of each verdict, time per article.
+   - Claude prepares a CSV of 50 decided verdicts (SUPPORTED/CONTRADICTED) with the claim,
+     the evidence and its link; I mark each as correct, wrong, or evidence irrelevant. The
+     script reads the marked CSV and reports the share correct.
+   - The articles are from 2016–17 and Wikipedia describes today ("X is the current
+     minister" was true then): count how many wrong CONTRADICTED verdicts come from this
+     time mismatch.
+3. **Robustness cases:**
+   - Every Northbridge case also gets a claim-check result, saved next to the style
+     scores (extend `train/robustness.py` or a sibling script; rule 5). Northbridge is
+     fictional, so NOT_ENOUGH_EVIDENCE is expected. B1 (absurd claim) not being SUPPORTED
+     is a sanity check, not evidence: nothing can be retrieved for it.
+   - Add 2–3 wire-style articles that state well-documented falsehoods about real facts
+     that do not change over time (geography, historical dates), plus their true
+     versions. Expected: the style models say REAL for both; the claim check should say
+     CONTRADICTED for the false versions and SUPPORTED for the true ones. This is the
+     central demonstration that the second signal adds information; report it whatever
+     the result.
+4. **Sanity set:** a small author-written set (~40 claims) about well-known facts:
+   true statements, false statements, and negated pairs (e.g. capital cities, dates,
+   scientific facts). Label it clearly as synthetic and author-written in the file and
+   in the thesis.
+5. **Error analysis:** take 30 FEVER errors and classify them: claim extraction,
+   retrieval missed, wrong passage ranked first, NLI wrong, threshold. Save the counts
+   and 5 short examples.
+6. Show the results on the Models or About page (a "Claim check" section with the
+   numbers coming from the JSON, like the existing metrics).
+
+---
+
+## Phase 5. BiLSTM (completes the concept document's comparison)
+
+The concept document promises traditional ML vs deep learning (LSTM/GRU/CNN) vs
+transformers. Only the first and last exist. The concept document is not in the
+repository: quote its relevant paragraph in the phase plan, so the model matches what was
+promised. Time-box this phase to about two days of work.
+
+- Implement in **PyTorch** (already in `requirements-dl.txt`), not Keras. Delete the
+  empty legacy `lstm_model.h5` and `train_bert.py` once the new model exists.
+- `train/train_lstm.py` following the model-module convention in `CLAUDE.md`
+  (MODEL_KEY, MODEL_FILE, DISPLAY_NAME, ..., entries in `train_all.py` or a separate
+  optional entry like DistilBERT, `cross_dataset.py`, `model_manager`, the `ModelName`
+  Literal and frontend `MODEL_LABELS`).
+- Input: the same split as the other models. Tokenisation from
+  `prepare_transformer_text` (lowercased; keep stopwords and word order).
+  Embeddings: start with trainable embeddings; pretrained GloVe 100d only if time allows
+  (`glove.6B` is about an 800 MB download: ask first). Bidirectional LSTM, max length
+  256–400 tokens, dropout, early stopping on a validation split carved from the training
+  split.
+- Temperature scaling for calibrated probabilities, as for DistilBERT.
+- Optional serving behind the same `predict_proba` interface (`input_kind` like the
+  transformer), gradient × input explanations, unavailable without torch. It will be
+  missing in CI and Docker: add it to the `model_errors` allowed by the CI smoke test
+  (rule 7).
+- Run setups A/B/C of the cross-dataset experiment and add it to `robustness.py`.
+- Report training time on the GTX 1660 and inference time on CPU.
+
+---
+
+## Phase 6. Fact-checker-labelled test sets for the style models (optional)
+
+Goal: one table showing how the style models do on labels that come from fact-checkers
+instead of publishers.
+
+- **LIAR** (12.8K PolitiFact statements, 6 labels). Check the licence. Map to binary
+  and document it, e.g. FAKE = pants-fire/false/barely-true, REAL = mostly-true/true,
+  half-true excluded (also report the result if half-true is included). Its items are
+  one-sentence statements, not articles, so models trained on full articles will
+  probably score near chance: report it as that.
+- **FakeNewsNet, PolitiFact part only (optional).** Its labels come from PolitiFact
+  fact-checks. The repo ships URLs, not texts, and many links are dead: ask before
+  crawling, report how many articles could be fetched. Its real articles still come
+  mostly from mainstream outlets and its fake ones from fringe sites, so it is not a
+  clean truth test either; say so. Do **not** use the GossipCop part: its REAL side is
+  one publisher (E! Online), the same confound as ISOT.
+- Remove overlaps between LIAR and FakeNewsNet (both come from PolitiFact) and with the
+  training data.
+- Score all served models (no retraining); report accuracy, F1, ROC-AUC, Brier and the
+  share predicted REAL, separately per dataset (LIAR is short statements, not articles).
+- Also run the claim checker end-to-end on a sample of LIAR statements and report how
+  often it finds evidence at all.
+- Script `train/truth_eval.py` → `ml_models/truth_eval.json`; show it on the Models page.
+
+---
+
+## Phase 7. Tuning (optional; ask me first)
+
+- A validation split carved from the training split only, a small hyperparameter search
+  (C for LR/SVM, alpha for NB, trees/depth for RF), retrain the four TF-IDF models once,
+  save the old results first (rule 5). DistilBERT is not retrained.
+- Re-run `significance.py` (Phase 1) and the other result scripts afterwards, so every
+  number matches the served models.
+
+---
+
+## Phase 8. Audit leftovers and clean-up
+
+- `/health`: add a database check (the claim-module status comes in Phase 2). Keep the
+  response useful for the Docker healthcheck and the CI smoke test; adjust the compose
+  healthcheck if needed.
+- `/stats` returns `avg_confidence` as 0–100 while `/analytics` uses 0–1: make them
+  consistent or document clearly; update the frontend and tests.
+- `cross_dataset.json`: Brier score for every model, not only DistilBERT.
+- Backend Docker image: run as a non-root user. Compose: document a non-default
+  `POSTGRES_PASSWORD`.
+- Remove dead files: `backend/models/*.pkl`, `ml_models/tfidf_vectorizer.pkl`, legacy
+  LSTM/BERT stubs (if not done in Phase 5), and `python-multipart` if nothing uses it
+  (verify with a search first).
+- Frontend bundle: code-split the heavy pages (Recharts) with `React.lazy`.
+
+Code freeze at the end of this phase.
+
+---
+
+## Phase 9. Documentation and thesis text (after the code freeze)
+
+Update, with verified numbers only:
+
+- `docs/THESIS_ARCHITECTURE.md`:
+  - §1 objectives: the system now gives two separate signals.
+  - §3 architecture: claim-checking pipeline diagram (Mermaid).
+  - §4 technology choices: NLI model, retrieval, why no single truth score.
+  - §5 database: `claim_checks` table if added.
+  - §6 datasets: FEVER, LIAR, FakeNewsNet PolitiFact, licences, label mappings.
+  - §9 algorithms: BiLSTM; NLI.
+  - §10 method: claim-check evaluation, threshold tuning, significance tests.
+  - §11 results: claim-check results (FEVER as a best case, the news-article check), the
+    Northbridge and real-fact cases with both signals side by side, truth-labelled table,
+    BiLSTM. The confidence intervals are there since Phase 1; update them if Phase 7
+    retrained.
+  - §16 limitations: evidence coverage, live Wikipedia vs FEVER dump, 2016–17 articles
+    checked against today's Wikipedia, NLI errors, claim extraction is rule-based,
+    latency, DistilBERT training is not bit-for-bit reproducible.
+  - §17 future work and §18 implemented vs planned: update.
+- `README.md` (features table, results), `docs/API.md`, `docs/USER_MANUAL.md` (quote the
+  real UI labels; say which outside services receive the text when the claim check
+  runs), `CLAUDE.md` (new modules, commands, conventions).
+- Test counts and numbers in sync everywhere.
+- A short `docs/DEMO.md`: 5–6 prepared articles for the defence (a wire-style real story,
+  a tabloid false story, a wire-style false claim about real facts where the two signals
+  disagree, the Northbridge B1 case, a famous debunked claim, a negation pair), the
+  expected output of both signals, and how to run the demo offline from the retrieval
+  cache.
+
+---
+
+## Fallback if time runs short
+
+If Phase 4 is not finished by about 25 January: drop the Fact Check API, keep Wikipedia +
+NLI, report FEVER oracle evidence and the news-article check (Phase 4, step 2) only, and
+move Phases 6–8 to "future work". The thesis is still complete with Phases 1–5 and 9.
+
+---
+
+## Definition of done
+
+- Backend and frontend tests, lint and build pass; CI is green without torch.
+- `/verify-claims` works locally with the NLI model; the API still starts without it.
+- The negation pair gives opposite stances with the same evidence; B1 is not SUPPORTED;
+  the real-fact cases and the news-article check are reported with both signals,
+  whatever the result.
+- Confidence intervals, McNemar tests and calibration are in `significance.json` and in
+  the thesis.
+- Every number in the docs comes from a JSON file produced by a script in `backend/train/`.
+- The UI never presents one combined truth score.
