@@ -55,7 +55,7 @@ def _round(metrics):
     return {
         k: (round(v, 6) if isinstance(v, float) else v)
         for k, v in metrics.items()
-        if k in ("accuracy", "precision", "recall", "f1", "roc_auc",
+        if k in ("accuracy", "precision", "recall", "f1", "roc_auc", "brier",
                  "confusion_matrix")
     }
 
