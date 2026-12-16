@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/kambooo/fake_news_detection/actions/workflows/ci.yml/badge.svg)](https://github.com/kambooo/fake_news_detection/actions/workflows/ci.yml)
 
-A web application that classifies English news articles as **FAKE** or **REAL** using four classical machine-learning models (TF-IDF + Logistic Regression, calibrated Linear SVM, Random Forest, calibrated Complement Naive Bayes) and, optionally, a fine-tuned DistilBERT transformer. It explains each prediction with the terms that pushed the model, compares all models on one article, logs every prediction to PostgreSQL and shows analytics over that history.
+A web application that classifies English news articles as **FAKE** or **REAL** using four classical machine-learning models (TF-IDF + Logistic Regression, calibrated Linear SVM, Random Forest, calibrated Complement Naive Bayes) and, optionally, two neural networks: a BiLSTM trained from scratch and a fine-tuned DistilBERT transformer. It explains each prediction with the terms that pushed the model, compares all models on one article, logs every prediction to PostgreSQL and shows analytics over that history.
 
 > The models learn the **writing style** of their training data, not facts. A prediction is a statistical signal, not a fact check.
 
@@ -42,12 +42,13 @@ Each dataset is split 80/20 (stratified, `random_state=42`) and the train splits
 | DistilBERT (fine-tuned, optional) | 0.986 | 0.984 | 0.993 | 0.969 |
 | Linear SVM (calibrated) | 0.936 | 0.930 | 0.957 | 0.888 |
 | Logistic Regression | 0.928 | 0.919 | 0.949 | 0.873 |
+| BiLSTM (optional) | 0.923 | 0.913 | 0.940 | 0.874 |
 | Random Forest | 0.898 | 0.885 | 0.931 | 0.816 |
 | Naive Bayes (calibrated) | 0.863 | 0.857 | 0.940 | 0.745 |
 
 **What these numbers measure.** Both datasets label articles by publisher, not by checking each claim: in ISOT every REAL article is from Reuters and every FAKE one from a site flagged as unreliable. The scores therefore measure how well a model recognises those publishers' style on articles like the ones it was trained on, not how well it detects false claims. A classifier that sees only an article's stopwords, or six counts such as its length and number of exclamation marks, already reaches 92% or 83% accuracy on ISOT, and rewording the same facts in a tabloid style can flip a verdict (thesis documentation, §6 and §11).
 
-Source-specific boilerplate (Reuters datelines, image credits, tweet embeds, newsletter footers, etc.) is stripped before training, because it identifies the class almost perfectly and would otherwise inflate the scores; negations ("not", "doesn't", and the apostrophe-less "doesn t" common in the fake articles) are kept. The cross-dataset experiment (Models page) shows that TF-IDF models trained on ISOT alone score 54–61% accuracy on unseen WELFake articles, close to the 56% of always answering REAL; DistilBERT reaches 64% but mostly by answering REAL (F1 for FAKE 0.43). This is why the app uses combined training.
+Source-specific boilerplate (Reuters datelines, image credits, tweet embeds, newsletter footers, etc.) is stripped before training, because it identifies the class almost perfectly and would otherwise inflate the scores; negations ("not", "doesn't", and the apostrophe-less "doesn t" common in the fake articles) are kept. The cross-dataset experiment (Models page) shows that TF-IDF models trained on ISOT alone score 54–61% accuracy on unseen WELFake articles, close to the 56% of always answering REAL; the BiLSTM scores 56%, making the same mistake (most real articles from other outlets are labelled FAKE), and DistilBERT reaches 64% but mostly by answering REAL (F1 for FAKE 0.43). This is why the app uses combined training.
 
 ## Installation
 
@@ -157,7 +158,7 @@ The database tables are created and updated by Alembic migrations, which the API
 
 ### Checking the installation
 
-- http://127.0.0.1:8000/health lists the loaded models; the four TF-IDF models should be there. `model_errors` lists `distilbert` unless it is installed (see below). `claim_check` says whether the optional claim check is available and, if not, why.
+- http://127.0.0.1:8000/health lists the loaded models; the four TF-IDF models should be there. `model_errors` lists `bilstm` and `distilbert` unless they are installed (see below). `claim_check` says whether the optional claim check is available and, if not, why.
 - Open http://localhost:5173, paste an article on the Analyze page and click **Analyze article**. The result should appear and the History page should list it.
 
 ## Development
@@ -185,7 +186,18 @@ pip install -r requirements-dl.txt
 python -m train.train_distilbert --setups B A C   # ~1.5 h on a GTX 1660; B alone ~45 min
 ```
 
-Setup B (ISOT + WELFake) is the served model: it is saved to `ml_models/distilbert/` and added to `metrics.json`. Setups A and C only add DistilBERT's rows to `cross_dataset.json`. `--limit 2000` runs a short trial that saves nothing, and `--fp16` enables mixed precision (faster only on GPUs with tensor cores; 4.7 times slower on a GTX 1660). Restart the API afterwards; it then serves DistilBERT on the GPU if CUDA is available, otherwise on the CPU (about 54 ms per article). The frontend shows models the API has not loaded as "(not available)".
+Setup B (ISOT + WELFake) is the served model: it is saved to `ml_models/distilbert/` and added to `metrics.json`. Setups A and C only add DistilBERT's rows to `cross_dataset.json`. `--limit 2000` runs a short trial that saves nothing, and `--fp16` enables mixed precision (faster only on GPUs with tensor cores; 4.7 times slower on a GTX 1660). Restart the API afterwards; it then serves DistilBERT on the GPU if CUDA is available, otherwise on the CPU (about 60 ms per article). The frontend shows models the API has not loaded as "(not available)".
+
+### Optional: BiLSTM
+
+The BiLSTM is a sixth model: a recurrent neural network trained from scratch on the same articles, with no pretrained language knowledge. Like DistilBERT it is served only when PyTorch and its trained weights are installed locally; the weights (27 MB) are not in the repository and not in the Docker image. With the packages from the DistilBERT section and WELFake installed:
+
+```bash
+cd backend
+python -m train.train_lstm --setups B A C   # ~22 min on a GTX 1660, most of it preparing the data; training B ~4 min
+```
+
+Setup B (ISOT + WELFake) is the served model: it is saved to `ml_models/bilstm/` and added to `metrics.json`, with its inference time on the CPU. Setups A and C only add the BiLSTM's rows to `cross_dataset.json`. `--limit 2000` runs a short trial that saves nothing. Restart the API afterwards; it serves the BiLSTM on the GPU if CUDA is available, otherwise on the CPU (about 26 ms per article).
 
 ### Optional: claim check
 
@@ -237,10 +249,10 @@ The times are for a first run at 10 requests a minute. Wikipedia answers are kep
 ## Tests
 
 ```bash
-cd backend && python -m pytest                       # 259 tests; temporary SQLite DB, no PostgreSQL needed
+cd backend && python -m pytest                       # 269 tests; temporary SQLite DB, no PostgreSQL needed
 cd backend && python -m pytest tests/test_ml.py      # one file
 cd backend && python -m pytest -k history            # tests whose name contains "history"
-cd frontend && npm test                              # 100 tests, Vitest + Testing Library (jsdom)
+cd frontend && npm test                              # 102 tests, Vitest + Testing Library (jsdom)
 cd frontend && npx vitest run src/pages/History.test.jsx
 cd frontend && npm run lint
 ```
@@ -251,6 +263,7 @@ cd frontend && npm run lint
 | Backend | `tests/test_ml.py` | Saved models are fitted TF-IDF pipelines; probabilities are valid; explanation weights reproduce each model's own score; evaluation metrics against a hand-computed example; deduplication and stratified split |
 | Backend | `tests/test_preprocessing.py`, `test_explainer.py` | Dateline and boilerplate removal (markers go, surrounding sentences stay), negation handling, explanation directions, `/explain` and `/models/{model}/features` |
 | Backend | `tests/test_transformer.py` | DistilBERT probabilities, explanation terms and signs, `/predict` and `/explain` with it (skipped unless DistilBERT is installed) |
+| Backend | `tests/test_lstm.py` | BiLSTM tokenisation, vocabulary and encoding; with PyTorch, a tiny untrained network: valid probabilities that padding does not change, temperature, explanation terms, save and load, `/predict` with it and no global terms (no trained weights needed) |
 | Backend | `tests/test_migrations.py` | Fresh and pre-migration databases upgrade (and downgrade) correctly, keeping existing rows |
 | Backend | `tests/test_reliability.py` | Database failures give 503 and other errors 500 without leaking details; sessions are rolled back and closed; logs exclude query strings; API docs are served |
 | Backend | `tests/test_significance.py` | Bootstrap resampling, McNemar p-values, Holm correction, calibration error and title matching against hand-computed values; the report's checks against `metrics.json` |
@@ -274,7 +287,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and 
 | POST | `/predict` | `{text, model}` → prediction, probability, explanation; saved to history |
 | POST | `/compare` | `{text}` → every model's result, processing time and agreement; saved with `source=compare` |
 | GET | `/models` | Metrics, dataset statistics, cross-dataset results, confidence intervals and significance tests, load status |
-| GET | `/models/{model}/features?top_n=` | The terms a TF-IDF model weights most overall (404 for `distilbert`) |
+| GET | `/models/{model}/features?top_n=` | The terms a TF-IDF model weights most overall (404 for `bilstm` and `distilbert`) |
 | POST | `/explain` | `{text, model, top_n}` → prediction with explanation; not saved |
 | GET | `/history?page=&page_size=&q=&prediction=&model=&source=&start=&end=&sort=` | Saved predictions: search, filters, date range, date sort, pagination |
 | GET | `/history/{id}` | One saved prediction with the full article |
@@ -287,7 +300,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and 
 | GET, DELETE | `/claim-checks/{id}` | One saved claim check; delete it |
 | GET | `/health` | Loaded models, load errors and the claim check's status |
 
-Request and response examples: [docs/API.md](docs/API.md). `model` is one of `logistic`, `svm`, `random_forest`, `naive_bayes`, `distilbert` (503 if it is not installed). Article text must be 20–50,000 characters.
+Request and response examples: [docs/API.md](docs/API.md). `model` is one of `logistic`, `svm`, `random_forest`, `naive_bayes`, `bilstm`, `distilbert` (503 if it is not installed). Article text must be 20–50,000 characters.
 
 ## Licence and data credits
 

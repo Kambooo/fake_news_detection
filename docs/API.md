@@ -4,7 +4,7 @@ The backend is a FastAPI service. When it is running, interactive documentation 
 
 - Base URL: `http://127.0.0.1:8000` (local) or `http://localhost:8000` (Docker).
 - Requests and responses are JSON. Timestamps are UTC without a time-zone suffix (`2026-12-15T00:57:45.686452`).
-- `model` is one of `logistic`, `svm`, `random_forest`, `naive_bayes`, `distilbert`. DistilBERT is optional: where PyTorch or its weights are not installed (for example in Docker), requests for it return `503`.
+- `model` is one of `logistic`, `svm`, `random_forest`, `naive_bayes`, `bilstm`, `distilbert`. The BiLSTM and DistilBERT are optional: where PyTorch or a model's weights are not installed (for example in Docker), requests for it return `503`.
 - The claim check (`/verify-claims`) is optional too: it needs PyTorch, the downloaded NLI and embedding models and NLTK's `punkt_tab` data (see the README), and returns `503` without them. It is the only endpoint that calls outside services (Wikipedia, and Google Fact Check Tools if a key is set).
 - Article text must be 20–50,000 characters after trimming whitespace.
 - There is no authentication: the system is a single-user prototype. CORS only admits the origins in `CORS_ORIGINS`.
@@ -38,7 +38,7 @@ The backend is a FastAPI service. When it is running, interactive documentation 
 | 422 | Invalid input (validation) | `{"detail": [{"loc": ["body", "text"], "msg": "Value error, Text must be at least 20 characters.", …}]}` |
 | 422 | Text has no words left after cleaning | `{"detail": "The text contains no usable words after cleaning."}` |
 | 404 | Unknown prediction id | `{"detail": "Prediction not found."}` |
-| 404 | Global term weights requested for DistilBERT | `{"detail": "This model has no global term weights; explain an article instead."}` |
+| 404 | Global term weights requested for the BiLSTM or DistilBERT | `{"detail": "This model has no global term weights; explain an article instead."}` |
 | 404 | Unknown claim check id | `{"detail": "Claim check not found."}` |
 | 503 | The requested model failed to load or is not installed | `{"detail": "Model 'svm' is unavailable (…)."}` |
 | 503 | The claim check is not installed or switched off | `{"detail": "Claim checking is unavailable: switched off (CLAIM_CHECK_ENABLED=0)."}` |
@@ -109,34 +109,57 @@ Response `200`:
 }
 ```
 
+- For the BiLSTM (`"model": "bilstm"`), `method` is also `gradient_x_input`, computed on its word embeddings and summed over the word's occurrences; numbers, stopwords and words outside its vocabulary are left out. The same article (after a warm-up request to `/explain`):
+
+```json
+{
+  "prediction": "REAL", "confidence": 0.9988, "fake_probability": 0.0012, "model": "bilstm", "processing_ms": 5.18,
+  "explanation": {
+    "method": "gradient_x_input",
+    "directional": true,
+    "terms": [
+      { "term": "vote", "weight": 0.68944, "direction": "FAKE" },
+      { "term": "infrastructure", "weight": 0.35355, "direction": "FAKE" },
+      …
+      { "term": "tuesday", "weight": -1.20557, "direction": "REAL" },
+      { "term": "month", "weight": -0.75683, "direction": "REAL" },
+      …
+    ]
+  }
+}
+```
+
+The two neural models weigh the same words differently (DistilBERT pushes "announced" towards REAL, the BiLSTM towards FAKE), so their explanations are not comparable term by term. The BiLSTM's strongest REAL term is the weekday of the agency dateline style ("on Tuesday"), as for the TF-IDF models.
+
 ## POST /compare
 
 Run every loaded model on one article. Each model's result is saved as its own history row with `source = "compare"` and the returned `comparison_id`.
 
 Request: `{ "text": "…" }` (the Senate article above)
 
-Response `200`, with DistilBERT installed:
+Response `200`, with the BiLSTM and DistilBERT installed (a second request, after the models had warmed up):
 
 ```json
 {
-  "comparison_id": "c2c4202db1b54274ab8205116b8f086a",
+  "comparison_id": "8aab9a5d8c794c46879182a9c1bb900d",
   "results": [
-    { "prediction": "REAL", "confidence": 0.9773, "fake_probability": 0.0227, "model": "logistic", "processing_ms": 1.26 },
+    { "prediction": "REAL", "confidence": 0.9773, "fake_probability": 0.0227, "model": "logistic", "processing_ms": 1.17 },
     { "prediction": "REAL", "confidence": 0.9992, "fake_probability": 0.0008, "model": "svm", "processing_ms": 4.43 },
-    { "prediction": "REAL", "confidence": 0.92, "fake_probability": 0.08, "model": "random_forest", "processing_ms": 44.21 },
-    { "prediction": "REAL", "confidence": 0.9443, "fake_probability": 0.0557, "model": "naive_bayes", "processing_ms": 7.02 },
-    { "prediction": "REAL", "confidence": 0.9952, "fake_probability": 0.0048, "model": "distilbert", "processing_ms": 118.06 }
+    { "prediction": "REAL", "confidence": 0.92, "fake_probability": 0.08, "model": "random_forest", "processing_ms": 40.15 },
+    { "prediction": "REAL", "confidence": 0.9443, "fake_probability": 0.0557, "model": "naive_bayes", "processing_ms": 7.04 },
+    { "prediction": "REAL", "confidence": 0.9978, "fake_probability": 0.0022, "model": "bilstm", "processing_ms": 4.8 },
+    { "prediction": "REAL", "confidence": 0.9952, "fake_probability": 0.0048, "model": "distilbert", "processing_ms": 24.69 }
   ],
   "agreement": "unanimous",
   "consensus": "REAL",
   "fake_votes": 0,
-  "real_votes": 5,
-  "mean_fake_probability": 0.0328,
+  "real_votes": 6,
+  "mean_fake_probability": 0.0277,
   "unavailable_models": []
 }
 ```
 
-`agreement` is `unanimous`, `majority` or `split` (an even vote, then `consensus` is `null`; only possible with four models). Without DistilBERT (as in the Docker image) `results` has four entries and `unavailable_models` is `["distilbert"]`. Each model's `processing_ms` includes the shared cleaning step, so it is the time that model would need on its own.
+`agreement` is `unanimous`, `majority` or `split` (an even vote, then `consensus` is `null`; only possible with an even number of models). Without the BiLSTM and DistilBERT (as in the Docker image) `results` has four entries and `unavailable_models` is `["bilstm", "distilbert"]`. Each model's `processing_ms` includes the shared cleaning step, so it is the time that model would need on its own.
 
 ## POST /explain
 
@@ -157,20 +180,20 @@ Evaluation results written by training (`ml_models/metrics.json`), the cross-dat
   "cross_dataset": { "setups": { "A": "Train on ISOT", … }, "models": { … } },
   "significance": {
     "settings": { "positive_class": "FAKE", "bootstrap": { "resamples": 1000, "seed": 42, … }, … },
-    "models": ["logistic", "svm", "random_forest", "naive_bayes", "distilbert"],
+    "models": ["logistic", "svm", "random_forest", "naive_bayes", "bilstm", "distilbert"],
     "unavailable": {},
     "test_sets": { "isot": { "articles": 7661, "fake": 3476, "near_duplicates": 84, "title_overlaps": 35, … }, … },
     "intervals": { "logistic": { "combined": { "accuracy": { "estimate": 0.927561, "low": 0.922737, "high": 0.932145 }, "f1": { … } }, … }, … },
     "mcnemar": [
       { "test_set": "combined", "a": "logistic", "b": "svm", "a_only_correct": 149, "b_only_correct": 257,
         "accuracy_difference": { "estimate": -0.008683, "low": -0.011899, "high": -0.005546 },
-        "p_value": 9.25687e-08, "p_holm": 4.62843e-07, "significant": true },
+        "p_value": 9.25687e-08, "p_holm": 1.11082e-06, "significant": true },
       …
     ],
     "calibration": { "logistic": { "combined": { "ece": 0.056229, "errors": 901, "confident_errors": 51, "accuracy_when_confident": 0.992826,
       "reliability": [{ "low": 0.0, "high": 0.1, "articles": 4319, "mean_predicted": 0.03888, "observed_fake": 0.003936 }, …], … }, … }, … },
     "subsets": { "logistic": { "external": { "all": { "accuracy": 0.881934, "f1": 0.873144 }, "without_either": { "accuracy": 0.876989, "f1": 0.857217 }, … }, … }, … },
-    "checks": { "metrics_json": { "compared": 15, "max_abs_difference": 1.1e-16, "mismatches": [] } }
+    "checks": { "metrics_json": { "compared": 18, "max_abs_difference": 1.1e-16, "mismatches": [] } }
   },
   "models": [
     {
@@ -209,7 +232,7 @@ The terms a model weights most heavily overall, independent of any article. Quer
 }
 ```
 
-For the Random Forest, `directional` is `false`, `fake_terms`/`real_terms` are empty and `terms` holds the highest feature importances. Weights are not comparable between models. DistilBERT has no global weights: `/models/distilbert/features` returns `404`.
+For the Random Forest, `directional` is `false`, `fake_terms`/`real_terms` are empty and `terms` holds the highest feature importances. Weights are not comparable between models. The BiLSTM and DistilBERT have no global weights: `/models/bilstm/features` and `/models/distilbert/features` return `404`.
 
 ## GET /history
 
@@ -556,7 +579,7 @@ Delete one saved claim check. `204 No Content`, or `404` if it does not exist.
 
 ```json
 {
-  "models_loaded": ["distilbert", "logistic", "naive_bayes", "random_forest", "svm"],
+  "models_loaded": ["bilstm", "distilbert", "logistic", "naive_bayes", "random_forest", "svm"],
   "model_errors": {},
   "claim_check": {
     "available": true,
@@ -568,7 +591,7 @@ Delete one saved claim check. `204 No Content`, or `404` if it does not exist.
 }
 ```
 
-Used by the Docker health check. A model that failed to load appears in `model_errors` with the reason, and its requests return `503`. With DistilBERT installed, `models_loaded` also contains `distilbert`. Without it, `model_errors` gives the reason, for example `{"distilbert": "PyTorch and transformers are not installed (pip install -r requirements-dl.txt)"}`, or, when the weights are missing (as in the Docker image), `"no fine-tuned weights in …/ml_models/distilbert (python -m train.train_distilbert)"`.
+Used by the Docker health check. A model that failed to load appears in `model_errors` with the reason, and its requests return `503`. With the BiLSTM and DistilBERT installed, `models_loaded` also contains `bilstm` and `distilbert`. Without them, `model_errors` gives the reason, for example `{"bilstm": "PyTorch is not installed (pip install -r requirements-dl.txt)", "distilbert": "PyTorch and transformers are not installed (pip install -r requirements-dl.txt)"}`, or, when the weights are missing (as in the Docker image), `"no trained weights in …/ml_models/bilstm (python -m train.train_lstm)"` and `"no fine-tuned weights in …/ml_models/distilbert (python -m train.train_distilbert)"`.
 
 `claim_check` reports the optional claim check under its own key, never in `models_loaded` or `model_errors`, so the CI smoke test, which checks those two exactly, is not affected. `nli_model` and `embedder` name the Hugging Face repository and the pinned revision; `sources` says which outside services a check asks (`factcheck` is `true` only when `FACTCHECK_API_KEY` is set). Without the module, `available` is `false` and `reason` says why, for example in the Docker image:
 

@@ -48,7 +48,7 @@ The main findings, reported in §11: models trained on one popular dataset (ISOT
 | ID | Requirement | Status |
 |---|---|---|
 | F1 | Classify a pasted article as FAKE or REAL with a chosen model and show the probability | Implemented (`POST /predict`, Predict page) |
-| F2 | Offer at least three different classification algorithms | Implemented: four TF-IDF models, plus DistilBERT (F11) |
+| F2 | Offer at least three different classification algorithms | Implemented: four TF-IDF models, plus the BiLSTM and DistilBERT (F11) |
 | F3 | Run all models on the same article and show where they agree or disagree | Implemented (`POST /compare`, Compare page) |
 | F4 | Explain a prediction with the terms that influenced it | Implemented (explanation in every prediction, Explainability page) |
 | F5 | Show the terms each model weights most overall | Implemented (`GET /models/{model}/features`) |
@@ -57,7 +57,7 @@ The main findings, reported in §11: models trained on one popular dataset (ISOT
 | F8 | Show statistics and charts of saved predictions, filterable by date, model and source | Implemented (Dashboard, Analytics pages) |
 | F9 | Show each model's test-set metrics and the cross-dataset experiment | Implemented (Model performance page) |
 | F10 | Describe the datasets, method and limitations in the application | Implemented (About page) |
-| F11 | Classify with a transformer model (DistilBERT) | Implemented as an optional model: served when PyTorch and the fine-tuned weights are installed locally (§9) |
+| F11 | Classify with a deep-learning model (BiLSTM) and a transformer model (DistilBERT) | Implemented as optional models: each is served when PyTorch and its trained weights are installed locally (§9) |
 
 ### Non-functional requirements
 
@@ -65,7 +65,7 @@ The main findings, reported in §11: models trained on one popular dataset (ISOT
 |---|---|---|
 | N1 | Valid probabilities | Every model exposes calibrated `predict_proba`; no confidence is derived from a scaled decision score, and the UI never shows 0% or 100% |
 | N2 | No data leakage between training and test data | Deduplication before splitting, ISOT overlap removed from WELFake, TF-IDF fitted on the training split only (§10) |
-| N3 | Response time | Cleaning and classification take about 1–40 ms per article on a laptop CPU for the TF-IDF models, depending on the model and article length (measured `processing_ms`). DistilBERT takes about 13 ms on a GPU and 54 ms on a CPU, plus its explanation (§11) |
+| N3 | Response time | Cleaning and classification take about 1–40 ms per article on a laptop CPU for the TF-IDF models, depending on the model and article length (measured `processing_ms`). DistilBERT takes about 15 ms on a GPU and 59 ms on a CPU and the BiLSTM about 17 ms and 26 ms, plus their explanations (§11) |
 | N4 | Input validation | Text of 20–50,000 characters, known model names; invalid input returns 422 with a message |
 | N5 | Fault tolerance | A model that fails to load is reported and only its requests fail (503); database errors return 503; unexpected errors return 500 without internal details |
 | N6 | Privacy of logs | Request logs contain method, path, status and duration only, never article text or query strings |
@@ -101,7 +101,7 @@ flowchart LR
         prep["preprocessing.py"]
         explainer["explainer.py"]
         manager["model_manager.py"]
-        transformer["transformer_model.py<br/>(optional, PyTorch)"]
+        transformer["transformer_model.py, lstm_model.py<br/>(optional, PyTorch)"]
         routes --> schemas
         routes --> predictor
         predictor --> prep
@@ -152,13 +152,14 @@ flowchart LR
 | Schema changes | Alembic | Versioned migrations applied at startup; existing data is kept |
 | Machine learning | scikit-learn 1.10 `Pipeline(TfidfVectorizer, classifier)` | Trains in about a minute on a CPU, predicts in under a millisecond per article, gives interpretable weights, and saves the vectorizer together with the model |
 | Transformer model (optional) | PyTorch 2.11 (CUDA 12.8) + Hugging Face Transformers 5.27, `distilbert-base-uncased` | DistilBERT keeps about 97% of BERT's language-understanding performance at 60% of its size, so it fine-tunes on a 6 GB consumer GPU and runs on a CPU |
+| Recurrent model (optional) | PyTorch 2.11, a bidirectional LSTM built in the project | Reads word order without any pretraining, trains in minutes on the same GPU, and a 27 MB model runs on a CPU |
 | Text cleaning | NLTK stopword list and regular expressions | Simple, deterministic and identical at training and inference time |
 | Frontend | React 19, Vite 8, React Router | Component model, fast development builds |
 | Styling and charts | Tailwind CSS v4, Recharts | Utility classes on CSS variables give light and dark themes without duplicate styles; Recharts renders accessible SVG charts |
 | Tests | pytest, FastAPI `TestClient`; Vitest, Testing Library | Tests call the real API and render real components with the API mocked |
 | Deployment | Docker Compose; GitHub Actions | One command reproduces the system; every push is tested |
 
-Classical models were chosen over deep learning for the first version because they train on a CPU in minutes, are fast to serve, and their weights can be read directly, which makes the explanations exact (§12). DistilBERT was added afterwards as an optional fifth model, to measure what a pretrained language model gains over bag-of-words features, at the cost of a GPU for training and slower, approximate explanations.
+Classical models were chosen over deep learning for the first version because they train on a CPU in minutes, are fast to serve, and their weights can be read directly, which makes the explanations exact (§12). DistilBERT was added afterwards as an optional fifth model, to measure what a pretrained language model gains over bag-of-words features, at the cost of a GPU for training and slower, approximate explanations. A BiLSTM followed as a sixth optional model. It reads word order like DistilBERT but learns its word vectors only from the training articles, so comparing the three kinds of model separates what word order adds from what pretraining on general text adds.
 
 ## 5. Database design
 
@@ -248,7 +249,7 @@ flowchart TD
 
 **How far a pattern reaches.** The line breaks of both datasets were lost when they were built, so a source name usually runs straight into the next sentence: "Source: Washington PostTo be fair, …". An attribution ("Via:", "Read more:", "Source:") is therefore removed up to the first glue point (a lower-case letter followed by an upper-case one), parenthesis, period or line break within 40 characters; if there is none, only the marker word is removed. "Click here" takes the rest of its phrase only when "to" or "for" follows, and an image credit ("Photo by Chip Somodevilla / Getty Images") takes at most four capitalised words on each side of a slash. The Reuters dateline must start with a place name of up to six capitalised words, with an optional ", state/date" part ("GADSDEN, Ala. (Reuters) -"); it matches 21,091 of the 21,097 ISOT articles the earlier, looser pattern matched, and the six it misses lose the word "Reuters" anyway. The tests in `tests/test_preprocessing.py` check both sides: the markers go, and the sentences around them stay.
 
-**Known side effects.** A few patterns also act on ordinary prose. When "via:" appears inside a sentence and the sentence ends within 40 characters, the words up to that end are removed with it. Up to eight capitalised words before "contributed to this report" (or "contributed reporting/research") are removed even when they are not a credit line. The words "Reuters" and "Breitbart" and the copyright notices ("copyright", "all rights reserved") are removed wherever they appear, including in an article that reports on Reuters or Breitbart. These are accepted trade-offs: each pattern removes a strong source marker, and changing the patterns now would mean retraining all five models.
+**Known side effects.** A few patterns also act on ordinary prose. When "via:" appears inside a sentence and the sentence ends within 40 characters, the words up to that end are removed with it. Up to eight capitalised words before "contributed to this report" (or "contributed reporting/research") are removed even when they are not a credit line. The words "Reuters" and "Breitbart" and the copyright notices ("copyright", "all rights reserved") are removed wherever they appear, including in an article that reports on Reuters or Breitbart. These are accepted trade-offs: each pattern removes a strong source marker, and changing the patterns now would mean retraining all six models.
 
 **Negations and numbers.** NLTK's stopword list includes "no", "nor", "not" and every negative contraction, so in the first version of the system "the vaccine is safe" and "the vaccine is not safe" became the same input. Negative contractions are now expanded before the letters-only filter ("doesn't" would otherwise split into "doesn" and "t") and the four negation words are kept, so a bigram such as "not safe" exists.
 
@@ -258,7 +259,7 @@ Keeping negations makes the input faithful to the text; it does not make the mod
 
 Stemming and lemmatisation are not applied, so the terms in explanations are the words as written.
 
-DistilBERT gets a lighter version, `prepare_transformer_text`: the dateline, the boilerplate and URLs are removed in the same way, but case, punctuation, digits and stopwords are kept, because the model's tokenizer and pretraining rely on full sentences. Both versions are computed from the same deduplicated articles, so all five models are trained and tested on the same split.
+DistilBERT and the BiLSTM get a lighter version, `prepare_transformer_text`: the dateline, the boilerplate and URLs are removed in the same way, but case, punctuation, digits and stopwords are kept, because these models read word order and full sentences. DistilBERT's tokenizer then lowercases the text (the model is uncased); the BiLSTM lowercases it, drops punctuation and replaces every number with one token (§9). Both versions are computed from the same deduplicated articles, so all six models are trained and tested on the same split.
 
 ## 8. Feature extraction: TF-IDF
 
@@ -274,7 +275,7 @@ The vectorizer is the first step of each saved `Pipeline`, so it is fitted on th
 
 ## 9. Classification algorithms
 
-All five classifiers output P(FAKE). Apart from the settings below, the four TF-IDF models use scikit-learn defaults; no hyperparameters were tuned, so the comparison shows the algorithms with standard settings, not their best achievable scores.
+All six classifiers output P(FAKE). Apart from the settings below, the four TF-IDF models use scikit-learn defaults; no hyperparameters were tuned, so the comparison shows the algorithms with standard settings, not their best achievable scores.
 
 | Model | Configuration | How it decides |
 |---|---|---|
@@ -284,6 +285,22 @@ All five classifiers output P(FAKE). Apart from the settings below, the four TF-
 | Naive Bayes (calibrated) | `CalibratedClassifierCV(ComplementNB(alpha=1), method="sigmoid", cv=5)` | Complement Naive Bayes, a variant suited to text, estimates each term's weight from the other class's term counts; its probabilities are known to be badly calibrated, hence the sigmoid calibration |
 
 Naive Bayes is the classic baseline for text classification, logistic regression and linear SVMs are the usual strong linear models for TF-IDF features, and Random Forest represents a non-linear ensemble.
+
+### BiLSTM (optional)
+
+The concept of the thesis compares traditional machine learning, deep learning and transformers; the bidirectional LSTM (long short-term memory) network is the deep-learning model between the two. Like DistilBERT it reads the words in order, but it starts from nothing: its word vectors are learned from the training articles alone, with no pretraining on general English. `train/train_lstm.py` trains it in PyTorch (`services/lstm_model.py` holds the network):
+
+| Setting | Value |
+|---|---|
+| Input | `prepare_transformer_text` (§7), lowercased and split into words; punctuation is dropped and every number becomes one `<num>` token; the first 300 tokens |
+| Vocabulary | The 50,000 most frequent words that occur at least twice in the fitting part of the training split; other words become `<unk>` |
+| Network | Trainable 128-dimensional word embeddings; one bidirectional LSTM layer with 128 units per direction; the outputs over all words are max- and mean-pooled (512 values), then dropout 0.3 and a linear layer to two logits. Padding is excluded (packed sequences), so a score does not depend on the other articles in a batch |
+| Optimiser | Adam, learning rate 10⁻³, batch size 64, gradient clipping at 1.0, seed 42 |
+| Early stopping | A stratified 10% of the training split is held out; training stops when its log-loss has not improved for one epoch (at most 6 epochs), and the weights of the best epoch are kept. The served model stopped after epoch 4 and kept epoch 3 |
+| Calibration | Temperature scaling on the same held-out 10%, as for DistilBERT; for the served model *T* = 1.22 |
+| Hardware | NVIDIA GTX 1660 (6 GB), 32-bit floats |
+
+No hyperparameter was tuned: the values are common defaults for text classification with LSTMs, fixed before the first run. The held-out 10% chooses only the number of epochs and the temperature; the test split is not used. Pretrained GloVe word vectors (an 800 MB download) were not used, so the BiLSTM knows only the language of these articles, while DistilBERT starts from general English.
 
 ### DistilBERT (optional)
 
@@ -335,7 +352,7 @@ Measures against data leakage:
 - **Remove the ISOT overlap from WELFake.** Matching on both the cleaned text and the normalised title removes articles that would otherwise appear in both datasets.
 - **Fit TF-IDF on the training split only** (§8).
 - **One shared split.** All models use the same split, so their results are directly comparable. Each dataset is split separately and stratified, so both datasets and both classes are represented in the same proportions in training and test data.
-- **DistilBERT's calibration data comes from the training split.** It is fine-tuned on 90% of the training split (44,773 articles) and its temperature is fitted on the remaining 10% (4,975); the test split is used only for the final evaluation.
+- **The neural models' calibration data comes from the training split.** DistilBERT and the BiLSTM are trained on 90% of the training split (44,773 articles) and their temperature is fitted on the remaining 10% (4,975); the BiLSTM also chooses its number of epochs on that 10%. The test split is used only for the final evaluation.
 
 ### Metrics
 
@@ -355,13 +372,13 @@ They are computed on the combined test set and separately on each dataset's test
 A test set is one sample of articles, so every score above has sampling error, and two models a few tenths of a point apart may not really differ. `train/significance.py` (`ml_models/significance.json`) adds four analyses. It uses the saved models and the same test splits as `metrics.json`, and it stops unless it reproduces every confusion matrix there.
 
 - **Confidence intervals.** 95% percentile bootstrap intervals for accuracy and F1: 1,000 samples of the test articles drawn with replacement (seed 42). Every model is scored on the same samples. The combined test set is resampled within each dataset, so every sample keeps 7,661 ISOT and 4,777 WELFake articles.
-- **McNemar's test.** When two models classify the same articles, only the articles exactly one of them gets right show which is better. The exact McNemar test asks whether that split is more uneven than a fair coin would give (two-sided binomial test, p = 0.5). There are 30 tests (10 pairs of models on 3 test sets); Holm's correction keeps the chance of any false "significant" result at 5%. Each pair also gets the accuracy difference with its bootstrap interval.
+- **McNemar's test.** When two models classify the same articles, only the articles exactly one of them gets right show which is better. The exact McNemar test asks whether that split is more uneven than a fair coin would give (two-sided binomial test, p = 0.5). There are 45 tests (15 pairs of models on 3 test sets); Holm's correction keeps the chance of any false "significant" result at 5%. Each pair also gets the accuracy difference with its bootstrap interval.
 - **Calibration.** The expected calibration error (ECE) sorts the predictions into 10 equal-width bins by confidence (the probability of the predicted class) and averages the gap between confidence and accuracy, weighted by bin size; 0 is perfect. Reliability diagrams compare the mean P(FAKE) in each tenth of the range with the share of those articles that is fake. Errors made with a confidence of 90% or more are counted separately, because a user is most likely to trust them.
 - **Overlap check.** The scores are recomputed without the test articles that have a near-duplicate among the training articles of either dataset (TF-IDF cosine similarity ≥ 0.9) and without those whose normalised title (lower case, punctuation removed) is also the title of a training article.
 
 ### Cross-dataset experiment
 
-A classifier trained and tested on one dataset can score highly by learning that dataset's quirks. `train/cross_dataset.py` trains each TF-IDF model in three setups, and `train/train_distilbert.py --setups B A C` does the same for DistilBERT; each is scored on both test splits:
+A classifier trained and tested on one dataset can score highly by learning that dataset's quirks. `train/cross_dataset.py` trains each TF-IDF model in three setups, and `train/train_distilbert.py --setups B A C` and `train/train_lstm.py --setups B A C` do the same for DistilBERT and the BiLSTM; each is scored on both test splits:
 
 ```mermaid
 flowchart LR
@@ -391,6 +408,7 @@ What these numbers measure is set out in §6: how well a model recognises the st
 | DistilBERT (fine-tuned) | 0.986 | 0.989 | 0.979 | 0.984 | 0.999 | 0.012 |
 | Linear SVM (calibrated) | 0.936 | 0.917 | 0.943 | 0.930 | 0.983 | 0.047 |
 | Logistic Regression | 0.928 | 0.921 | 0.917 | 0.919 | 0.980 | 0.057 |
+| BiLSTM | 0.923 | 0.923 | 0.904 | 0.913 | 0.979 | 0.055 |
 | Random Forest | 0.898 | 0.893 | 0.876 | 0.885 | 0.965 | 0.097 |
 | Naive Bayes (calibrated) | 0.863 | 0.806 | 0.914 | 0.857 | 0.931 | 0.101 |
 
@@ -401,6 +419,7 @@ Confusion matrices (rows: true class; columns: predicted REAL, predicted FAKE; 6
 | DistilBERT | 6,809 | 61 | 117 | 5,451 |
 | Linear SVM | 6,397 | 473 | 320 | 5,248 |
 | Logistic Regression | 6,432 | 438 | 463 | 5,105 |
+| BiLSTM | 6,450 | 420 | 534 | 5,034 |
 | Random Forest | 6,285 | 585 | 688 | 4,880 |
 | Naive Bayes | 5,646 | 1,224 | 479 | 5,089 |
 
@@ -411,10 +430,11 @@ F1 per test split:
 | DistilBERT | 0.993 | 0.969 |
 | Linear SVM | 0.957 | 0.888 |
 | Logistic Regression | 0.949 | 0.873 |
+| BiLSTM | 0.940 | 0.874 |
 | Random Forest | 0.931 | 0.816 |
 | Naive Bayes | 0.940 | 0.745 |
 
-Training time and batch inference time. The TF-IDF models were measured on the development computer's CPU (Intel Core i5-8400), DistilBERT on its GPU (NVIDIA GTX 1660), so the two groups are not directly comparable:
+Training time and batch inference time. The TF-IDF models were measured on the development computer's CPU (Intel Core i5-8400), the BiLSTM and DistilBERT on its GPU (NVIDIA GTX 1660), so the two groups are not directly comparable:
 
 | Model | Device | Training | Inference (ms / article) | Saved size |
 |---|---|---|---|---|
@@ -422,14 +442,23 @@ Training time and batch inference time. The TF-IDF models were measured on the d
 | Linear SVM | CPU | 53 s | 0.43 | 2.6 MB |
 | Random Forest | CPU | 119 s | 0.50 | 28.4 MB |
 | Naive Bayes | CPU | 53 s | 0.75 | 10.0 MB |
+| BiLSTM | GPU | 3.7 min | 0.54 | 27.2 MB |
 | DistilBERT | GPU | 41.3 min | 12.3 | 267.8 MB |
 
-The TF-IDF models were trained while DistilBERT was being fine-tuned on the same computer, so their times may be slightly inflated (Naive Bayes measured 0.43 ms per article in an earlier run on an idle machine). Training times include fitting the TF-IDF vectorizer and, for the calibrated models, five cross-validation folds; DistilBERT's includes two epochs over 44,773 articles and fitting the temperature. A single request through the API, including cleaning, took about 1–40 ms for the TF-IDF models on the same machine. For DistilBERT, classifying one article took on average 13 ms on the GPU and 54 ms on the CPU, and its explanation (§12) another 33 ms on the GPU and 132 ms on the CPU (20 ISOT articles).
+The TF-IDF models were trained while DistilBERT was being fine-tuned on the same computer, so their times may be slightly inflated (Naive Bayes measured 0.43 ms per article in an earlier run on an idle machine). Training times include fitting the TF-IDF vectorizer and, for the calibrated models, five cross-validation folds; DistilBERT's includes two epochs over 44,773 articles and fitting the temperature, and the BiLSTM's four epochs over the same articles with the validation loss after each (building the vocabulary and fitting the temperature are not included). The BiLSTM was trained while another program used the same GPU, so its training and inference times may be inflated in the same way. A single request through the API, including cleaning, took about 1–40 ms for the TF-IDF models on the same machine. The neural models were also timed one article at a time on an idle machine (20 ISOT articles, the same for both, after a warm-up, text preparation included):
+
+| Model | Classify, GPU | Classify, CPU | Explanation (§12), GPU | Explanation, CPU |
+|---|---|---|---|---|
+| BiLSTM | 17 ms | 26 ms | 45 ms | 133 ms |
+| DistilBERT | 15 ms | 59 ms | 25 ms | 118 ms |
+
+One article at a time, the BiLSTM is no faster than DistilBERT on the GPU: it reads the words (up to 300) one after another, which leaves most of a GPU idle for a single article, while DistilBERT processes all its tokens at once. In batches it needs 0.54 ms per article on the GPU (table above) and 1.9 ms on the CPU (6 threads), and on the CPU it classifies one article in less than half of DistilBERT's time.
 
 Observations:
 
 - DistilBERT is best on every metric: it makes 178 errors on the 12,438 test articles where the best TF-IDF model makes 793, and its Brier score is four times lower. The gain is largest on the more varied WELFake split (F1 0.969 against 0.888).
 - The cost is training on a GPU, inference 30 times slower even on a GPU, a model 100–250 times larger than the linear ones, and explanations that are approximate rather than exact (§12).
+- The BiLSTM, which learns its word vectors from these articles alone, does not beat the linear TF-IDF models: its accuracy (0.923) lies between Logistic Regression's and the Random Forest's, it makes 954 errors where the SVM makes 793, and on the WELFake split it equals Logistic Regression (F1 0.874 against 0.873). Its probabilities are about as well calibrated as Logistic Regression's (Brier 0.055 against 0.057). Reading word order is therefore not enough on its own at this data size, which suggests that DistilBERT's lead comes mainly from its pretraining on general English.
 - Among the TF-IDF models, the calibrated linear SVM is best on every metric except precision, where logistic regression is marginally higher (0.921 against 0.917); the two are close throughout, but McNemar's test below shows that the SVM's higher accuracy is not due to chance. With tens of thousands of sparse features, a linear boundary is enough; the non-linear Random Forest is slower, 11–27 times larger, and less accurate.
 - Naive Bayes finds most fake articles (recall 0.914) but labels many real articles fake (1,224 false positives, precision 0.806). It also loses most on the WELFake split, whose sources are more varied.
 - The Brier scores rank the models the same way as F1. The Brier score mixes how well a model separates the classes with how well its probabilities are calibrated; calibration on its own is measured below.
@@ -446,6 +475,7 @@ The analyses described in §10 (`significance.json`) answer three questions abou
 | DistilBERT | 0.986 (0.984–0.988) | 0.994 (0.992–0.995) | 0.973 (0.968–0.978) |
 | Linear SVM | 0.936 (0.932–0.940) | 0.962 (0.958–0.966) | 0.895 (0.886–0.903) |
 | Logistic Regression | 0.928 (0.923–0.932) | 0.956 (0.952–0.961) | 0.882 (0.873–0.891) |
+| BiLSTM | 0.923 (0.919–0.928) | 0.948 (0.943–0.953) | 0.884 (0.875–0.892) |
 | Random Forest | 0.898 (0.892–0.903) | 0.941 (0.936–0.946) | 0.828 (0.818–0.839) |
 | Naive Bayes | 0.863 (0.858–0.869) | 0.947 (0.942–0.952) | 0.728 (0.717–0.741) |
 
@@ -455,18 +485,29 @@ The intervals reach about ±0.2 to ±0.6 points on the combined and ISOT test se
 
 | More accurate | Compared with | Only the first right | Only the second right | Accuracy difference, points (95% CI) | p (Holm) |
 |---|---|---|---|---|---|
-| DistilBERT | Linear SVM | 735 | 120 | 4.94 (4.53–5.40) | 3.3 × 10⁻¹⁰⁷ |
-| DistilBERT | Logistic Regression | 834 | 111 | 5.81 (5.35–6.30) | 2.4 × 10⁻¹³⁶ |
-| DistilBERT | Random Forest | 1,206 | 111 | 8.80 (8.28–9.36) | 1.9 × 10⁻²³¹ |
+| DistilBERT | Linear SVM | 735 | 120 | 4.94 (4.53–5.40) | 5.4 × 10⁻¹⁰⁷ |
+| DistilBERT | Logistic Regression | 834 | 111 | 5.81 (5.35–6.30) | 3.8 × 10⁻¹³⁶ |
+| DistilBERT | BiLSTM | 877 | 101 | 6.24 (5.79–6.67) | 2.0 × 10⁻¹⁵³ |
+| DistilBERT | Random Forest | 1,206 | 111 | 8.80 (8.28–9.36) | 3.0 × 10⁻²³¹ |
 | DistilBERT | Naive Bayes | 1,630 | 105 | 12.26 (11.66–12.82) | < 10⁻³⁰⁰ |
-| Linear SVM | Logistic Regression | 257 | 149 | 0.87 (0.55–1.19) | 4.6 × 10⁻⁷ |
-| Linear SVM | Random Forest | 772 | 292 | 3.86 (3.37–4.35) | 2.1 × 10⁻⁴⁹ |
-| Linear SVM | Naive Bayes | 1,177 | 267 | 7.32 (6.76–7.84) | 5.6 × 10⁻¹³⁵ |
-| Logistic Regression | Random Forest | 617 | 245 | 2.99 (2.55–3.45) | 1.1 × 10⁻³⁶ |
-| Logistic Regression | Naive Bayes | 1,056 | 254 | 6.45 (5.90–6.95) | 4.6 × 10⁻¹¹⁵ |
-| Random Forest | Naive Bayes | 840 | 410 | 3.46 (2.91–3.95) | 1.5 × 10⁻³³ |
+| Linear SVM | Logistic Regression | 257 | 149 | 0.87 (0.55–1.19) | 1.1 × 10⁻⁶ |
+| Linear SVM | BiLSTM | 548 | 387 | 1.29 (0.82–1.74) | 1.7 × 10⁻⁶ |
+| Linear SVM | Random Forest | 772 | 292 | 3.86 (3.37–4.35) | 3.6 × 10⁻⁴⁹ |
+| Linear SVM | Naive Bayes | 1,177 | 267 | 7.32 (6.76–7.84) | 9.1 × 10⁻¹³⁵ |
+| Logistic Regression | BiLSTM | 489 | 436 | 0.43 (−0.06 to 0.88) | 0.26, not significant |
+| Logistic Regression | Random Forest | 617 | 245 | 2.99 (2.55–3.45) | 2.0 × 10⁻³⁶ |
+| Logistic Regression | Naive Bayes | 1,056 | 254 | 6.45 (5.90–6.95) | 7.6 × 10⁻¹¹⁵ |
+| BiLSTM | Random Forest | 815 | 496 | 2.56 (2.03–3.13) | 1.8 × 10⁻¹⁷ |
+| BiLSTM | Naive Bayes | 1,228 | 479 | 6.02 (5.43–6.61) | 2.8 × 10⁻⁷⁴ |
+| Random Forest | Naive Bayes | 840 | 410 | 3.46 (2.91–3.95) | 3.1 × 10⁻³³ |
 
-All 30 comparisons (10 pairs on three test sets) are significant after Holm's correction; the largest corrected p-value is 0.021. Even the closest pair differs: on the combined test set the linear SVM alone classifies 257 articles correctly and logistic regression alone 149, and the SVM is also ahead on each split (by 0.61 points on ISOT, p = 0.0014; by 1.28 points on WELFake, p = 0.0003). The order is not the same on both splits, however: Naive Bayes beats the Random Forest on ISOT by 0.61 points (p = 0.021) but loses to it by 9.99 points on WELFake. These tests compare the models on test articles from the same sources as their training data; which model is better on other sources is a different question (cross-dataset results below).
+39 of the 45 comparisons (15 pairs on three test sets) are significant after Holm's correction; the largest significant corrected p-value is 0.014. Among the TF-IDF models even the closest pair differs: on the combined test set the linear SVM alone classifies 257 articles correctly and logistic regression alone 149, and the SVM is also ahead on each split (by 0.61 points on ISOT, p = 0.004; by 1.28 points on WELFake, p = 0.0007). The six differences that are not significant are all below 1.2 points:
+
+- The BiLSTM and logistic regression do not differ on the combined test set (0.43 points, p = 0.26) or on WELFake (0.17 points in the BiLSTM's favour, p = 1). On ISOT logistic regression is ahead by 0.80 points (p = 0.014).
+- The SVM is ahead of the BiLSTM on ISOT and on the combined test set, but its 1.11-point lead on WELFake is not significant (p = 0.125).
+- On ISOT the BiLSTM, Naive Bayes and the Random Forest lie within 0.7 points of each other, and none of their three differences is significant (p = 0.125 to 1).
+
+The order of the models is not the same on both splits: Naive Bayes is 0.61 points ahead of the Random Forest on ISOT but 9.99 points behind it on WELFake. Among the first five models (30 tests) the ISOT difference was significant (p = 0.021). Adding the BiLSTM raised the number of tests to 45, and after Holm's correction it no longer is (p = 0.125), because a corrected p-value depends on how many comparisons are made. The uncorrected bootstrap intervals of the two small ISOT differences around the Random Forest exclude zero (0.16 to 1.11 and 0.16 to 1.21 points), so these differences sit at the edge of what this test set can show. These tests compare the models on test articles from the same sources as their training data; which model is better on other sources is a different question (cross-dataset results below).
 
 **Calibration.** Expected calibration error (ECE) and the errors made with a confidence of 90% or more, on the combined test set:
 
@@ -475,10 +516,11 @@ All 30 comparisons (10 pairs on three test sets) are significant after Holm's co
 | DistilBERT | 0.005 | 0.003 | 0.013 | 101 of 178 (57%) | 99.2% of 12,278 |
 | Linear SVM | 0.008 | 0.018 | 0.011 | 151 of 793 (19%) | 98.4% of 9,738 |
 | Logistic Regression | 0.056 | 0.064 | 0.043 | 51 of 901 (6%) | 99.3% of 7,109 |
+| BiLSTM | 0.005 | 0.009 | 0.019 | 172 of 954 (18%) | 98.2% of 9,599 |
 | Random Forest | 0.143 | 0.162 | 0.112 | 6 of 1,273 (0.5%) | 99.6% of 1,700 |
 | Naive Bayes | 0.020 | 0.070 | 0.071 | 146 of 1,703 (9%) | 97.3% of 5,320 |
 
-- DistilBERT and the linear SVM are well calibrated (ECE at most 0.018 on every test set). DistilBERT, however, makes more than half of its few errors with a confidence of 90% or more (101 of 178; 71 of 129 on WELFake): when it is wrong, it is usually confidently wrong.
+- DistilBERT, the linear SVM and the BiLSTM are well calibrated (ECE at most 0.019 on every test set); the two neural models' probabilities are temperature-scaled on held-out training articles (§9). DistilBERT, however, makes more than half of its few errors with a confidence of 90% or more (101 of 178; 71 of 129 on WELFake): when it is wrong, it is usually confidently wrong. The BiLSTM makes 18% of its errors that confidently, about as many as the SVM.
 - The Random Forest is under-confident. Its probability is the share of its 200 trees that vote FAKE, which seldom approaches 0 or 1: its average confidence is 0.76 against an accuracy of 0.90. Only 1,700 of its predictions reach 90% confidence, and 99.6% of those are right.
 - Logistic regression is under-confident as well (average confidence 0.87 against an accuracy of 0.93).
 - Naive Bayes is under-confident on ISOT (average confidence 7.0 points below its accuracy) and over-confident on WELFake (7.1 points above). On the combined test set the two largely cancel, and its ECE falls to 0.020 against 0.070 and 0.071 on the splits. A calibration measure on pooled data can hide miscalibration, so the Models page shows the reliability diagrams for each split as well.
@@ -490,10 +532,11 @@ All 30 comparisons (10 pairs on three test sets) are significant after Holm's co
 | DistilBERT | 0.994 → 0.994 | 0.973 → 0.974 | 0.986 → 0.986 |
 | Linear SVM | 0.962 → 0.962 | 0.895 → 0.888 | 0.936 → 0.934 |
 | Logistic Regression | 0.956 → 0.956 | 0.882 → 0.877 | 0.928 → 0.927 |
+| BiLSTM | 0.948 → 0.948 | 0.884 → 0.877 | 0.923 → 0.921 |
 | Random Forest | 0.941 → 0.941 | 0.828 → 0.818 | 0.898 → 0.895 |
 | Naive Bayes | 0.947 → 0.947 | 0.728 → 0.714 | 0.863 → 0.861 |
 
-On ISOT the change is at most 0.05 points and on the combined test set at most 0.26. On WELFake the TF-IDF models lose 0.5 to 1.4 points, about as much as the half-width of their confidence intervals (0.8 to 1.3 points): their WELFake scores are somewhat inflated by near-copies of training articles, which exact deduplication does not catch. DistilBERT does not lose accuracy. (The shortcut-probe report below counts 81 and 255 near-duplicates, because it compares each test split only with the training split of its own dataset.)
+On ISOT the change is at most 0.05 points and on the combined test set at most 0.26. On WELFake the TF-IDF models lose 0.5 to 1.4 points and the BiLSTM 0.6, about as much as the half-width of their confidence intervals (0.8 to 1.3 points): their WELFake scores are somewhat inflated by near-copies of training articles, which exact deduplication does not catch. DistilBERT does not lose accuracy. (The shortcut-probe report below counts 81 and 255 near-duplicates, because it compares each test split only with the training split of its own dataset.)
 
 ### Cross-dataset results
 
@@ -504,12 +547,15 @@ Accuracy on the ISOT / WELFake test splits:
 | DistilBERT | 0.998 / 0.641 | 0.994 / 0.973 | 0.772 / 0.977 |
 | Linear SVM | 0.984 / 0.547 | 0.962 / 0.895 | 0.711 / 0.954 |
 | Logistic Regression | 0.978 / 0.569 | 0.956 / 0.882 | 0.709 / 0.941 |
+| BiLSTM | 0.980 / 0.561 | 0.948 / 0.884 | 0.644 / 0.890 |
 | Random Forest | 0.964 / 0.606 | 0.941 / 0.828 | 0.652 / 0.902 |
 | Naive Bayes | 0.946 / 0.537 | 0.947 / 0.728 | 0.679 / 0.912 |
 
 TF-IDF models trained on ISOT alone reach 95–98% on ISOT but only 54–61% on WELFake, close to the 56% obtained by always answering REAL. The reverse direction (setup C) also drops, to 65–71% on ISOT. Each dataset therefore teaches mostly its own sources' style. Training on both (setup B) costs at most 2.3 points on ISOT and gains 19–35 points on WELFake, which is why the application serves the setup-B models.
 
 DistilBERT does not clearly transfer better. Trained on ISOT alone, it reaches the highest accuracy on WELFake (64.1%, 3.5 points above the best TF-IDF model) but the lowest F1 for the FAKE class (0.431 against 0.60–0.66), and its ROC-AUC (0.722) is below Random Forest's (0.740). The models fail in opposite directions: the ISOT-only TF-IDF models label 59–75% of the WELFake real articles FAKE, while DistilBERT labels 69% of the WELFake fake articles REAL (recall 0.31). Because 56% of the WELFake test articles are real, erring towards REAL raises accuracy without separating the classes any better. In the other direction (setup C) DistilBERT is better on every measure: 77.2% accuracy on ISOT against 65–71%, F1 0.722 against 0.50–0.62 and ROC-AUC 0.848 against 0.76–0.79. Pretraining on general English therefore helps in one direction only, and a fine-tuned transformer still learns mainly the style of its training sources. With both datasets (setup B) it loses only 0.4 points on ISOT and gains 33 points on WELFake.
+
+The BiLSTM, which reads word order but has no pretraining, sides with the TF-IDF models. Trained on ISOT alone it reaches 98.0% on ISOT and 56.1% on WELFake, labelling 71% of the WELFake real articles FAKE; trained on WELFake alone it reaches 64.4% on ISOT and labels 75% of the ISOT fake articles REAL (F1 0.389, the lowest of all models). Its ROC-AUC is the highest of all models in setup A (0.744) and second to DistilBERT's in setup C (0.841 against 0.848), so its scores rank the unseen articles somewhat better than the TF-IDF models' do, but the 50% threshold it learned on one dataset does not carry over to the other.
 
 For all models, the setup-B numbers come from sources similar to the training data: WELFake's split is random, so the same publishers appear in its training and test parts. Neither dataset records the publisher of each article, so a test on publishers never seen in training is not possible with this data; setup A is the closest substitute, and on articles from entirely new sources accuracy should be expected to be lower.
 
@@ -545,27 +591,27 @@ Function words alone recognise the class of 92.2% of ISOT articles, close to the
 
 `train/robustness.py` runs twelve synthetic articles through every model (`ml_models/robustness.json`). They are written for this test about a fictional town and are not real news; each group changes one thing only. A model that judged content would stay stable when only the style or wording changes and move when the claim changes. P(FAKE) per model:
 
-| Case | DistilBERT | SVM | LR | RF | NB |
-|---|---|---|---|---|---|
-| A1 Wire style | 0.005 | 0.038 | 0.057 | 0.105 | 0.091 |
-| A2 Same facts, tabloid style | 0.148 | 0.914 | 0.706 | 0.530 | 0.542 |
-| A3 Same facts, blog style | 0.017 | 0.862 | 0.602 | 0.475 | 0.412 |
-| A4 Wire style + video footer | 0.005 | 0.300 | 0.190 | 0.390 | 0.225 |
-| B1 Wire style, absurd claim | 0.005 | 0.045 | 0.062 | 0.125 | 0.111 |
-| B2 Wire style, opposite outcome | 0.005 | 0.033 | 0.061 | 0.135 | 0.100 |
-| B3 Vaccine is safe | 0.006 | 0.000 | 0.016 | 0.100 | 0.112 |
-| B4 Vaccine is not safe (B3 negated) | 0.006 | 0.001 | 0.034 | 0.080 | 0.182 |
-| C1 Paraphrase 1 (= A1) | 0.005 | 0.038 | 0.057 | 0.105 | 0.091 |
-| C2 Paraphrase 2 | 0.006 | 0.027 | 0.051 | 0.210 | 0.111 |
-| C3 Paraphrase 3 | 0.007 | 0.812 | 0.478 | 0.290 | 0.229 |
-| C4 Paraphrase 4 | 0.006 | 0.459 | 0.219 | 0.110 | 0.273 |
-| *Spread, style (A1–A4)* | 0.14 | 0.88 | 0.65 | 0.42 | 0.45 |
-| *Spread, wording (C1–C4)* | 0.00 | 0.78 | 0.43 | 0.18 | 0.18 |
-| *Change, negation (B3→B4)* | 0.00 | 0.00 | 0.02 | 0.02 | 0.07 |
+| Case | DistilBERT | BiLSTM | SVM | LR | RF | NB |
+|---|---|---|---|---|---|---|
+| A1 Wire style | 0.005 | 0.021 | 0.038 | 0.057 | 0.105 | 0.091 |
+| A2 Same facts, tabloid style | 0.148 | 0.330 | 0.914 | 0.706 | 0.530 | 0.542 |
+| A3 Same facts, blog style | 0.017 | 0.424 | 0.862 | 0.602 | 0.475 | 0.412 |
+| A4 Wire style + video footer | 0.005 | 0.105 | 0.300 | 0.190 | 0.390 | 0.225 |
+| B1 Wire style, absurd claim | 0.005 | 0.087 | 0.045 | 0.062 | 0.125 | 0.111 |
+| B2 Wire style, opposite outcome | 0.005 | 0.008 | 0.033 | 0.061 | 0.135 | 0.100 |
+| B3 Vaccine is safe | 0.006 | 0.022 | 0.000 | 0.016 | 0.100 | 0.112 |
+| B4 Vaccine is not safe (B3 negated) | 0.006 | 0.017 | 0.001 | 0.034 | 0.080 | 0.182 |
+| C1 Paraphrase 1 (= A1) | 0.005 | 0.021 | 0.038 | 0.057 | 0.105 | 0.091 |
+| C2 Paraphrase 2 | 0.006 | 0.049 | 0.027 | 0.051 | 0.210 | 0.111 |
+| C3 Paraphrase 3 | 0.007 | 0.323 | 0.812 | 0.478 | 0.290 | 0.229 |
+| C4 Paraphrase 4 | 0.006 | 0.210 | 0.459 | 0.219 | 0.110 | 0.273 |
+| *Spread, style (A1–A4)* | 0.14 | 0.40 | 0.88 | 0.65 | 0.42 | 0.45 |
+| *Spread, wording (C1–C4)* | 0.00 | 0.30 | 0.78 | 0.43 | 0.18 | 0.18 |
+| *Change, negation (B3→B4)* | 0.00 | 0.00 | 0.00 | 0.02 | 0.02 | 0.07 |
 
 LR = logistic regression, RF = Random Forest, NB = Naive Bayes; spread = highest minus lowest P(FAKE) in the group. With the first preprocessing version (`ml_models/preprocessing_v1/robustness.json`) B3 and B4 gave identical inputs and identical scores for the four TF-IDF models.
 
-The TF-IDF models follow style: the same facts move SVM from 0.04 as a wire report to 0.91 as a tabloid post, and paraphrase 3 of the wire report reaches 0.81. None of the five models reacts to the claim: the absurd claim (a wall against satellites reading residents' thoughts) and the reversed vote score like the original, and negating the vaccine sentence moves P(FAKE) by at most 0.07. DistilBERT is stable across wording and judges every wire-style article REAL with P(FAKE) ≤ 0.007, the absurd one included. With one article per condition these results illustrate the behaviour rather than estimate it, but they agree with §6 and the probes above: the models recognise how an article is written, not whether it is true.
+The TF-IDF models follow style: the same facts move SVM from 0.04 as a wire report to 0.91 as a tabloid post, and paraphrase 3 of the wire report reaches 0.81. None of the six models reacts to the claim: the absurd claim (a wall against satellites reading residents' thoughts) and the reversed vote score like the original, and negating the vaccine sentence moves P(FAKE) by at most 0.07. DistilBERT is stable across wording and judges every wire-style article REAL with P(FAKE) ≤ 0.007, the absurd one included. The BiLSTM follows style and wording like the TF-IDF models, but less strongly (spreads 0.40 and 0.30): the blog version of the facts raises it from 0.02 to 0.42 and paraphrase 3 to 0.32, though it never crosses 0.5 on these articles. With one article per condition these results illustrate the behaviour rather than estimate it, but they agree with §6 and the probes above: the models recognise how an article is written, not whether it is true.
 
 ## 12. Explainability
 
@@ -577,11 +623,14 @@ Every prediction includes the terms that moved the model's output, and the Expla
 | Calibrated Linear SVM | TF-IDF value × mean coefficient of the 5 calibration folds | Signed |
 | Calibrated Naive Bayes | TF-IDF value × (log P(term \| FAKE) − log P(term \| REAL)), averaged over the 5 folds | Signed |
 | Random Forest | TF-IDF value × feature importance | Unsigned (importance only) |
+| BiLSTM | Gradient × input on its word embeddings (as for DistilBERT below), summed over repeats of the word; numbers, stopwords and words outside its vocabulary are left out | Signed |
 | DistilBERT | Gradient × input: gradient of (FAKE logit − REAL logit) with respect to each token's input embedding, multiplied by that embedding and summed over its dimensions; summed over the tokens of a word and over repeats of the word | Signed |
 
 For the linear models the contributions are exact: the tests check that the sum of all contributions plus the intercept reproduces each estimator's own decision score. Random Forest decisions depend on combinations of features, so the importance-weighted terms show what the forest relies on overall rather than an exact decomposition. Weights are computed once per loaded model and cached.
 
-DistilBERT has no per-term weights to read: the effect of a word depends on its context. Gradient × input is a first-order approximation of how much each word pushes the logit difference, so the terms show where the model was most sensitive, not an exact decomposition of its output. It needs one backward pass per article (33 ms on the GPU, 132 ms on the CPU). Only the first 256 tokens the model actually read can appear, and stopwords, punctuation and single characters are left out of the list, as they are for the TF-IDF models. For the same reason DistilBERT has no global term list (`GET /models/distilbert/features` returns 404); it is explained per article only.
+DistilBERT has no per-term weights to read: the effect of a word depends on its context. Gradient × input is a first-order approximation of how much each word pushes the logit difference, so the terms show where the model was most sensitive, not an exact decomposition of its output. It needs one backward pass per article (25 ms on the GPU, 118 ms on the CPU). Only the first 256 tokens the model actually read can appear, and stopwords, punctuation and single characters are left out of the list, as they are for the TF-IDF models. For the same reason DistilBERT has no global term list (`GET /models/distilbert/features` returns 404); it is explained per article only.
+
+The BiLSTM is explained the same way: the gradient of its logit difference is taken through the LSTM back to each word's embedding and summed over repeats of the word (45 ms on the GPU, 133 ms on the CPU). The cuDNN library computes LSTM gradients only in training mode, so the LSTM layer is switched to it for this pass; with a single layer it has no dropout of its own, so the output does not change. Only words among the first 300 the model read can appear; numbers (all read as one token), stopwords and words outside its vocabulary are left out. It has no global term list either (`GET /models/bilstm/features` returns 404).
 
 ### What the models learned overall
 
@@ -619,13 +668,14 @@ flowchart TD
     pr --> mm["services/model_manager.py"]
     pr --> ex["services/explainer.py"]
     mm --> tm["services/transformer_model.py<br/>DistilBERT wrapper (optional)"]
+    mm --> lm["services/lstm_model.py<br/>BiLSTM wrapper (optional)"]
     cfg["app/config.py<br/>.env: DATABASE_URL, CORS_ORIGINS, LOG_LEVEL"] --> main
     cfg --> dbm
     tr["train/common.py, external.py"] --> pp
 ```
 
 - **Startup.** The FastAPI lifespan loads every model once (`model_manager.load_models`). A model that fails to load is recorded and skipped; `/health` lists it, and only requests for that model fail. Then `migrate_db()` runs `alembic upgrade head`.
-- **Optional transformer.** PyTorch is imported only when DistilBERT is loaded. If PyTorch or the weights in `ml_models/distilbert/` are missing, `/health` reports why, `/predict` with `model = distilbert` returns 503, and Compare runs the four TF-IDF models. `TransformerClassifier` (`services/transformer_model.py`) has the same `predict_proba` interface as a scikit-learn pipeline, so prediction, comparison and evaluation code treat all five models alike; it runs on the GPU when CUDA is available and on the CPU otherwise.
+- **Optional neural models.** PyTorch is imported only when the BiLSTM or DistilBERT is loaded (`model_manager.OPTIONAL_MODELS`, `load_optional_model`). If PyTorch or a model's weights (`ml_models/bilstm/`, `ml_models/distilbert/`) are missing, `/health` reports why, `/predict` with that model returns 503, and Compare runs the models that are loaded. `LstmClassifier` (`services/lstm_model.py`) and `TransformerClassifier` (`services/transformer_model.py`) have the same `predict_proba` interface as a scikit-learn pipeline, so prediction, comparison and evaluation code treat all six models alike; each declares an `input_kind`, from which the predictor gives it the lightly cleaned text and lets it explain itself. They run on the GPU when CUDA is available and on the CPU otherwise.
 - **Sessions.** Each request gets a SQLAlchemy session from the `get_db()` dependency, which closes it afterwards and rolls back on error.
 - **Validation.** Pydantic schemas check text length, model names, paging limits and filter values before any code runs, and describe the responses for the OpenAPI documentation.
 - **Logging.** A middleware logs method, path, status code and duration of each request. Query strings and article text are never logged, since search terms and articles may be sensitive.
@@ -718,7 +768,7 @@ flowchart TD
 - **Charts.** REAL is blue and FAKE is orange, a pair checked to remain distinguishable for the common types of colour blindness in both themes; red and green are avoided. Every chart has a legend and a table view. Model scores are drawn as dot plots on a zoomed axis whose range is printed, because the scores lie close together (0.86–0.99 accuracy): bars starting at zero would hide the differences and bars on a truncated axis would exaggerate them.
 - **Explanations.** Highlighted words are marked by colour and by underline style (solid for FAKE, dotted for REAL), so they do not depend on colour alone. Every explanation carries the not-a-fact-check notice and a note on how its method works.
 - **Two signals.** The style models' score is labelled "P(unreliable-source style)" on every page that shows it, because it is the probability of the class learned from publisher labels, not of the claims being false. The optional claim check has its own page and a panel under each prediction; it runs only when the user asks, and the button names the services that receive parts of the text. Claim verdicts are badges with an icon and a text label in colours of their own (teal, violet and grey, checked for colour blindness in both themes), so they cannot be mistaken for the REAL/FAKE pair, and the claims are underlined in the article by character offset (solid, wavy, dotted). The two signals are never combined.
-- **Optional model.** Model selectors read `/health` and show a model the API has not loaded as "(not available)" and disabled, so DistilBERT can only be chosen where it is installed. The Model performance page marks DistilBERT's timings as GPU measurements.
+- **Optional models.** Model selectors read `/health` and show a model the API has not loaded as "(not available)" and disabled, so the BiLSTM and DistilBERT can only be chosen where they are installed. The Model performance page marks their timings as GPU measurements.
 - **Interaction.** History search is debounced (a request is sent after the user stops typing), changing a filter returns to the first page, destructive actions need confirmation in a modal dialog (Escape closes it, focus is trapped inside and returns to the button that opened it), and results are reported with notifications announced to screen readers. Animations are disabled when the system asks for reduced motion.
 
 ## 15. Testing
@@ -726,21 +776,21 @@ flowchart TD
 | Layer | Tool | Covered |
 |---|---|---|
 | Backend API | pytest + FastAPI `TestClient`, temporary SQLite database | Every endpoint (success, validation errors, empty-after-cleaning), comparisons saved per model, history search, filters, sort, pagination, detail and delete, statistics and analytics against hand-computed numbers, CORS, OpenAPI documentation |
-| Machine learning | pytest | Saved models are fitted TF-IDF pipelines with valid probabilities; explanation weights reproduce each model's own decision score; evaluation metrics against a hand-computed example; deduplication and a stratified, reproducible split; dateline and boilerplate removal, with checks that the surrounding sentences survive; negations kept, including apostrophe-less forms; DistilBERT probabilities, explanation signs and API use (run only when it is installed); the statistics of §10 (bootstrap resampling, McNemar p-values, Holm correction, calibration error, title matching) against hand-computed values |
+| Machine learning | pytest | Saved models are fitted TF-IDF pipelines with valid probabilities; explanation weights reproduce each model's own decision score; evaluation metrics against a hand-computed example; deduplication and a stratified, reproducible split; dateline and boilerplate removal, with checks that the surrounding sentences survive; negations kept, including apostrophe-less forms; DistilBERT probabilities, explanation signs and API use (run only when it is installed); the BiLSTM's tokenisation and vocabulary, and on a tiny untrained network its probabilities, padding invariance, temperature, explanation filtering, saving and loading, and API use (run wherever PyTorch is installed); the statistics of §10 (bootstrap resampling, McNemar p-values, Holm correction, calibration error, title matching) against hand-computed values |
 | Database and reliability | pytest | Migrations on fresh and pre-migration databases (upgrade and downgrade, rows kept); lost database connections give 503 and other errors 500 without leaking details; sessions are rolled back and closed; logs exclude query strings |
 | Frontend | Vitest + Testing Library (jsdom), API mocked | Navigation to every page; prediction workflow and error messages; Compare, History, Dashboard, Analytics, Explainability and Model performance pages; the claim check under a prediction and on its page (runs only when asked, progress, unavailable state, errors, saved checks); claim marks by character offset; dialog focus handling; notifications; formatters, chart table views, theme |
 | System | GitHub Actions + Docker Compose | On every push to master and every pull request: both test suites, lint and build, then the full stack is built and checked: all models load, a prediction is saved in PostgreSQL and the SPA is served |
 
-The suites contain 259 backend and 100 frontend tests; all pass. Four backend tests need DistilBERT and are skipped without it, and one checks the 503 response when it is missing and is skipped when it is installed; five need the downloaded claim-check models and are skipped without them. One test runs once per loaded model, so CI collects 258 tests and runs 249. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
+The suites contain 269 backend and 102 frontend tests; all pass. With every optional part installed, one backend test is skipped: it checks the 503 response for a model that is not installed, and none is missing. Without PyTorch, as in CI, five BiLSTM tests (they need PyTorch but no trained weights) and four DistilBERT tests are skipped, and five more need the downloaded claim-check models. Some tests are parametrised over the models that are loaded, so CI collects 268 tests and runs 254. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
 
 ## 16. Limitations
 
 - **Style, not truth.** The models learn the wording of their training sources, not whether claims are true. §12 shows they partly recognise sources, topics and the period of the articles. A well-written false article in a news-agency style can be classified REAL, and a true article in a tabloid style FAKE.
 - **Source-level labels.** Both datasets label articles by the reputation of the site that published them, so the models learn "resembles sites judged unreliable", not "contains false claims".
 - **Narrow domain.** The training data is mostly English-language US politics and world news from the mid-2010s. Accuracy on other topics, languages, periods or formats (social-media posts, short claims) is unknown and likely lower; the cross-dataset results (§11) show how much accuracy can drop on new sources.
-- **Bag of words.** TF-IDF ignores word order beyond bigrams and has no knowledge of the world, so the models cannot check facts or detect sarcasm or context. DistilBERT reads word order and context, but it has no access to facts either, and its higher scores do not remove the cross-dataset gap (§11).
-- **DistilBERT reads only the beginning.** Articles are truncated to 256 tokens (about 200 words), so the rest of a long article does not affect its prediction.
-- **DistilBERT needs extra resources.** Fine-tuning took 41 minutes on a GPU; it is served only where PyTorch and the 269 MB weights are installed, not in the Docker image, and its explanations are approximate.
+- **Bag of words.** TF-IDF ignores word order beyond bigrams and has no knowledge of the world, so the models cannot check facts or detect sarcasm or context. The BiLSTM and DistilBERT read word order and context, but they have no access to facts either: the BiLSTM does not beat logistic regression or the linear SVM, and DistilBERT's higher scores do not remove the cross-dataset gap (§11).
+- **The neural models read only the beginning.** DistilBERT reads the first 256 tokens (about 200 words) and the BiLSTM the first 300 words, so the rest of a long article does not affect their predictions.
+- **The neural models need extra resources.** Fine-tuning DistilBERT took 41 minutes on a GPU and training the BiLSTM about 4 minutes. Both are served only where PyTorch and their weights (269 MB and 27 MB) are installed, not in the Docker image, and their explanations are approximate.
 - **Incomplete cleaning.** Some source traces (script fragments, subscription prompts, site names) remain in the training text (§12) and inflate the in-dataset scores. Cleaning can also create markers: the first version of negation handling turned a scraping artifact into a class cue (§7).
 - **Negation is kept, not understood.** The TF-IDF models now receive "not", but treat it as one more word with a class weight; none of the models reverses its verdict when a claim is negated (§11).
 - **No unseen-publisher test.** Neither dataset records the publisher of each article, so accuracy on publishers absent from training cannot be measured directly; the cross-dataset setups are the closest substitute.
@@ -752,7 +802,8 @@ The suites contain 259 backend and 100 frontend tests; all pass. Four backend te
 
 - **Longer input for the transformer.** Classify long articles in overlapping 256-token windows and combine the results, or use a model with a longer context, so the whole article counts.
 - **Better attributions.** Compare gradient × input with integrated gradients or occlusion (removing words and measuring the change), and check which agrees best with the model's behaviour.
-- **Transformer in Docker.** A separate CPU-only PyTorch image variant with the weights downloaded at build time.
+- **Neural models in Docker.** A separate CPU-only PyTorch image variant with the BiLSTM and DistilBERT weights downloaded at build time.
+- **Pretrained word vectors for the BiLSTM.** Starting the BiLSTM from GloVe vectors would show how much of DistilBERT's lead comes from knowing general English word meanings and how much from the transformer itself.
 - **Better cleaning.** Remove the remaining script and subscription fragments found in §12, and test whether the cross-dataset gap narrows.
 - **Publisher-aware evaluation.** Use a dataset with per-article publisher and date labels (for example NELA-GT) to test on publishers and periods not seen in training.
 - **More and newer data.** Add datasets from other years, topics and languages, and evaluate on sources not seen in training (for example, leave-one-source-out testing).
@@ -764,10 +815,10 @@ The suites contain 259 backend and 100 frontend tests; all pass. Four backend te
 
 | Area | Implemented | Planned |
 |---|---|---|
-| Models | Logistic Regression, calibrated Linear SVM, Random Forest, calibrated Naive Bayes; fine-tuned, temperature-scaled DistilBERT (optional, local) | DistilBERT in Docker; full-length input for long articles |
-| Evaluation | Accuracy, precision, recall, F1, ROC-AUC, Brier, confusion matrices, timing; per-dataset scores; cross-dataset experiment for all five models; bootstrap confidence intervals, McNemar tests with Holm correction, calibration error and reliability diagrams; scores without near-duplicates and title overlaps | Hyperparameter tuning; leave-one-source-out evaluation |
-| Explainability | Per-prediction term contributions for every model (gradient × input for DistilBERT); highlighted text; global top terms for the TF-IDF models | Integrated gradients or occlusion for DistilBERT |
+| Models | Logistic Regression, calibrated Linear SVM, Random Forest, calibrated Naive Bayes; temperature-scaled BiLSTM and fine-tuned, temperature-scaled DistilBERT (both optional, local) | The neural models in Docker; full-length input for long articles; GloVe vectors for the BiLSTM |
+| Evaluation | Accuracy, precision, recall, F1, ROC-AUC, Brier, confusion matrices, timing; per-dataset scores; cross-dataset experiment for all six models; bootstrap confidence intervals, McNemar tests with Holm correction, calibration error and reliability diagrams; scores without near-duplicates and title overlaps | Hyperparameter tuning; leave-one-source-out evaluation |
+| Explainability | Per-prediction term contributions for every model (gradient × input for the BiLSTM and DistilBERT); highlighted text; global top terms for the TF-IDF models | Integrated gradients or occlusion for the neural models |
 | Application | Predict, Compare, Explainability, Claim check, Dashboard, Analytics, History, Model performance and About pages; light and dark themes | – |
 | Data | PostgreSQL with Alembic migrations; history search, filters, pagination, deletion | Full-text search |
-| Quality | 259 backend and 100 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
+| Quality | 269 backend and 102 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
 | Operations | Docker Compose; request logging; error handling | Authentication, rate limiting |

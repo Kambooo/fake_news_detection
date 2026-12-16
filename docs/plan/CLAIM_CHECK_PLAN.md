@@ -573,6 +573,58 @@ Script `backend/train/eval_claims.py` → `ml_models/claim_check_eval.json`.
 
 ## Phase 5. BiLSTM (completes the concept document's comparison)
 
+Done on 16 December 2026 (branch `feature/bilstm`, stacked on `feature/claims-eval`; decided
+while you were away, so the points marked *to confirm* need your OK).
+
+- **Concept document:** it is not in the repository, so its paragraph could not be quoted.
+  Built: one BiLSTM for the "deep learning (LSTM/GRU/CNN)" family. *Please paste the
+  paragraph* so the model can be checked against it.
+- **Model** (`services/lstm_model.py`, `train/train_lstm.py`; thesis §9 has the table):
+  `prepare_transformer_text`, lowercased words, numbers as `<num>`, punctuation dropped, the
+  first 300 tokens; vocabulary of the 50,000 most frequent words seen at least twice in the
+  fitting part; trainable 128-d embeddings, one BiLSTM layer (128 per direction, packed
+  sequences), max + mean pooling, dropout 0.3; Adam 1e-3, batch 64, clipping 1.0, seed 42;
+  early stopping (patience 1, at most 6 epochs) and temperature on the same held-out 10% of
+  the training split. Nothing tuned; no GloVe (an 800 MB download).
+- **Results** (setup B, served): combined accuracy 0.923, F1 0.913, ROC-AUC 0.979, Brier
+  0.055; F1 0.940 on ISOT and 0.874 on WELFake. Stopped after epoch 4, kept epoch 3;
+  *T* = 1.22. Training took 3.7 min on the GTX 1660 (all three setups about 22 min, 7 of
+  them training; the claim-check evaluation used the GPU at the same time). Inference in
+  batches: 0.54 ms per article on the GPU, 1.9 ms on the CPU (6 threads). One article at a
+  time on an idle machine (20 ISOT articles): 17 ms on the GPU and 26 ms on the CPU, the
+  explanation another 45 / 133 ms. DistilBERT, re-measured on the same articles: 15 / 59 ms
+  and 25 / 118 ms; the docs had 13 / 54 and 33 / 132 from another sample and now show the
+  new pair. Cross-dataset: A 0.980 / 0.561, C 0.644 / 0.890 (ISOT / WELFake accuracy).
+  Robustness: style spread 0.40, wording 0.30, negation 0.005; no Northbridge article above
+  0.5.
+- **What it shows:** the BiLSTM does not beat logistic regression (combined difference 0.43
+  points, McNemar p = 0.26 after Holm) and is behind the SVM, so word order without
+  pretraining adds nothing measurable here; DistilBERT's lead looks like the effect of pretraining.
+- **Statistics rerun** (`significance.json`, `robustness.json`; the earlier files are in
+  `ml_models/before_bilstm/`): the existing models' intervals, calibration and subset scores
+  are unchanged, but Holm now corrects 45 tests instead of 30. One earlier decision changed:
+  Naive Bayes vs Random Forest on ISOT (0.61 points) was significant (p = 0.021) and no
+  longer is (p = 0.125). 39 of the 45 tests are significant.
+- **Wiring:** `model_manager.OPTIONAL_MODELS` + `load_optional_model`, `predictor._is_neural`,
+  the `ModelName` Literal gains `bilstm`, and `/health`, `/models` and `/compare` include it
+  when it is loaded. No response shape changes, but `model` accepts a new value and
+  `/models` has a new key. *To confirm (rule 6).* Frontend: `MODEL_LABELS`, `NEURAL_MODELS`
+  (not installed, no global terms, per-model gradient note); cross-dataset tables sorted in
+  the canonical model order. CI smoke check allows `bilstm` in `model_errors`.
+- **Weights:** `ml_models/bilstm/` (27 MB) is git- and docker-ignored like DistilBERT's.
+  It could be committed (below GitHub's 50 MB warning). *To confirm.*
+- **Clean-up:** deleted the empty `lstm_model.h5` and `train_bert.py`. DistilBERT's script
+  now shares `train/neural.py` with the BiLSTM; a `--limit 2000` trial on the GPU after the
+  change trained, calibrated (*T* = 1.81) and evaluated, and saved nothing. (A CPU trial with
+  the GPU hidden through `CUDA_VISIBLE_DEVICES` failed before training inside transformers,
+  which still asked the hidden GPU for its properties; unrelated to the change.)
+- **Found in review:** the first `explain()` switched the whole network to training mode for
+  the cuDNN backward pass, so a prediction running at the same moment could apply dropout.
+  Now only the LSTM layer is switched (one layer, no dropout of its own), under a lock.
+- **Fixes along the way:** Compare and About said DistilBERT reads capital letters; it is
+  `distilbert-base-uncased` and lowercases its input.
+- **Tests:** backend 269 (new `test_lstm.py`; CI runs 254 of 268), frontend 102.
+
 The concept document promises traditional ML vs deep learning (LSTM/GRU/CNN) vs
 transformers. Only the first and last exist. The concept document is not in the
 repository: quote its relevant paragraph in the phase plan, so the model matches what was
