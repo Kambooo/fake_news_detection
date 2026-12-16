@@ -1,5 +1,5 @@
 {
-  "created": "2026-12-15T23:19:11+00:00",
+  "created": "2026-12-16T06:27:00+00:00",
   "isot_subject_by_label": {
     "Government News": {
       "real": 0,
@@ -57,8 +57,8 @@
       "articles": 38302,
       "majority_baseline": 0.5462,
       "stopwords_only": {
-        "mean": 0.9216,
-        "std": 0.0013
+        "mean": 0.9218,
+        "std": 0.0012
       },
       "surface_counts": {
         "mean": 0.8323,
@@ -69,8 +69,8 @@
       "articles": 23884,
       "majority_baseline": 0.562,
       "stopwords_only": {
-        "mean": 0.7927,
-        "std": 0.0083
+        "mean": 0.7923,
+        "std": 0.0089
       },
       "surface_counts": {
         "mean": 0.747,
@@ -82,7 +82,7 @@
       "majority_baseline": 0.6159,
       "accuracy": {
         "mean": 0.8656,
-        "std": 0.0018
+        "std": 0.0016
       }
     }
   },

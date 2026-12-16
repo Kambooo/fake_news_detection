@@ -15,6 +15,8 @@ Trains no served model and changes no model file. It reports:
      - six surface counts: length, "!", "?", ALL-CAPS words, digits, quote marks
      - dataset of origin: ISOT vs external, from the TF-IDF text
    High accuracy without content words means style alone separates the classes.
+   The TF-IDF vectorizers are part of each probe's pipeline, so their
+   vocabulary and weights are fitted on the training folds only.
 3. Near-duplicates: for each test article, the highest TF-IDF cosine similarity
    to any training article of the same dataset, and the served models' accuracy
    on near-duplicates vs the rest.
@@ -30,6 +32,7 @@ import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold, cross_val_score
+from sklearn.pipeline import make_pipeline
 
 from app.services.model_manager import MODEL_FILES
 from app.services.preprocessing import STOP_WORDS
@@ -72,9 +75,13 @@ def _crosstab(values, labels):
             for k, row in table.iterrows()}
 
 
-def _cv_accuracy(X, y):
-    scores = cross_val_score(LogisticRegression(max_iter=2000), X, y, cv=CV)
+def _cv_accuracy(model, X, y):
+    scores = cross_val_score(model, X, y, cv=CV)
     return {"mean": round(float(scores.mean()), 4), "std": round(float(scores.std()), 4)}
+
+
+def _tfidf_probe(**vectorizer_args):
+    return make_pipeline(TfidfVectorizer(**vectorizer_args), LogisticRegression(max_iter=2000))
 
 
 def _stopwords_only(texts):
@@ -97,22 +104,23 @@ def _probes(data):
     out = {}
     for name, df in data.items():
         y = df["label"].values
-        X_stop = TfidfVectorizer(ngram_range=(1, 2), min_df=2).fit_transform(
-            _stopwords_only(df["transformer_text"]))
         out[name] = {
             "articles": int(len(df)),
             "majority_baseline": round(float(max(y.mean(), 1 - y.mean())), 4),
-            "stopwords_only": _cv_accuracy(X_stop, y),
-            "surface_counts": _cv_accuracy(_surface_counts(df["transformer_text"]), y),
+            "stopwords_only": _cv_accuracy(
+                _tfidf_probe(ngram_range=(1, 2), min_df=2),
+                _stopwords_only(df["transformer_text"]).to_numpy(), y),
+            # Counts need no fitting, so a plain logistic regression is enough.
+            "surface_counts": _cv_accuracy(
+                LogisticRegression(max_iter=2000), _surface_counts(df["transformer_text"]), y),
         }
         print(name, out[name])
-    both = pd.concat([data["isot"]["text"], data["external"]["text"]])
+    both = pd.concat([data["isot"]["text"], data["external"]["text"]]).to_numpy()
     origin = np.r_[np.zeros(len(data["isot"])), np.ones(len(data["external"]))]
-    X = TfidfVectorizer(min_df=2, max_features=50000).fit_transform(both)
     out["dataset_of_origin"] = {
         "articles": int(len(both)),
         "majority_baseline": round(float(max(origin.mean(), 1 - origin.mean())), 4),
-        "accuracy": _cv_accuracy(X, origin),
+        "accuracy": _cv_accuracy(_tfidf_probe(min_df=2, max_features=50000), both, origin),
     }
     print("dataset_of_origin", out["dataset_of_origin"])
     return out
@@ -128,15 +136,21 @@ def _predictors():
     return models
 
 
+def max_train_similarity(train_texts, test_texts):
+    """For each test text, the highest TF-IDF cosine similarity to any training text."""
+    vec = TfidfVectorizer(min_df=2, max_features=100000)
+    train_m, test_m = vec.fit_transform(train_texts), vec.transform(test_texts)
+    best = np.zeros(test_m.shape[0])
+    for i in range(0, test_m.shape[0], 500):
+        best[i:i + 500] = (test_m[i:i + 500] @ train_m.T).max(axis=1).toarray().ravel()
+    return best
+
+
 def _near_duplicates(data, models):
     out = {}
     for name, df in data.items():
         X_train, X_test, _, y_test = split_dataset(df)
-        vec = TfidfVectorizer(min_df=2, max_features=100000)
-        train_m, test_m = vec.fit_transform(X_train), vec.transform(X_test)
-        best = np.zeros(test_m.shape[0])
-        for i in range(0, test_m.shape[0], 500):
-            best[i:i + 500] = (test_m[i:i + 500] @ train_m.T).max(axis=1).toarray().ravel()
+        best = max_train_similarity(X_train, X_test)
 
         correct = {}
         for key, model in models.items():
