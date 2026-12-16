@@ -61,9 +61,11 @@ function About() {
             experiment below).
           </p>
           <p className="notice">
-            It does <strong>not</strong> check facts, sources or claims. A REAL verdict
-            does not mean an article is true, and a FAKE verdict does not mean it is
-            false. Always verify important claims with reliable sources.
+            The style models do <strong>not</strong> check facts, sources or claims. A REAL
+            verdict does not mean an article is true, and a FAKE verdict does not mean it is
+            false. The optional claim check compares single claims with Wikipedia (see below),
+            but it is not a fact-check either. Always verify important claims with reliable
+            sources.
           </p>
         </Section>
 
@@ -306,6 +308,28 @@ function About() {
           </p>
         </Section>
 
+        <Section title="Claim check">
+          <p>
+            The Claim check page, and the button under a prediction, give a second, separate
+            signal. Sentences with a name, a number or a date are treated as claims (for
+            &ldquo;X said that Y&rdquo; only Y is checked). For each claim Wikipedia is
+            searched, the passages most similar to the claim are kept, and a natural language
+            inference model (DeBERTa-v3, trained on MultiNLI, FEVER-NLI and ANLI) judges
+            whether a close passage supports or contradicts it. Published fact-checks are
+            searched too if the server has a Google Fact Check Tools key. Each claim gets
+            SUPPORTED, CONTRADICTED or NOT ENOUGH EVIDENCE with the evidence behind it; there
+            is no overall verdict, and the result is never combined with the style score.
+          </p>
+          <p>
+            It runs only when you ask, because it sends search terms from the article to
+            Wikipedia. Most claims in news articles get &ldquo;not enough evidence&rdquo;,
+            because Wikipedia does not cover recent or local events. The inference model makes
+            mistakes: for example, it read a passage about the Eiffel Tower&apos;s planned
+            demolition as contradicting the year the tower was completed. Its thresholds have
+            not been evaluated on labelled claims yet.
+          </p>
+        </Section>
+
         <Section title="Limitations">
           <ul className="list-disc space-y-2 pl-6">
             <li>
@@ -334,9 +358,9 @@ function About() {
               &quot;Generalisation to other sources&quot; above).
             </li>
             <li>
-              <strong>Confidence is model confidence.</strong> A 95% confidence means
-              the model is sure about the pattern it sees, not that the article is 95%
-              likely to be fake.
+              <strong>P(unreliable-source style) is a style score.</strong> 95% means the
+              wording closely resembles the articles from unreliable sites in the training
+              data, not that the article is 95% likely to be false.
             </li>
           </ul>
         </Section>
@@ -344,9 +368,10 @@ function About() {
         <Section title="System">
           <p>
             React + Vite frontend (Tailwind CSS, Recharts) and a FastAPI backend with
-            scikit-learn models. Every prediction made on the Analyze page is stored
-            in PostgreSQL and feeds the Dashboard, Analytics and History pages;
-            comparisons are not stored.
+            scikit-learn models. Every prediction made on the Analyze and Compare pages
+            is stored in PostgreSQL (a comparison as one row per model) and feeds the
+            Dashboard, Analytics and History pages. Claim checks are stored in a separate
+            table and never count as predictions.
           </p>
         </Section>
       </div>

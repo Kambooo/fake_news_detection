@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import About from "./pages/About";
 import Analytics from "./pages/Analytics";
+import Claims from "./pages/Claims";
 import Compare from "./pages/Compare";
 import Dashboard from "./pages/Dashboard";
 import Explainability from "./pages/Explainability";
@@ -18,6 +19,7 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/compare" element={<Compare />} />
           <Route path="/explainability" element={<Explainability />} />
+          <Route path="/claims" element={<Claims />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/history" element={<History />} />
