@@ -6,7 +6,7 @@ A web application that classifies English news articles as **FAKE** or **REAL** 
 
 > The models learn the **writing style** of their training data, not facts. A prediction is a statistical signal, not a fact check.
 
-An optional **claim check** is a second, separate signal: it picks the factual claims of an article, looks for evidence on Wikipedia (and in published fact-checks, if a Google Fact Check Tools key is set) and lets a natural language inference model judge each claim SUPPORTED, CONTRADICTED or NOT ENOUGH EVIDENCE. It is never combined with the style models into one score. It is available through the API (`POST /verify-claims`).
+An optional **claim check** is a second, separate signal: it picks the factual claims of an article, looks for evidence on Wikipedia (and in published fact-checks, if a Google Fact Check Tools key is set) and lets a natural language inference model judge each claim SUPPORTED, CONTRADICTED or NOT ENOUGH EVIDENCE. It is never combined with the style models into one score. It runs only when the user asks for it: on the Claim check page, with **Check claims** under a prediction, or through the API (`POST /verify-claims`).
 
 - **Backend:** FastAPI, SQLAlchemy 2, PostgreSQL, scikit-learn; optionally PyTorch + Hugging Face Transformers (`backend/`)
 - **Frontend:** React 19, Vite, Tailwind CSS v4, Recharts (`frontend/`)
@@ -16,14 +16,15 @@ An optional **claim check** is a second, separate signal: it picks the factual c
 
 | Page | What it does |
 |---|---|
-| Predict | Classify an article with one model; shows the FAKE probability and the top contributing terms |
-| Compare | Runs every model on the same article: verdict, confidence, P(FAKE) and processing time per model, plus agreement; each result is saved, marked as a comparison |
+| Predict | Classify an article with one model; shows P(unreliable-source style), the model's probability of FAKE, and the top contributing terms; then optionally checks the article's claims |
+| Compare | Runs every model on the same article: verdict, P(unreliable-source style) and processing time per model, plus agreement; each result is saved, marked as a comparison |
 | Explainability | Explains one article with any model (highlighted words, not saved) and shows the terms each model weights most overall |
+| Claim check | Optional: checks an article's factual claims against Wikipedia, with a verdict and the evidence for each claim and the claims marked in the article; saved checks can be opened again or deleted |
 | Dashboard | Totals, models available, FAKE/REAL share, model usage, model F1 and the latest predictions, filterable by date range and model, with a refresh button |
 | Analytics | Daily FAKE/REAL counts, per-model breakdown and confidence bands, filterable by date range, model and source |
 | History | Search, verdict/model/source filters, date sort and pagination; full-article view and single or full deletion with confirmation |
 | Model performance | Test-set metrics (accuracy, precision, recall, F1, ROC-AUC, Brier score, confusion matrix, timing), comparison charts and the cross-dataset experiment |
-| About | Datasets, preprocessing, evaluation method and limitations |
+| About | Datasets, preprocessing, evaluation method, the claim check and limitations |
 
 Light and dark themes are available; chart colours are colour-blind safe.
 
@@ -203,7 +204,7 @@ python -m data.download_claim_models --xsmall    # optional: also the small NLI 
 | [`sentence-transformers/all-MiniLM-L6-v2`](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | Apache 2.0 | Over 1 billion sentence pairs | Ranking passages by similarity (`ml_models/embedder/`) |
 | [`cross-encoder/nli-deberta-v3-xsmall`](https://huggingface.co/cross-encoder/nli-deberta-v3-xsmall) | Apache 2.0 | SNLI, MultiNLI | Optional smaller NLI model (`ml_models/nli_xsmall/`; serve it with `CLAIM_NLI_DIR=nli_xsmall`) |
 
-Restart the API afterwards; `/health` then shows `"claim_check": {"available": true, …}`. The models are not in the repository or the Docker image, so the Docker stack runs without the claim check (like DistilBERT), and CI tests it with stand-ins for the models and Wikipedia.
+Restart the API afterwards; `/health` then shows `"claim_check": {"available": true, …}`, and the frontend enables the Claim check page and the **Check claims** button under a prediction (without the module, both say why it is unavailable). The models are not in the repository or the Docker image, so the Docker stack runs without the claim check (like DistilBERT), and CI tests it with stand-ins for the models and Wikipedia.
 
 **What leaves the computer.** Each check sends search terms taken from the claims (names, a year or keywords) to Wikipedia, and, if `FACTCHECK_API_KEY` is set, the claims themselves to Google Fact Check Tools. The app runs a check only when the user asks for one. Answers are cached in `backend/data/cache/` (git-ignored) for 30 days, and older cached answers stand in when Wikipedia cannot be reached.
 
@@ -227,7 +228,7 @@ A check stops after 90 s; the claims left are marked as not checked, and checkin
 cd backend && python -m pytest                       # 249 tests; temporary SQLite DB, no PostgreSQL needed
 cd backend && python -m pytest tests/test_ml.py      # one file
 cd backend && python -m pytest -k history            # tests whose name contains "history"
-cd frontend && npm test                              # 74 tests, Vitest + Testing Library (jsdom)
+cd frontend && npm test                              # 100 tests, Vitest + Testing Library (jsdom)
 cd frontend && npx vitest run src/pages/History.test.jsx
 cd frontend && npm run lint
 ```
@@ -247,8 +248,9 @@ cd frontend && npm run lint
 | Backend | `tests/test_claims_api.py` | `/verify-claims` with fakes (result saved, listed, fetched, deleted), `503`, `504` and `422`, the `claim_check` key in `/health` |
 | Backend | `tests/test_claims_models.py` | The downloaded models: label order read from the config, "safe" / "not safe" against one passage give opposite stances, the embedder ranks the relevant passage first (skipped unless the models are installed) |
 | Frontend | `src/App.test.jsx` | Sidebar navigation to every page |
-| Frontend | `src/pages/*.test.jsx` | Predict workflow and error messages, Compare, History (filters, search, paging, detail dialog, confirmed delete), Dashboard, Analytics filters, Explainability, Model performance (confidence intervals, McNemar table, calibration) |
-| Frontend | `src/components/*.test.jsx`, `src/toast/*.test.jsx` | Confirmation dialog (focus, Escape, focus trap), notifications, dot plot, highlighting, explanation, chart table view, theme |
+| Frontend | `src/pages/*.test.jsx` | Predict workflow and error messages, Compare, History (filters, search, paging, detail dialog, confirmed delete), Dashboard, Analytics filters, Explainability, Model performance (confidence intervals, McNemar table, calibration), P(unreliable-source style) on every page that shows it, the claim check under a prediction and on its page (runs only when asked, progress, unavailable state, errors, saved checks opened and deleted) |
+| Frontend | `src/components/*.test.jsx`, `src/toast/*.test.jsx` | Confirmation dialog (focus, Escape, focus trap), notifications, dot plot, highlighting, explanation, chart table view, theme, claim-check result (verdict counts, evidence, unsafe links not rendered, conflicts, warnings) |
+| Frontend | `src/format.test.js`, `src/claims.test.js` | Formatters (probabilities never shown as 0% or 100%, P(unreliable-source style) of a saved prediction, API error messages), claim marks by character offset (also after emoji), skipped-sentence reasons, safe links, durations |
 
 GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and the build on every push to master and every pull request, then builds the Docker Compose stack and checks that the models load, a prediction is saved to PostgreSQL and the frontend is served.
 
