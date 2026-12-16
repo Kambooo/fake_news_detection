@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import API from "./api";
 import App from "./App";
@@ -10,6 +10,13 @@ import { renderWithProviders } from "./test/render";
 vi.mock("./api", () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 
 describe("Navigation", () => {
+  // Every page but Analyze is lazy-loaded. Import them up front, so a slow
+  // first compile (Recharts) does not use up findByRole's one-second wait.
+  beforeAll(async () => {
+    const pages = import.meta.glob(["./pages/*.jsx", "!./pages/*.test.jsx"]);
+    await Promise.all(Object.values(pages).map((load) => load()));
+  });
+
   beforeEach(() => {
     window.history.pushState({}, "", "/");
     vi.mocked(API.get).mockReset().mockImplementation(fakeGet);
