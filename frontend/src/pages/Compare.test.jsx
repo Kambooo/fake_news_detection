@@ -56,6 +56,9 @@ describe("Compare page", () => {
     expect(rows).toHaveLength(3);
     expect(rows.map((row) => row.textContent.includes("FAKE"))).toEqual([true, true, false]);
     expect(screen.getAllByText("4.3 ms")).toHaveLength(3);
+    // what confidence means, and that DistilBERT does not use the TF-IDF features
+    expect(screen.getByText(/It is not the chance that the claims are false or true/)).toBeInTheDocument();
+    expect(screen.getByText(/DistilBERT does not use these word features/)).toBeInTheDocument();
   });
 
   it("shows the backend's validation message", async () => {
