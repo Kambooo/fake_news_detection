@@ -4,8 +4,8 @@ Rule-based, so every decision can be explained:
 
 1. **Sentences.** The original text is split at line breaks (a headline has no
    full stop) and each block into sentences with NLTK's pretrained English
-   Punkt model, which knows abbreviations such as "U.S.", "Mr." and "Jan.".
-   Offsets point into the text as pasted, so the UI highlights exactly what
+   Punkt model, which knows abbreviations such as "U.S.", "Mr." and "Jan.";
+   TITLE_ABBREVIATIONS adds titles it lacks, such as "Gov.". Offsets point into the text as pasted, so the UI highlights exactly what
    the user wrote. A leading dateline ("WASHINGTON (Reuters) - ") is left out
    of the first sentence.
 2. **Skipped sentences**, with the reason counted:
@@ -46,6 +46,13 @@ from app.services.preprocessing import (
     URL_PATTERN,
 )
 
+# Titles written before a name that Punkt's English model does not know, so it
+# ended a sentence after them ("...and New Jersey Gov. | Chris Christie said").
+# It already knows Rep., Sen., Gen., Lt., Col., Maj. and Adm.
+TITLE_ABBREVIATIONS = frozenset({
+    "gov", "govs", "sens", "gens", "atty", "rev", "hon", "sgt", "capt", "cmdr", "supt",
+})
+
 _tokenizer = None
 
 
@@ -55,7 +62,9 @@ def sentence_tokenizer():
     if _tokenizer is None:
         from nltk.tokenize.punkt import PunktTokenizer
 
-        _tokenizer = PunktTokenizer("english")
+        tokenizer = PunktTokenizer("english")
+        tokenizer._params.abbrev_types.update(TITLE_ABBREVIATIONS)
+        _tokenizer = tokenizer
     return _tokenizer
 
 

@@ -2,7 +2,13 @@
 
 import pytest
 
-from app.services.claims.extract import extract_claims, judge, reported_content, signals
+from app.services.claims.extract import (
+    extract_claims,
+    judge,
+    reported_content,
+    sentence_spans,
+    signals,
+)
 
 ARTICLE = (
     "WASHINGTON (Reuters) - The U.S. Senate voted 51-49 on Jan. 5 to approve the "
@@ -120,6 +126,18 @@ def test_repeated_sentences_are_checked_once():
     extraction = extract_claims(f"{sentence}\n{sentence}")
     assert len(extraction.claims) == 1
     assert extraction.skipped == {"repeated": 1}
+
+
+def test_titles_before_a_name_do_not_end_a_sentence():
+    # Punkt's English model alone splits after "Gov." and "Atty."; Sen. and Gen. it knows.
+    text = (
+        "Among the frontrunners are Indiana Gov. Mike Pence and New Jersey Gov. Chris Christie. "
+        "Atty. Gen. Jeff Sessions met Sen. Ted Cruz in March 2017."
+    )
+    assert [text[a:b] for a, b in sentence_spans(text)] == [
+        "Among the frontrunners are Indiana Gov. Mike Pence and New Jersey Gov. Chris Christie.",
+        "Atty. Gen. Jeff Sessions met Sen. Ted Cruz in March 2017.",
+    ]
 
 
 def test_headline_without_full_stop_is_its_own_sentence():
