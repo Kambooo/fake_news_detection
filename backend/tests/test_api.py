@@ -5,10 +5,10 @@ import pytest
 from app.database.models import Prediction
 from tests.conftest import (
     CLASSICAL_MODELS,
-    DISTILBERT_AVAILABLE,
     FAKE_STYLE,
     REAL_STYLE,
     SERVED_MODELS,
+    UNAVAILABLE_MODELS,
 )
 
 MODELS = SERVED_MODELS
@@ -17,15 +17,14 @@ MODELS = SERVED_MODELS
 def test_health_reports_all_models(client):
     body = client.get("/health").json()
     assert body["models_loaded"] == sorted(MODELS)
-    expected_errors = set() if DISTILBERT_AVAILABLE else {"distilbert"}
-    assert set(body["model_errors"]) == expected_errors
+    assert set(body["model_errors"]) == set(UNAVAILABLE_MODELS)
 
 
-@pytest.mark.skipif(DISTILBERT_AVAILABLE, reason="DistilBERT is installed and trained")
-def test_unavailable_optional_model_returns_503(client):
-    response = client.post("/predict", json={"text": REAL_STYLE, "model": "distilbert"})
+@pytest.mark.parametrize("model", UNAVAILABLE_MODELS)  # none when both are installed
+def test_unavailable_optional_model_returns_503(client, model):
+    response = client.post("/predict", json={"text": REAL_STYLE, "model": model})
     assert response.status_code == 503
-    assert "distilbert" in response.json()["detail"]
+    assert model in response.json()["detail"]
     assert client.get("/history").json()["total"] == 0
 
 
@@ -89,7 +88,7 @@ def test_compare_runs_every_model_and_saves_each_result(client):
     else:
         assert body["agreement"] == "majority"
     assert body["consensus"] == ("FAKE" if fake > real else "REAL" if real > fake else None)
-    assert body["unavailable_models"] == ([] if DISTILBERT_AVAILABLE else ["distilbert"])
+    assert body["unavailable_models"] == UNAVAILABLE_MODELS
     assert all(r["processing_ms"] > 0 for r in body["results"])
 
     saved = client.get("/history", params={"source": "compare"}).json()["items"]
@@ -291,13 +290,13 @@ def test_analytics_rejects_bad_filters(client, params):
 def test_models_endpoint_serves_metrics(client):
     body = client.get("/models").json()
     assert body["metrics_available"] is True
-    assert [m["key"] for m in body["models"]] == CLASSICAL_MODELS + ["distilbert"]
+    assert [m["key"] for m in body["models"]] == CLASSICAL_MODELS + ["bilstm", "distilbert"]
     for model in body["models"]:
         assert model["loaded"] is (model["key"] in MODELS)
         metrics = model["metrics"]
         if model["key"] in CLASSICAL_MODELS:
             assert metrics is not None
-        if metrics is not None:  # DistilBERT's appear once it has been trained
+        if metrics is not None:  # the neural models' appear once they have been trained
             assert 0 < metrics["accuracy"] <= 1
             assert len(metrics["confusion_matrix"]) == 2
 

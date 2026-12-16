@@ -13,7 +13,7 @@ from app.routes.analytics import router as analytics_router
 from app.routes.claims import router as claims_router
 from app.routes.prediction import router
 from app.services import claims
-from app.services.model_manager import LOAD_ERRORS, MODELS, TRANSFORMER_MODELS, load_models
+from app.services.model_manager import LOAD_ERRORS, MODELS, OPTIONAL_MODELS, load_models
 
 logging.basicConfig(
     level=LOG_LEVEL,
@@ -27,7 +27,7 @@ async def lifespan(app: FastAPI):
     load_models()
     logger.info("Models loaded: %s", sorted(MODELS) or "none")
     for name, error in LOAD_ERRORS.items():
-        if name in TRANSFORMER_MODELS:  # optional: needs PyTorch and trained weights
+        if name in OPTIONAL_MODELS:  # needs PyTorch and trained weights
             logger.info("Optional model %s not loaded: %s", name, error)
         else:
             logger.error("Model %s failed to load: %s", name, error)
@@ -51,8 +51,8 @@ app = FastAPI(
     title="Fake News Detector API",
     version="1.2",
     description=(
-        "Classifies news articles as FAKE or REAL with TF-IDF models (and "
-        "DistilBERT when installed), explains the prediction and stores history "
+        "Classifies news articles as FAKE or REAL with TF-IDF models (and a "
+        "BiLSTM and DistilBERT when installed), explains the prediction and stores history "
         "in PostgreSQL. Predictions are statistical signals learned from the "
         "training data, not fact checks."
     ),
