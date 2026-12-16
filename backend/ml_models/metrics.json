@@ -429,6 +429,103 @@
           "size": 4777
         }
       }
+    },
+    "bilstm": {
+      "display_name": "BiLSTM",
+      "file": "bilstm/",
+      "classifier": "BiLSTM (128-d trainable embeddings, 128 units per direction, max + mean pooling; temperature-scaled)",
+      "training_data": [
+        "ISOT",
+        "WELFake (non-ISOT)"
+      ],
+      "train_size": 49748,
+      "fit_size": 44773,
+      "validation_size": 4975,
+      "test_size": 12438,
+      "training_seconds": 221.0,
+      "trained_at": "2026-12-16T10:33:59+00:00",
+      "device": "NVIDIA GeForce GTX 1660",
+      "max_length": 300,
+      "epochs": 3,
+      "temperature": 1.2167093753814697,
+      "accuracy": 0.9232995658465991,
+      "precision": 0.922992299229923,
+      "recall": 0.9040948275862069,
+      "f1": 0.9134458356015243,
+      "roc_auc": 0.9786719625767539,
+      "brier": 0.0550982765853405,
+      "confusion_matrix": [
+        [
+          6450,
+          420
+        ],
+        [
+          534,
+          5034
+        ]
+      ],
+      "per_class": {
+        "REAL": {
+          "precision": 0.9235395189003437,
+          "recall": 0.9388646288209607,
+          "f1": 0.9311390212213079,
+          "support": 6870
+        },
+        "FAKE": {
+          "precision": 0.922992299229923,
+          "recall": 0.9040948275862069,
+          "f1": 0.9134458356015243,
+          "support": 5568
+        }
+      },
+      "inference_ms_per_article": 0.537529232996227,
+      "cpu_inference_ms_per_article": 1.914,
+      "cpu_ms_one_article": 19.733,
+      "cpu_timing": {
+        "articles": 1000,
+        "one_at_a_time": 200,
+        "threads": 6
+      },
+      "by_test_set": {
+        "isot": {
+          "accuracy": 0.9480485576295523,
+          "precision": 0.988261421319797,
+          "recall": 0.89614499424626,
+          "f1": 0.93995171997586,
+          "roc_auc": 0.9947929684761044,
+          "brier": 0.037487685680389404,
+          "confusion_matrix": [
+            [
+              4148,
+              37
+            ],
+            [
+              361,
+              3115
+            ]
+          ],
+          "size": 7661
+        },
+        "external": {
+          "accuracy": 0.8836089595980741,
+          "precision": 0.8336229365768897,
+          "recall": 0.9173040152963671,
+          "f1": 0.8734638142922166,
+          "roc_auc": 0.959667314697117,
+          "brier": 0.0833408460021019,
+          "confusion_matrix": [
+            [
+              2302,
+              383
+            ],
+            [
+              173,
+              1919
+            ]
+          ],
+          "size": 4777
+        }
+      }
     }
   },
   "dataset": {
