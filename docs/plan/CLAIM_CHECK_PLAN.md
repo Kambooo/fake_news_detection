@@ -690,6 +690,68 @@ instead of publishers.
 
 ## Phase 8. Audit leftovers and clean-up
 
+Done on 16 December 2026 except two items that change existing endpoints (branch
+`feature/cleanup`, stacked on `feature/bilstm`; decided while you were away, so the points
+marked *to confirm* need your OK).
+
+- **Dead files:** deleted `backend/models/model.pkl` and `vectorizer.pkl` (both empty) and
+  `ml_models/tfidf_vectorizer.pkl` (372 KB, loaded by nothing: every model carries its own
+  vectorizer in its pipeline), with their `.dockerignore` lines. The LSTM/BERT stubs went in
+  Phase 5. `python-multipart` is gone from `requirements.txt`: nothing uses forms or uploads
+  (no `Form`, `File` or `UploadFile`), and the backend suite passes with the package blocked.
+- **Brier in `cross_dataset.json`:** `_round` dropped it, so only the BiLSTM and DistilBERT
+  rows (written by their own scripts) had it. After the rerun every model has it for every
+  setup and test set. Every other number is identical to the previous file (compared field
+  by field; only `training_seconds` and `generated_at` changed), and setup B's scores match
+  `metrics.json`, so the previous file is kept in git history, not a backup folder (rule 5).
+  What it adds: out of domain the probabilities are mostly worse than a constant 0.5, whose
+  Brier score is 0.25. Trained on ISOT only (setup A) and scored on WELFake, logistic
+  regression scores 0.314, the SVM 0.397, Naive Bayes 0.386, the BiLSTM 0.380 and
+  DistilBERT 0.348; only the Random Forest stays below (0.238). Trained on WELFake only (C)
+  and scored on ISOT: 0.19–0.27. For thesis §11 in Phase 9.
+- **Docker:** the backend image runs as the unprivileged user `app` (uid 10001). Checked with
+  the CI smoke test run locally: four models loaded, only `bilstm` and `distilbert` in
+  `model_errors`, a prediction saved in PostgreSQL, the SPA and a deep link served. The
+  README, the compose file and thesis §3 say the default `POSTGRES_PASSWORD` is for local use
+  only and how to set another (before the first start: PostgreSQL sets it when it creates
+  the volume). A root `.gitignore` now keeps that `.env` out of git; it was not ignored.
+- **Frontend bundle:** every page but Analyze is a `React.lazy` chunk. Opening the app
+  downloads 318 kB of JavaScript instead of 766 kB (minified; 105 instead of 233 kB
+  compressed). Recharts (348 kB) comes with the first chart page, and Vite's 500 kB warning
+  is gone. A skeleton shows while a page downloads. A failed download, for example in a tab
+  left open across a redeploy, would have blanked the whole app; `PageErrorBoundary` shows
+  "This page could not be shown…" with a **Reload page** button instead, cleared by
+  navigating away. Checked behind nginx in Edge (light and dark, 1440 and 390 px): chunks
+  load on demand, a deep link works, assets are cached as immutable, a held-back chunk shows
+  the skeleton and a blocked one the notice, after which the next page works; no console
+  errors otherwise.
+- **From Phase 4:** Punkt now treats Gov., Atty., Rev., Sgt., Capt. and similar titles as
+  abbreviations (`extract.TITLE_ABBREVIATIONS`), so "New Jersey Gov. Chris Christie" is no
+  longer cut in two. Run offline over the news evaluation's 100 articles, the fix changes
+  the claims of three of them (and the sentence count of a fourth); the sanity, robustness
+  and real-fact inputs do not change. `claim_check_eval.json` and the review sheet were
+  **not** rerun: a rerun from the cache would no longer measure the uncached time per
+  article, a fresh run takes about 2.5 hours (minutes with contact details in
+  `CLAIM_CHECK_USER_AGENT`), and Phase 7 would need another one. Suggested: rerun the news
+  part once, after the Phase 7 and User-Agent decisions and before marking the review sheet.
+  *To confirm.*
+- **Not done, because they change existing endpoints (rule 6):**
+  - `/health` database check. Proposal: add `"database": "ok"` or `"unavailable"` (a
+    `SELECT 1`) and keep status 200, so the response reports the database without failing
+    the container's healthcheck. The alternative, 503 without a database, makes Docker mark
+    the API unhealthy while PostgreSQL is down (and `docker compose up --wait` fail).
+    *To confirm.*
+  - `/stats` returns `avg_confidence` as 0–100 and `/analytics` as 0–1. `docs/API.md` states
+    both scales, and no frontend page calls `/stats`. Making it 0–1 changes an existing
+    response. *To confirm.*
+- **Still open from Phase 3:** Compare's agreement banner (green/amber/red) and the red
+  delete buttons are unchanged. *To confirm* whether they should follow the palette.
+- **Code freeze:** not yet, as Phases 6 and 7 wait for your decisions.
+- **Tests:** backend 270 (one new extraction test; CI runs 255 of 269), frontend 106 (new
+  `Layout.test.jsx` and `PageErrorBoundary.test.jsx`); lint and build pass.
+
+The phase as planned:
+
 - `/health`: add a database check (the claim-module status comes in Phase 2). Keep the
   response useful for the Docker healthcheck and the CI smoke test; adjust the compose
   healthcheck if needed.

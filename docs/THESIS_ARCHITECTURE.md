@@ -72,13 +72,13 @@ The main findings, reported in §11: models trained on one popular dataset (ISOT
 | N7 | Accessibility | Colour-blind-safe palette, verdicts never shown by colour alone, keyboard-usable dialogs with focus handling, table view for every chart, notifications announced to screen readers, reduced-motion support |
 | N8 | Reproducibility | Fixed random seeds, pinned dependency versions, Docker Compose stack, schema migrations |
 | N9 | Maintainability | Automated backend and frontend tests and lint, run by GitHub Actions on every push |
-| N10 | Security | CORS limited to configured origins; ORM queries with bound parameters; search wildcards escaped. There is no authentication: the system is a single-user prototype and must not be exposed publicly as is |
+| N10 | Security | CORS limited to configured origins; ORM queries with bound parameters; search wildcards escaped; the API container runs as an unprivileged user. There is no authentication: the system is a single-user prototype and must not be exposed publicly as is |
 
 ## 3. System architecture
 
 The system has three tiers:
 
-1. **Presentation tier:** a React single-page application (SPA).
+1. **Presentation tier:** a React single-page application (SPA). Every page except the start page loads on its first visit, so opening the app does not download the charting library: 318 kB of JavaScript instead of 766 kB (minified; 105 instead of 233 kB compressed).
 2. **Application tier:** a FastAPI service that cleans the text, runs the models, generates explanations and computes statistics.
 3. **Data tier:** PostgreSQL, which stores the predictions. Trained models and their evaluation results are files (`backend/ml_models/`) loaded at startup.
 
@@ -141,7 +141,7 @@ flowchart LR
     api -- "db:5432" --> pg[("db<br/>postgres:17<br/>volume pgdata")]
 ```
 
-`docker compose up --build` starts the three services. The backend waits for PostgreSQL's health check and applies database migrations at startup. The frontend's API URL is set at build time (`VITE_API_URL`). The database has no host port, so it does not clash with a local PostgreSQL installation. The Docker image contains the four TF-IDF models only: PyTorch and the 269 MB DistilBERT weights would multiply the image size, and the weights are not stored in Git. DistilBERT is served when the backend runs locally with them installed (README, "Optional: DistilBERT").
+`docker compose up --build` starts the three services. The backend waits for PostgreSQL's health check and applies database migrations at startup. The frontend's API URL is set at build time (`VITE_API_URL`). The database has no host port, so it does not clash with a local PostgreSQL installation. Its password defaults to `postgres`, which is acceptable only locally; the README explains how to set another. The backend runs as an unprivileged user, not as root. The Docker image contains the four TF-IDF models only: PyTorch and the 269 MB DistilBERT weights would multiply the image size, and the weights are not stored in Git. DistilBERT is served when the backend runs locally with them installed (README, "Optional: DistilBERT").
 
 ## 4. Technology choices
 
@@ -778,10 +778,10 @@ flowchart TD
 | Backend API | pytest + FastAPI `TestClient`, temporary SQLite database | Every endpoint (success, validation errors, empty-after-cleaning), comparisons saved per model, history search, filters, sort, pagination, detail and delete, statistics and analytics against hand-computed numbers, CORS, OpenAPI documentation |
 | Machine learning | pytest | Saved models are fitted TF-IDF pipelines with valid probabilities; explanation weights reproduce each model's own decision score; evaluation metrics against a hand-computed example; deduplication and a stratified, reproducible split; dateline and boilerplate removal, with checks that the surrounding sentences survive; negations kept, including apostrophe-less forms; DistilBERT probabilities, explanation signs and API use (run only when it is installed); the BiLSTM's tokenisation and vocabulary, and on a tiny untrained network its probabilities, padding invariance, temperature, explanation filtering, saving and loading, and API use (run wherever PyTorch is installed); the statistics of §10 (bootstrap resampling, McNemar p-values, Holm correction, calibration error, title matching) against hand-computed values |
 | Database and reliability | pytest | Migrations on fresh and pre-migration databases (upgrade and downgrade, rows kept); lost database connections give 503 and other errors 500 without leaking details; sessions are rolled back and closed; logs exclude query strings |
-| Frontend | Vitest + Testing Library (jsdom), API mocked | Navigation to every page; prediction workflow and error messages; Compare, History, Dashboard, Analytics, Explainability and Model performance pages; the claim check under a prediction and on its page (runs only when asked, progress, unavailable state, errors, saved checks); claim marks by character offset; dialog focus handling; notifications; formatters, chart table views, theme |
+| Frontend | Vitest + Testing Library (jsdom), API mocked | Navigation to every page; prediction workflow and error messages; Compare, History, Dashboard, Analytics, Explainability and Model performance pages; the claim check under a prediction and on its page (runs only when asked, progress, unavailable state, errors, saved checks); claim marks by character offset; dialog focus handling; notifications; formatters, chart table views, theme; a placeholder while a page's code downloads, and a reload notice when the download fails |
 | System | GitHub Actions + Docker Compose | On every push to master and every pull request: both test suites, lint and build, then the full stack is built and checked: all models load, a prediction is saved in PostgreSQL and the SPA is served |
 
-The suites contain 269 backend and 102 frontend tests; all pass. With every optional part installed, one backend test is skipped: it checks the 503 response for a model that is not installed, and none is missing. Without PyTorch, as in CI, five BiLSTM tests (they need PyTorch but no trained weights) and four DistilBERT tests are skipped, and five more need the downloaded claim-check models. Some tests are parametrised over the models that are loaded, so CI collects 268 tests and runs 254. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
+The suites contain 270 backend and 106 frontend tests; all pass. With every optional part installed, one backend test is skipped: it checks the 503 response for a model that is not installed, and none is missing. Without PyTorch, as in CI, five BiLSTM tests (they need PyTorch but no trained weights) and four DistilBERT tests are skipped, and five more need the downloaded claim-check models. Some tests are parametrised over the models that are loaded, so CI collects 269 tests and runs 255. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
 
 ## 16. Limitations
 
@@ -820,5 +820,5 @@ The suites contain 269 backend and 102 frontend tests; all pass. With every opti
 | Explainability | Per-prediction term contributions for every model (gradient × input for the BiLSTM and DistilBERT); highlighted text; global top terms for the TF-IDF models | Integrated gradients or occlusion for the neural models |
 | Application | Predict, Compare, Explainability, Claim check, Dashboard, Analytics, History, Model performance and About pages; light and dark themes | – |
 | Data | PostgreSQL with Alembic migrations; history search, filters, pagination, deletion | Full-text search |
-| Quality | 269 backend and 102 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
+| Quality | 270 backend and 106 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
 | Operations | Docker Compose; request logging; error handling | Authentication, rate limiting |
