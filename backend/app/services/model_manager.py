@@ -87,6 +87,7 @@ def get_model(name):
 
 METRICS_FILE = MODELS_DIR / "metrics.json"
 CROSS_DATASET_FILE = MODELS_DIR / "cross_dataset.json"
+SIGNIFICANCE_FILE = MODELS_DIR / "significance.json"
 
 
 def _read_json(path):
@@ -107,3 +108,8 @@ def read_metrics():
 def read_cross_dataset():
     """Results of train/cross_dataset.py, or None if it has not been run."""
     return _read_json(CROSS_DATASET_FILE)
+
+
+def read_significance():
+    """Results of train/significance.py, or None if it has not been run."""
+    return _read_json(SIGNIFICANCE_FILE)
