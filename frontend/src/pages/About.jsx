@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import API from "../api";
-import { formatMetric } from "../format";
+import { byModelOrder, formatMetric } from "../format";
 
 function Section({ title, children }) {
   return (
@@ -30,7 +30,9 @@ function About() {
   const trained = (info?.models ?? []).filter((m) => m.metrics);
   const sample = trained[0]?.metrics;
   const cross = info?.cross_dataset;
-  const crossRows = cross ? Object.values(cross.models) : [];
+  const crossRows = cross
+    ? Object.entries(cross.models).sort(byModelOrder(([key]) => key)).map(([, m]) => m)
+    : [];
   const pct = (v) => `${(v * 100).toFixed(1)}%`;
 
   return (
@@ -46,8 +48,9 @@ function About() {
           <p>
             The detector classifies an English news article as <strong>FAKE</strong> or{" "}
             <strong>REAL</strong> using machine-learning models: four classical models
-            trained on word statistics and, where it is installed, a fine-tuned
-            DistilBERT language model. It estimates whether an article&apos;s{" "}
+            trained on word statistics and, where they are installed, two neural
+            networks, a BiLSTM and a fine-tuned DistilBERT language model. It estimates
+            whether an article&apos;s{" "}
             <em>writing</em> resembles the fake or the real articles it was trained
             on.
           </p>
@@ -135,8 +138,9 @@ function About() {
             attribution such as &quot;Source: …&quot; is removed only up to the end of the
             source name, so the sentence after it is kept. Numbers are dropped for the
             word-statistics models: they cannot compare values, and years would tell
-            them the period of the article. DistilBERT reads the text with numbers,
-            case, punctuation and stopwords.
+            them the period of the article. The neural models keep stopwords and word
+            order but lowercase the text: DistilBERT also reads numbers and punctuation,
+            the BiLSTM drops punctuation and reads every number as the same token.
           </p>
         </Section>
 
@@ -174,14 +178,25 @@ function About() {
             with.
           </p>
           <p>
+            The <strong>BiLSTM</strong> is a recurrent neural network trained from
+            scratch on the same training articles. It reads the first 300 words of an
+            article in order, as word vectors it learns during training: one LSTM
+            reads the text forwards, another backwards, and their outputs over all
+            words are pooled into one score. It knows only the words of its training
+            articles, so it sits between the word-count models and DistilBERT, which
+            starts from general English.
+          </p>
+          <p>
             <strong>DistilBERT</strong> is a smaller version of the BERT language
             model, pre-trained on English books and Wikipedia and fine-tuned here for
             two epochs on the same training articles. Instead of word counts it reads
             the words in order, in context, so it keeps punctuation and common words
             (the same source boilerplate is removed). It reads only the first 256
-            word pieces, about 200 words, of each article, and needs PyTorch and much
-            more computation, so it is optional: without it the app runs with the
-            four classical models.
+            word pieces, about 200 words, of each article.
+          </p>
+          <p>
+            Both neural models need PyTorch and more computation, so they are
+            optional: without them the app runs with the four classical models.
           </p>
         </Section>
 
@@ -193,8 +208,9 @@ function About() {
             {sample ? `${n(sample.train_size)} training and ${n(sample.test_size)} test` : "training and test"}{" "}
             articles in total. The vectorizer is fitted on the training part only, and
             every model is scored on the same unseen test articles, both together and
-            per dataset. DistilBERT uses the same split and sets aside 10% of its
-            training articles to calibrate its probabilities (temperature scaling).
+            per dataset. The BiLSTM and DistilBERT use the same split and set aside 10%
+            of their training articles to calibrate their probabilities (temperature
+            scaling); the BiLSTM also uses them to decide when to stop training.
             FAKE is the positive class:
           </p>
           <ul className="list-disc space-y-1 pl-6">
@@ -295,11 +311,12 @@ function About() {
             the highest TF-IDF weight times feature importance.
           </p>
           <p>
-            DistilBERT has no fixed weight per word, because a word&apos;s effect
-            depends on its context. Its explanations use <em>gradient × input</em>:
-            how much the FAKE-versus-REAL score would change with each word,
-            summed over the word&apos;s pieces. This is an approximation, unlike
-            the exact contributions of the linear models.
+            The BiLSTM and DistilBERT have no fixed weight per word, because a
+            word&apos;s effect depends on its context. Their explanations use{" "}
+            <em>gradient × input</em>: how much the FAKE-versus-REAL score would
+            change with each word, summed over the word&apos;s occurrences (and, for
+            DistilBERT, its pieces). This is an approximation, unlike the exact
+            contributions of the linear models.
           </p>
           <p>
             These are <em>statistical</em> signals: they show which word patterns the

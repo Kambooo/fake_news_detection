@@ -28,6 +28,52 @@ describe("Models page", () => {
     expect(screen.getAllByTestId("interval")).toHaveLength(8);
   });
 
+  it("marks a missing neural model as not installed and keeps the canonical model order", async () => {
+    const setupA = (f1) => ({
+      A: { train_size: 100, training_seconds: 1, test: { isot: { f1 }, external: { f1: f1 - 0.2 } } },
+    });
+    vi.mocked(API.get).mockResolvedValue({
+      data: {
+        ...MODELS,
+        cross_dataset: {
+          setups: { A: "Train on ISOT" },
+          test_sets: { isot: { size: 10 }, external: { size: 10 } },
+          split: { random_state: 42 },
+          external_dataset: {
+            name: "WELFake",
+            license: "CC BY 4.0",
+            source: "https://doi.org/10.5281/zenodo.4561253",
+            unique_articles: 5,
+            isot_overlap_removed: 1,
+          },
+          // written in the order the training scripts ran, not the canonical one
+          models: {
+            logistic: { display_name: "Logistic Regression", setups: setupA(0.99) },
+            distilbert: { display_name: "DistilBERT", setups: setupA(0.98) },
+            bilstm: { display_name: "BiLSTM", setups: setupA(0.97) },
+          },
+        },
+        models: [
+          ...MODELS.models,
+          { key: "bilstm", loaded: false, load_error: "PyTorch is not installed", metrics: null },
+        ],
+      },
+    });
+    renderWithProviders(<Models />);
+    const heading = await screen.findByRole("heading", { name: "Generalisation to other sources" });
+
+    const summary = screen.getAllByRole("table")[0];
+    const row = within(summary).getByRole("row", { name: /^BiLSTM/ });
+    expect(within(row).getByText("not installed")).toHaveAttribute("title", "PyTorch is not installed");
+
+    const [, ...rows] = within(heading.nextElementSibling).getAllByRole("row");
+    expect(rows.map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual([
+      "Logistic Regression",
+      "BiLSTM",
+      "DistilBERT",
+    ]);
+  });
+
   it("puts the more accurate model first in the McNemar table", async () => {
     renderWithProviders(<Models />);
     await screen.findByRole("heading", { name: "Is one model really better?" });

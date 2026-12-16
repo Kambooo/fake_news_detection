@@ -5,7 +5,7 @@ import CrossDataset from "../components/CrossDataset";
 import ScoreDotPlot from "../components/ScoreDotPlot";
 import Significance from "../components/Significance";
 import { SkeletonCard } from "../components/Skeleton";
-import { apiErrorMessage, formatMetric, formatSeconds, MODEL_LABELS } from "../format";
+import { apiErrorMessage, formatMetric, formatSeconds, MODEL_LABELS, NEURAL_MODELS } from "../format";
 
 const TEST_SET_LABELS = { isot: "ISOT", external: "external" };
 
@@ -228,7 +228,7 @@ function Models() {
                         <span className="text-green-700 dark:text-green-400">loaded</span>
                       ) : (
                         <span className="text-red-700 dark:text-red-400" title={load_error ?? ""}>
-                          {key === "distilbert" ? "not installed" : "not loaded"}
+                          {NEURAL_MODELS.includes(key) ? "not installed" : "not loaded"}
                         </span>
                       )}
                     </td>
@@ -318,7 +318,7 @@ function Models() {
                   Trained {new Date(metrics.trained_at).toLocaleString()} ·{" "}
                   {metrics.sklearn_version
                     ? `scikit-learn ${metrics.sklearn_version}`
-                    : `fine-tuned on ${metrics.device}`}
+                    : `${key === "distilbert" ? "fine-tuned" : "trained"} on ${metrics.device}`}
                 </p>
               </div>
             ))}

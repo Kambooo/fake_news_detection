@@ -33,8 +33,12 @@ export const MODEL_LABELS = {
   svm: "Linear SVM (calibrated)",
   random_forest: "Random Forest",
   naive_bayes: "Naive Bayes (calibrated)",
+  bilstm: "BiLSTM",
   distilbert: "DistilBERT",
 };
+
+/** The optional neural models: they need PyTorch and are explained per article only. */
+export const NEURAL_MODELS = ["bilstm", "distilbert"];
 
 export function apiErrorMessage(error, fallback) {
   const detail = error.response?.data?.detail;

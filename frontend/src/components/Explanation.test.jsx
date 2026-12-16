@@ -39,6 +39,14 @@ describe("Explanation", () => {
     expect(screen.queryByText("Towards FAKE")).not.toBeInTheDocument();
   });
 
+  it("names the neural model whose gradients it shows", () => {
+    const gradient = { ...linear, method: "gradient_x_input" };
+    const { rerender } = render(<Explanation explanation={gradient} model="bilstm" />);
+    expect(screen.getByText(/pushed the BiLSTM towards each label/)).toBeInTheDocument();
+    rerender(<Explanation explanation={gradient} model="distilbert" />);
+    expect(screen.getByText(/pushed DistilBERT towards each label/)).toBeInTheDocument();
+  });
+
   it("always shows the not-a-fact-check disclaimer", () => {
     render(<Explanation explanation={{ ...linear, terms: [] }} />);
     expect(screen.getByText(/not a fact-check/i)).toBeInTheDocument();

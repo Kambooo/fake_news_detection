@@ -1,4 +1,4 @@
-import { formatMetric } from "../format";
+import { byModelOrder, formatMetric } from "../format";
 
 /** A score with a thin data bar underneath (0.5–1.0 range, where the differences are). */
 function ScoreCell({ value, highlight }) {
@@ -24,7 +24,7 @@ function CrossDataset({ data, servedSetup = "A" }) {
   }
 
   const ext = data.external_dataset;
-  const models = Object.entries(data.models);
+  const models = Object.entries(data.models).sort(byModelOrder(([key]) => key));
 
   // Headline: ISOT-only training (A) on its own test set vs. unseen sources.
   const gaps = models

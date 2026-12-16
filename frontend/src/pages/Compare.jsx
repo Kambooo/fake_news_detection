@@ -145,9 +145,11 @@ function Compare() {
                 models cannot.
               </p>
               <p>
-                DistilBERT does not use these word features. It reads the text itself, including
-                word order, punctuation and capital letters, but only the first 256 tokens (word
-                pieces), so it does not see the rest of a long article.
+                The BiLSTM and DistilBERT do not use these word features. They read the words in
+                order: the BiLSTM the first 300 words, without punctuation, with word vectors it
+                learned from the training articles alone; DistilBERT the first 256 tokens (word
+                pieces), with punctuation, starting from a model pretrained on general English.
+                Both ignore capital letters, and neither sees the rest of a long article.
               </p>
               <p>
                 Articles near the 50% line, or unlike the training data (other topics, years or
