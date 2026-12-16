@@ -16,6 +16,10 @@ COPY ml_models ./ml_models
 COPY alembic.ini .
 COPY migrations ./migrations
 
+# Run as an unprivileged user: the API only reads these files and listens on 8000.
+RUN useradd --create-home --uid 10001 app
+USER app
+
 EXPOSE 8000
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

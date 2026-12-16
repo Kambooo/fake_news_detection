@@ -1,0 +1,2 @@
+# Docker Compose reads POSTGRES_PASSWORD from here (see README).
+.env
