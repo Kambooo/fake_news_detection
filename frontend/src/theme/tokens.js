@@ -10,6 +10,9 @@ export const CHART_TOKENS = {
     real: "#257de0",
     fake: "#f47230",
     accent: "#2370cd",
+    claimSupported: "#00b894",
+    claimContradicted: "#6a4ce2",
+    claimNeutral: "#666666",
   },
   dark: {
     surface: "#191919",
@@ -20,5 +23,8 @@ export const CHART_TOKENS = {
     real: "#338ced",
     fake: "#e76624",
     accent: "#338ced",
+    claimSupported: "#00a888",
+    claimContradicted: "#9887ef",
+    claimNeutral: "#9c9c9c",
   },
 };

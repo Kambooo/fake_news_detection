@@ -2,17 +2,29 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import API from "../api";
+import {
+  ClaimCheckProgress,
+  ClaimCheckResult,
+  ClaimCheckUnavailable,
+  ClaimServicesNote,
+} from "../components/ClaimCheck";
 import Explanation from "../components/Explanation";
 import ModelSelect from "../components/ModelSelect";
+import ProbabilityTrack from "../components/ProbabilityTrack";
 import Verdict from "../components/Verdict";
-import { apiErrorMessage, formatMs, formatProbability, MODEL_LABELS } from "../format";
+import { apiErrorMessage, formatMs, formatProbability, MODEL_LABELS, STYLE_SCORE_LABEL } from "../format";
+import { useClaimCheck } from "../useClaimCheck";
+import { useModelStatus } from "../useModelStatus";
 
 function Home() {
   const [text, setText] = useState("");
   const [result, setResult] = useState(null);
+  const [analyzed, setAnalyzed] = useState("");
   const [loading, setLoading] = useState(false);
   const [model, setModel] = useState("logistic");
   const [error, setError] = useState("");
+  const { claimCheck } = useModelStatus();
+  const claims = useClaimCheck();
 
   const analyzeNews = async () => {
     if (!text.trim()) return;
@@ -23,23 +35,27 @@ function Home() {
     try {
       const response = await API.post("/predict", { text, model });
       setResult(response.data);
+      setAnalyzed(text);
+      claims.reset();
     } catch (err) {
       console.error(err);
       setResult(null);
+      claims.reset();
       setError(apiErrorMessage(err, "Prediction failed. Is the backend running?"));
     } finally {
       setLoading(false);
     }
   };
 
-  const isFake = result?.prediction === "FAKE";
+  const unavailable = claimCheck?.available === false;
 
   return (
     <div className="page max-w-4xl">
       <h1 className="page-title">Analyze an article</h1>
       <p className="page-subtitle">
         Paste a news article and pick a model. The result is a statistical
-        estimate based on writing patterns, not a fact-check.
+        estimate based on writing patterns, not a fact-check. After the result,
+        you can also check the article&apos;s factual claims against Wikipedia.
       </p>
 
       <div className="card">
@@ -65,8 +81,9 @@ function Home() {
       </div>
 
       {result && (
-        <div className="card mt-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+        <section className="card mt-6" aria-labelledby="style-title">
+          <h2 id="style-title" className="text-xl font-bold">Writing style</h2>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-sm muted">
                 {MODEL_LABELS[result.model] ?? result.model} says
@@ -76,24 +93,19 @@ function Home() {
               </div>
             </div>
             <div className="text-right">
-              <p className="text-sm muted">Confidence</p>
+              <p className="text-sm muted">{STYLE_SCORE_LABEL}</p>
               <p className="text-3xl font-semibold tabular-nums">
-                {formatProbability(result.confidence)}
+                {formatProbability(result.fake_probability)}
               </p>
             </div>
           </div>
 
-          <div className="mt-4 h-3 w-full rounded-full bg-surface-2">
-            <div
-              className={`h-3 rounded-full ${isFake ? "bg-fake" : "bg-real"}`}
-              style={{ width: `${result.confidence * 100}%` }}
-            />
-          </div>
+          <ProbabilityTrack value={result.fake_probability} className="mt-4 h-5 w-full" />
 
           <p className="mt-3 text-sm muted">
-            Confidence is how strongly the wording resembles {isFake ? "FAKE" : "REAL"}{" "}
-            articles in the training data, whose labels come from the publishing site. It is
-            not the chance that the claims are {isFake ? "false" : "true"}.
+            {STYLE_SCORE_LABEL} is how strongly the wording resembles the articles from unreliable
+            sites in the training data; above 50% (the line) the model says FAKE. The labels come
+            from the publishing site, so it is not the chance that the claims are false.
           </p>
 
           <p className="mt-3 text-xs muted">
@@ -103,7 +115,38 @@ function Home() {
           </p>
 
           <Explanation explanation={result.explanation} />
-        </div>
+        </section>
+      )}
+
+      {result && (
+        <section className="card mt-6" aria-labelledby="claims-title">
+          <h2 id="claims-title" className="text-xl font-bold">Claim check</h2>
+          <p className="mt-1 text-sm muted">
+            A second, separate signal: are the article&apos;s factual claims supported or
+            contradicted by Wikipedia? It never changes the writing-style verdict above.
+          </p>
+
+          <ClaimCheckUnavailable status={claimCheck} className="mt-4" />
+
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <button
+              className="btn-secondary"
+              onClick={() => claims.run(analyzed.trim())}
+              disabled={claims.loading || unavailable}
+            >
+              {claims.loading ? "Checking…" : claims.result ? "Check claims again" : "Check claims"}
+            </button>
+            <ClaimServicesNote status={claimCheck} className="min-w-0 flex-1" />
+          </div>
+
+          {claims.loading && <ClaimCheckProgress elapsed={claims.elapsed} className="mt-4" />}
+          {claims.error && <p className="notice mt-4 whitespace-pre-line">{claims.error}</p>}
+          {claims.result && (
+            <div className="mt-6">
+              <ClaimCheckResult result={claims.result} />
+            </div>
+          )}
+        </section>
       )}
     </div>
   );

@@ -23,6 +23,7 @@ describe("Navigation", () => {
   it.each([
     ["Compare models", "Compare models"],
     ["Explainability", "Explainability"],
+    ["Claim check", "Claim check"],
     ["Dashboard", "Dashboard"],
     ["Analytics", "Analytics"],
     ["History", "Prediction history"],

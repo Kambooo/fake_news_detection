@@ -219,12 +219,144 @@ export function features(model) {
   };
 }
 
-/** Route API.get calls by URL to the fixtures above. */
 export const HEALTH = {
   models_loaded: ["logistic", "naive_bayes", "random_forest", "svm"],
   model_errors: { distilbert: "PyTorch and transformers are not installed" },
+  claim_check: {
+    available: true,
+    reason: null,
+    nli_model: "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli@6f5cf0a",
+    embedder: "sentence-transformers/all-MiniLM-L6-v2@1110a24",
+    sources: { wikipedia: true, factcheck: false },
+  },
 };
 
+// POST /verify-claims, shaped like the response captured in docs/API.md.
+export const CLAIM_ARTICLE =
+  "Berlin is the capital of Germany, officials said on Monday. Mount Everest is the highest " +
+  "mountain in Africa. The council approved 60 million euros on Tuesday. I think it is great.";
+
+function span(sentence) {
+  const start = CLAIM_ARTICLE.indexOf(sentence);
+  return { text: sentence, start, end: start + sentence.length };
+}
+
+function evidence(title, text, scores, flags = {}) {
+  return {
+    source: "wikipedia",
+    title,
+    url: `https://en.wikipedia.org/wiki/${title.replaceAll(" ", "_")}`,
+    text,
+    similarity: scores[0],
+    entailment: scores[1],
+    neutral: 1 - scores[1] - scores[2],
+    contradiction: scores[2],
+    relevant: scores[0] >= 0.5,
+    stance: null,
+    decisive: false,
+    rating: null,
+    publisher: null,
+    claim_implies_reviewed: null,
+    ...flags,
+  };
+}
+
+export const CLAIM_CHECK = {
+  id: 7,
+  claims: [
+    {
+      index: 0,
+      ...span("Berlin is the capital of Germany, officials said on Monday."),
+      checked: "Berlin is the capital of Germany",
+      signals: ["name"],
+      query: "Berlin Germany",
+      verdict: "SUPPORTED",
+      conflict: false,
+      note: null,
+      evidence: [
+        evidence("Berlin", "Berlin is the capital and largest city of Germany.", [0.786, 0.998, 0.001], {
+          stance: "SUPPORTED",
+          decisive: true,
+        }),
+        evidence("Berlin", "Berlin is a global city of culture, politics, media and science.", [0.749, 0.006, 0.001]),
+      ],
+    },
+    {
+      index: 1,
+      ...span("Mount Everest is the highest mountain in Africa."),
+      checked: "Mount Everest is the highest mountain in Africa.",
+      signals: ["name"],
+      query: "Mount Everest Africa",
+      verdict: "CONTRADICTED",
+      conflict: false,
+      note: null,
+      evidence: [
+        evidence("List of people who died climbing Mount Everest", "Mount Everest is Earth's highest mountain.", [0.591, 0.0002, 0.9971], {
+          stance: "CONTRADICTED",
+          decisive: true,
+        }),
+        evidence("1996 Mount Everest disaster", "On 10-11 May 1996, eight climbers died on Mount Everest.", [0.46, 0.0019, 0.864], {
+          stance: "CONTRADICTED",
+        }),
+      ],
+    },
+    {
+      index: 2,
+      ...span("The council approved 60 million euros on Tuesday."),
+      checked: "The council approved 60 million euros on Tuesday.",
+      signals: ["number"],
+      query: "council approved million",
+      verdict: "NOT_ENOUGH_EVIDENCE",
+      conflict: false,
+      note: "No passage was close enough to the claim to decide.",
+      evidence: [evidence("New York City Council", "Council members receive $148,500 a year.", [0.45, 0.0012, 0.0011])],
+    },
+  ],
+  summary: {
+    supported: 1,
+    contradicted: 1,
+    not_enough_evidence: 1,
+    conflicts: 0,
+    claims_checked: 3,
+    not_checked: 0,
+    claims_found: 3,
+    sentences: 4,
+    skipped: { opinion: 1 },
+  },
+  sources: { wikipedia: true, factcheck: false },
+  warnings: [],
+  processing_ms: 8319.5,
+  versions: {
+    module: "1.0",
+    nli_model: "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli@6f5cf0a",
+    embedder: "sentence-transformers/all-MiniLM-L6-v2@1110a24",
+    thresholds: { support: 0.5, contradict: 0.7, relevance: 0.5 },
+    top_passages: 5,
+    max_claims: 8,
+  },
+};
+
+export const CLAIM_CHECK_PAGE = {
+  items: [
+    {
+      id: 7,
+      created_at: "2026-12-16T08:53:57.807362",
+      preview: CLAIM_ARTICLE,
+      article_length: CLAIM_ARTICLE.length,
+      claims_checked: 3,
+      supported: 1,
+      contradicted: 1,
+      not_enough_evidence: 1,
+      processing_ms: 8319.5,
+    },
+  ],
+  total: 1,
+  page: 1,
+  page_size: 10,
+  pages: 1,
+};
+
+/** Route API.get calls by URL to the fixtures above. */
 export function fakeGet(url) {
   const responses = {
     "/stats": STATS,
@@ -232,8 +364,14 @@ export function fakeGet(url) {
     "/analytics": ANALYTICS,
     "/models": MODELS,
     "/health": HEALTH,
+    "/claim-checks": CLAIM_CHECK_PAGE,
   };
   if (url.startsWith("/models/")) return Promise.resolve({ data: features(url.split("/")[2]) });
+  if (url.startsWith("/claim-checks/")) {
+    return Promise.resolve({
+      data: { ...CLAIM_CHECK, created_at: "2026-12-16T08:53:57.807362", article: CLAIM_ARTICLE },
+    });
+  }
   if (url in responses) return Promise.resolve({ data: responses[url] });
   return Promise.reject(new Error(`unexpected GET ${url}`));
 }
