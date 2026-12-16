@@ -1,15 +1,20 @@
+import { lazy } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import Layout from "./components/Layout";
-import About from "./pages/About";
-import Analytics from "./pages/Analytics";
-import Claims from "./pages/Claims";
-import Compare from "./pages/Compare";
-import Dashboard from "./pages/Dashboard";
-import Explainability from "./pages/Explainability";
-import History from "./pages/History";
 import Home from "./pages/Home";
-import Models from "./pages/Models";
+
+// Every page but the start page loads on its first visit, so opening the app
+// does not download Recharts and the other pages' code. Layout shows a
+// placeholder meanwhile.
+const About = lazy(() => import("./pages/About"));
+const Analytics = lazy(() => import("./pages/Analytics"));
+const Claims = lazy(() => import("./pages/Claims"));
+const Compare = lazy(() => import("./pages/Compare"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Explainability = lazy(() => import("./pages/Explainability"));
+const History = lazy(() => import("./pages/History"));
+const Models = lazy(() => import("./pages/Models"));
 
 function App() {
   return (

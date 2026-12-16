@@ -1,6 +1,8 @@
-import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { Suspense, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTheme } from "../theme/ThemeContext";
+import PageErrorBoundary from "./PageErrorBoundary";
+import { Skeleton, SkeletonCard } from "./Skeleton";
 
 // 24x24 stroke icons (paths only); drawn by <Icon>.
 const ICONS = {
@@ -118,8 +120,19 @@ function Sidebar({ onNavigate }) {
   );
 }
 
+/** Shown while a page's code downloads (every page but Analyze loads on its first visit). */
+function PageLoading() {
+  return (
+    <div className="page">
+      <Skeleton className="mb-8 h-10 w-72 max-w-full" />
+      <SkeletonCard lines={6} />
+    </div>
+  );
+}
+
 function Layout() {
   const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
 
   return (
     <div className="min-h-screen md:flex">
@@ -156,7 +169,12 @@ function Layout() {
       )}
 
       <main className="min-w-0 flex-1">
-        <Outlet />
+        {/* Keyed by path, so a page that failed does not stay failed after navigating away. */}
+        <PageErrorBoundary key={pathname}>
+          <Suspense fallback={<PageLoading />}>
+            <Outlet />
+          </Suspense>
+        </PageErrorBoundary>
       </main>
     </div>
   );
