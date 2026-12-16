@@ -15,7 +15,7 @@ The backend is a FastAPI service. When it is running, interactive documentation 
 | POST | [`/predict`](#post-predict) | Classify one article with one model | yes |
 | POST | [`/compare`](#post-compare) | Classify one article with every model | yes, one row per model |
 | POST | [`/explain`](#post-explain) | Classify and explain one article | no |
-| GET | [`/models`](#get-models) | Evaluation metrics, dataset statistics, load status | – |
+| GET | [`/models`](#get-models) | Evaluation metrics, dataset statistics, cross-dataset and significance results, load status | – |
 | GET | [`/models/{model}/features`](#get-modelsmodelfeatures) | The terms a model weights most | – |
 | GET | [`/history`](#get-history) | Saved predictions: search, filter, sort, paginate | – |
 | GET | [`/history/{id}`](#get-historyid) | One saved prediction with the full article | – |
@@ -140,13 +140,30 @@ Response `200`: the `/predict` response shape.
 
 ## GET /models
 
-Evaluation results written by training (`ml_models/metrics.json`), the cross-dataset experiment (`ml_models/cross_dataset.json`) and whether each model loaded.
+Evaluation results written by training (`ml_models/metrics.json`), the cross-dataset experiment (`ml_models/cross_dataset.json`), the statistical analysis (`ml_models/significance.json`) and whether each model loaded.
 
 ```json
 {
   "metrics_available": true,
   "dataset": { "isot": { "raw_articles": 44898, "unique_articles": 38302, … }, "external": { … }, "test_size": 0.2, "random_state": 42, … },
   "cross_dataset": { "setups": { "A": "Train on ISOT", … }, "models": { … } },
+  "significance": {
+    "settings": { "positive_class": "FAKE", "bootstrap": { "resamples": 1000, "seed": 42, … }, … },
+    "models": ["logistic", "svm", "random_forest", "naive_bayes", "distilbert"],
+    "unavailable": {},
+    "test_sets": { "isot": { "articles": 7661, "fake": 3476, "near_duplicates": 84, "title_overlaps": 35, … }, … },
+    "intervals": { "logistic": { "combined": { "accuracy": { "estimate": 0.927561, "low": 0.922737, "high": 0.932145 }, "f1": { … } }, … }, … },
+    "mcnemar": [
+      { "test_set": "combined", "a": "logistic", "b": "svm", "a_only_correct": 149, "b_only_correct": 257,
+        "accuracy_difference": { "estimate": -0.008683, "low": -0.011899, "high": -0.005546 },
+        "p_value": 9.25687e-08, "p_holm": 4.62843e-07, "significant": true },
+      …
+    ],
+    "calibration": { "logistic": { "combined": { "ece": 0.056229, "errors": 901, "confident_errors": 51, "accuracy_when_confident": 0.992826,
+      "reliability": [{ "low": 0.0, "high": 0.1, "articles": 4319, "mean_predicted": 0.03888, "observed_fake": 0.003936 }, …], … }, … }, … },
+    "subsets": { "logistic": { "external": { "all": { "accuracy": 0.881934, "f1": 0.873144 }, "without_either": { "accuracy": 0.876989, "f1": 0.857217 }, … }, … }, … },
+    "checks": { "metrics_json": { "compared": 15, "max_abs_difference": 1.1e-16, "mismatches": [] } }
+  },
   "models": [
     {
       "key": "logistic",
@@ -166,6 +183,8 @@ Evaluation results written by training (`ml_models/metrics.json`), the cross-dat
 ```
 
 The confusion matrix rows are the true labels `[REAL, FAKE]`, the columns the predicted labels.
+
+`cross_dataset` and `significance` are `null` until `python -m train.cross_dataset` and `python -m train.significance` have been run. `significance` holds, per model and test set (`isot`, `external`, `combined`): 95% bootstrap intervals for accuracy and F1 (`intervals`); the expected calibration error, reliability-diagram bins and the errors made at ≥ 90% confidence (`calibration`); and accuracy and F1 without near-duplicates and title overlaps (`subsets`). `mcnemar` has one entry per pair of models and test set, with the exact McNemar p-value and the Holm-corrected `p_holm`; `significant` is `p_holm < 0.05`. `test_sets` gives each split's size, its near-duplicate and title-overlap counts and a SHA-256 fingerprint of its articles; `checks.metrics_json` records that the point estimates reproduce `metrics.json` (the script stops otherwise).
 
 ## GET /models/{model}/features
 

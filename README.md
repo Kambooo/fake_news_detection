@@ -162,6 +162,7 @@ cd backend
 python -m data.download_welfake    # 245 MB, checksum-verified, into data/external/
 python -m train.train_all          # trains all four models, writes ml_models/*.pkl and metrics.json
 python -m train.cross_dataset      # optional: cross-dataset experiment -> ml_models/cross_dataset.json
+python -m train.significance       # optional: confidence intervals, McNemar tests, calibration -> ml_models/significance.json
 ```
 
 Without WELFake, `train_all` falls back to ISOT only. Changing the preprocessing in `app/services/preprocessing.py` requires retraining.
@@ -182,10 +183,10 @@ Setup B (ISOT + WELFake) is the served model: it is saved to `ml_models/distilbe
 ## Tests
 
 ```bash
-cd backend && python -m pytest                       # 140 tests; temporary SQLite DB, no PostgreSQL needed
+cd backend && python -m pytest                       # 154 tests; temporary SQLite DB, no PostgreSQL needed
 cd backend && python -m pytest tests/test_ml.py      # one file
 cd backend && python -m pytest -k history            # tests whose name contains "history"
-cd frontend && npm test                              # 68 tests, Vitest + Testing Library (jsdom)
+cd frontend && npm test                              # 74 tests, Vitest + Testing Library (jsdom)
 cd frontend && npx vitest run src/pages/History.test.jsx
 cd frontend && npm run lint
 ```
@@ -198,11 +199,12 @@ cd frontend && npm run lint
 | Backend | `tests/test_transformer.py` | DistilBERT probabilities, explanation terms and signs, `/predict` and `/explain` with it (skipped unless DistilBERT is installed) |
 | Backend | `tests/test_migrations.py` | Fresh and pre-migration databases upgrade (and downgrade) correctly, keeping existing rows |
 | Backend | `tests/test_reliability.py` | Database failures give 503 and other errors 500 without leaking details; sessions are rolled back and closed; logs exclude query strings; API docs are served |
+| Backend | `tests/test_significance.py` | Bootstrap resampling, McNemar p-values, Holm correction, calibration error and title matching against hand-computed values; the report's checks against `metrics.json` |
 | Frontend | `src/App.test.jsx` | Sidebar navigation to every page |
-| Frontend | `src/pages/*.test.jsx` | Predict workflow and error messages, Compare, History (filters, search, paging, detail dialog, confirmed delete), Dashboard, Analytics filters, Explainability |
+| Frontend | `src/pages/*.test.jsx` | Predict workflow and error messages, Compare, History (filters, search, paging, detail dialog, confirmed delete), Dashboard, Analytics filters, Explainability, Model performance (confidence intervals, McNemar table, calibration) |
 | Frontend | `src/components/*.test.jsx`, `src/toast/*.test.jsx` | Confirmation dialog (focus, Escape, focus trap), notifications, dot plot, highlighting, explanation, chart table view, theme |
 
-GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and the build on every push and pull request, then builds the Docker Compose stack and checks that the models load, a prediction is saved to PostgreSQL and the frontend is served.
+GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and the build on every push to master and every pull request, then builds the Docker Compose stack and checks that the models load, a prediction is saved to PostgreSQL and the frontend is served.
 
 ## API
 
@@ -210,7 +212,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and 
 |---|---|---|
 | POST | `/predict` | `{text, model}` → prediction, probability, explanation; saved to history |
 | POST | `/compare` | `{text}` → every model's result, processing time and agreement; saved with `source=compare` |
-| GET | `/models` | Metrics, dataset statistics, cross-dataset results, load status |
+| GET | `/models` | Metrics, dataset statistics, cross-dataset results, confidence intervals and significance tests, load status |
 | GET | `/models/{model}/features?top_n=` | The terms a TF-IDF model weights most overall (404 for `distilbert`) |
 | POST | `/explain` | `{text, model, top_n}` → prediction with explanation; not saved |
 | GET | `/history?page=&page_size=&q=&prediction=&model=&source=&start=&end=&sort=` | Saved predictions: search, filters, date range, date sort, pagination |

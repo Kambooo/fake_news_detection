@@ -56,7 +56,7 @@ The summary line at the top says whether the models agree:
 - **Models disagree – majority says …:** most models chose one verdict; the numbers in brackets give the votes, for example "3 of 5".
 - **Models are split evenly – no consensus:** two models say FAKE and two say REAL. This can only happen with four models.
 
-The table lists each model's verdict, confidence, probability of FAKE and processing time. Each model's result is saved to the history, marked as a **Comparison**, so you can later include or exclude comparisons in the history and analytics.
+The table lists each model's verdict, confidence, probability of FAKE and processing time. A note under the table explains that confidence is each model's probability for its own verdict, not the chance that the claims are false or true. Each model's result is saved to the history, marked as a **Comparison**, so you can later include or exclude comparisons in the history and analytics.
 
 Disagreement is normal for articles that the models find ambiguous. The section **Why can models disagree?** on the page explains the reasons. When the models disagree, treat the result as uncertain.
 
@@ -119,7 +119,12 @@ Deleting asks for confirmation and cannot be undone. Deleted predictions also di
 
 The test results of each model, measured once after training on 12,438 articles the models had not seen:
 
-- **Accuracy, precision, recall, F1, ROC-AUC** and **Brier score** in a table, and as dot plots for comparison. The dot plots use a zoomed axis, because the scores lie close together; the axis range is printed below each plot.
+- **Accuracy, precision, recall, F1, ROC-AUC** and **Brier score** in a table, and as dot plots for comparison. The dot plots use a zoomed axis, because the scores lie close together; the axis range is printed below each plot. The small ranges under accuracy and F1 in the table, and the lines through the dots, are 95% confidence intervals: they show how much each score depends on which articles happened to be in the test set. Most are narrower than the dots.
+- **How certain are these numbers?** The buttons **Both test splits**, **ISOT** and **External (WELFake)** choose the test articles for this section:
+  - **Is one model really better?** compares every pair of models with McNemar's test. **Only first right** and **Only second right** count the articles that only one of the two models classified correctly. **Significant** means the difference is unlikely to be chance (p below 0.05 after Holm's correction for the number of comparisons); **Not significant** means the test articles cannot tell the two models apart.
+  - **Are the probabilities calibrated?** shows one small chart per model. Each dot is a group of articles with similar predicted probability of FAKE; on the dashed diagonal, a predicted 80% would mean that 80% of those articles really are fake. Larger dots hold more articles; a small dot stands for few articles and can lie far from the diagonal by chance. **Show table** lists the values.
+  - **Confident mistakes** counts the errors each model made with a confidence of 90% or more.
+  - A last note says how much accuracy changes without the test articles that closely resemble a training article.
 - **Confusion matrices:** how many real and fake test articles each model labelled correctly and incorrectly.
 - **Speed:** training time and the time to classify one article. DistilBERT was trained and timed on a graphics card (GPU) and the other models on the processor (CPU), so their times are not directly comparable.
 - **Cross-dataset experiment:** how each model scores when trained on one dataset and tested on another. This shows how much accuracy drops on articles from sources the model has not seen.
@@ -134,6 +139,7 @@ What the measures mean:
 | F1 | Balance of precision and recall | Higher |
 | ROC-AUC | How well the probabilities rank fake articles above real ones | Higher |
 | Brier score | Average error of the probabilities; also shows over- or under-confidence | Lower |
+| ECE (expected calibration error) | Average gap between a model's confidence and how often it is right | Lower |
 
 ## About & methodology
 

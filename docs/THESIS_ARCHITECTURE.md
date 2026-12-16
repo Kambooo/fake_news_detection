@@ -1,6 +1,6 @@
 # Fake News Detection System: Design, Implementation and Evaluation
 
-This document is the technical description of the system for the engineering thesis. It covers the objectives and requirements, the architecture, the data and machine-learning method, the results, the implementation of the backend and frontend, testing, limitations and further work. All numbers come from the files the system produced (`backend/ml_models/metrics.json` and `cross_dataset.json`); nothing is estimated. Diagrams use Mermaid and render on GitHub.
+This document is the technical description of the system for the engineering thesis. It covers the objectives and requirements, the architecture, the data and machine-learning method, the results, the implementation of the backend and frontend, testing, limitations and further work. All numbers come from the files the system produced (`metrics.json`, `cross_dataset.json`, `significance.json`, `bias_report.json` and `robustness.json` in `backend/ml_models/`); nothing is estimated. Diagrams use Mermaid and render on GitHub.
 
 Related documents: [API reference](API.md), [user manual](USER_MANUAL.md), [README](../README.md) (installation and commands).
 
@@ -248,6 +248,8 @@ flowchart TD
 
 **How far a pattern reaches.** The line breaks of both datasets were lost when they were built, so a source name usually runs straight into the next sentence: "Source: Washington PostTo be fair, …". An attribution ("Via:", "Read more:", "Source:") is therefore removed up to the first glue point (a lower-case letter followed by an upper-case one), parenthesis, period or line break within 40 characters; if there is none, only the marker word is removed. "Click here" takes the rest of its phrase only when "to" or "for" follows, and an image credit ("Photo by Chip Somodevilla / Getty Images") takes at most four capitalised words on each side of a slash. The Reuters dateline must start with a place name of up to six capitalised words, with an optional ", state/date" part ("GADSDEN, Ala. (Reuters) -"); it matches 21,091 of the 21,097 ISOT articles the earlier, looser pattern matched, and the six it misses lose the word "Reuters" anyway. The tests in `tests/test_preprocessing.py` check both sides: the markers go, and the sentences around them stay.
 
+**Known side effects.** A few patterns also act on ordinary prose. When "via:" appears inside a sentence and the sentence ends within 40 characters, the words up to that end are removed with it. Up to eight capitalised words before "contributed to this report" (or "contributed reporting/research") are removed even when they are not a credit line. The words "Reuters" and "Breitbart" and the copyright notices ("copyright", "all rights reserved") are removed wherever they appear, including in an article that reports on Reuters or Breitbart. These are accepted trade-offs: each pattern removes a strong source marker, and changing the patterns now would mean retraining all five models.
+
 **Negations and numbers.** NLTK's stopword list includes "no", "nor", "not" and every negative contraction, so in the first version of the system "the vaccine is safe" and "the vaccine is not safe" became the same input. Negative contractions are now expanded before the letters-only filter ("doesn't" would otherwise split into "doesn" and "t") and the four negation words are kept, so a bigram such as "not safe" exists.
 
 The expansion has to cover a scraping artifact. Many fake articles lost their apostrophes when the datasets were collected, so they read "don t" and "isn t": 3.9 such forms per 1,000 words in ISOT's Fake.csv against 0.3 in True.csv (2.1 against 0.1 in WELFake). A first version of the change expanded only real apostrophes; "not" then survived mostly in real articles and became one of the strongest REAL terms, a marker of how the source was scraped rather than a negation. The stripped forms are now expanded too (`CONTRACTIONS` in `preprocessing.py`), and the fake articles turn out to use more negation (16 against 9 per 1,000 cleaned words in a sample of 3,000 ISOT articles per class). This is a reminder that every cleaning step can create a source marker as easily as remove one. Numbers are still removed for the TF-IDF models: a bag of words cannot compare 4.1% with 9.8%, and year tokens would tell the models the period of an article, which in ISOT partly reveals its label (§6). DistilBERT's input keeps them.
@@ -348,6 +350,15 @@ FAKE is the positive class. For each model, `metrics.json` records:
 
 They are computed on the combined test set and separately on each dataset's test split.
 
+### Statistical analysis
+
+A test set is one sample of articles, so every score above has sampling error, and two models a few tenths of a point apart may not really differ. `train/significance.py` (`ml_models/significance.json`) adds four analyses. It uses the saved models and the same test splits as `metrics.json`, and it stops unless it reproduces every confusion matrix there.
+
+- **Confidence intervals.** 95% percentile bootstrap intervals for accuracy and F1: 1,000 samples of the test articles drawn with replacement (seed 42). Every model is scored on the same samples. The combined test set is resampled within each dataset, so every sample keeps 7,661 ISOT and 4,777 WELFake articles.
+- **McNemar's test.** When two models classify the same articles, only the articles exactly one of them gets right show which is better. The exact McNemar test asks whether that split is more uneven than a fair coin would give (two-sided binomial test, p = 0.5). There are 30 tests (10 pairs of models on 3 test sets); Holm's correction keeps the chance of any false "significant" result at 5%. Each pair also gets the accuracy difference with its bootstrap interval.
+- **Calibration.** The expected calibration error (ECE) sorts the predictions into 10 equal-width bins by confidence (the probability of the predicted class) and averages the gap between confidence and accuracy, weighted by bin size; 0 is perfect. Reliability diagrams compare the mean P(FAKE) in each tenth of the range with the share of those articles that is fake. Errors made with a confidence of 90% or more are counted separately, because a user is most likely to trust them.
+- **Overlap check.** The scores are recomputed without the test articles that have a near-duplicate among the training articles of either dataset (TF-IDF cosine similarity ≥ 0.9) and without those whose normalised title (lower case, punctuation removed) is also the title of a training article.
+
 ### Cross-dataset experiment
 
 A classifier trained and tested on one dataset can score highly by learning that dataset's quirks. `train/cross_dataset.py` trains each TF-IDF model in three setups, and `train/train_distilbert.py --setups B A C` does the same for DistilBERT; each is scored on both test splits:
@@ -409,7 +420,7 @@ Training time and batch inference time. The TF-IDF models were measured on the d
 |---|---|---|---|---|
 | Logistic Regression | CPU | 50 s | 0.43 | 1.0 MB |
 | Linear SVM | CPU | 53 s | 0.43 | 2.6 MB |
-| Random Forest | CPU | 119 s | 0.50 | 53.0 MB |
+| Random Forest | CPU | 119 s | 0.50 | 28.4 MB |
 | Naive Bayes | CPU | 53 s | 0.75 | 10.0 MB |
 | DistilBERT | GPU | 41.3 min | 12.3 | 267.8 MB |
 
@@ -419,10 +430,70 @@ Observations:
 
 - DistilBERT is best on every metric: it makes 178 errors on the 12,438 test articles where the best TF-IDF model makes 793, and its Brier score is four times lower. The gain is largest on the more varied WELFake split (F1 0.969 against 0.888).
 - The cost is training on a GPU, inference 30 times slower even on a GPU, a model 100–250 times larger than the linear ones, and explanations that are approximate rather than exact (§12).
-- Among the TF-IDF models, the calibrated linear SVM is best on every metric except precision, where logistic regression is marginally higher (0.921 against 0.917); the two are close throughout. With tens of thousands of sparse features, a linear boundary is enough; the non-linear Random Forest is slower, 20–50 times larger, and less accurate.
+- Among the TF-IDF models, the calibrated linear SVM is best on every metric except precision, where logistic regression is marginally higher (0.921 against 0.917); the two are close throughout, but McNemar's test below shows that the SVM's higher accuracy is not due to chance. With tens of thousands of sparse features, a linear boundary is enough; the non-linear Random Forest is slower, 11–27 times larger, and less accurate.
 - Naive Bayes finds most fake articles (recall 0.914) but labels many real articles fake (1,224 false positives, precision 0.806). It also loses most on the WELFake split, whose sources are more varied.
-- The Brier scores rank the models the same way as F1: the better classifiers also give better-calibrated probabilities.
+- The Brier scores rank the models the same way as F1. The Brier score mixes how well a model separates the classes with how well its probabilities are calibrated; calibration on its own is measured below.
 - All models score lower on WELFake than on ISOT, so a single headline number overstates how well they handle news from varied sources.
+
+### How certain are these results?
+
+The analyses described in §10 (`significance.json`) answer three questions about the numbers above.
+
+**Sampling error.** Accuracy with its 95% bootstrap confidence interval:
+
+| Model | Combined test | ISOT test | WELFake test |
+|---|---|---|---|
+| DistilBERT | 0.986 (0.984–0.988) | 0.994 (0.992–0.995) | 0.973 (0.968–0.978) |
+| Linear SVM | 0.936 (0.932–0.940) | 0.962 (0.958–0.966) | 0.895 (0.886–0.903) |
+| Logistic Regression | 0.928 (0.923–0.932) | 0.956 (0.952–0.961) | 0.882 (0.873–0.891) |
+| Random Forest | 0.898 (0.892–0.903) | 0.941 (0.936–0.946) | 0.828 (0.818–0.839) |
+| Naive Bayes | 0.863 (0.858–0.869) | 0.947 (0.942–0.952) | 0.728 (0.717–0.741) |
+
+The intervals reach about ±0.2 to ±0.6 points on the combined and ISOT test sets and ±0.5 to ±1.2 points on the smaller WELFake test set; the F1 intervals are similar.
+
+**Are the differences real?** McNemar's test on the combined test set (the more accurate model first):
+
+| More accurate | Compared with | Only the first right | Only the second right | Accuracy difference, points (95% CI) | p (Holm) |
+|---|---|---|---|---|---|
+| DistilBERT | Linear SVM | 735 | 120 | 4.94 (4.53–5.40) | 3.3 × 10⁻¹⁰⁷ |
+| DistilBERT | Logistic Regression | 834 | 111 | 5.81 (5.35–6.30) | 2.4 × 10⁻¹³⁶ |
+| DistilBERT | Random Forest | 1,206 | 111 | 8.80 (8.28–9.36) | 1.9 × 10⁻²³¹ |
+| DistilBERT | Naive Bayes | 1,630 | 105 | 12.26 (11.66–12.82) | < 10⁻³⁰⁰ |
+| Linear SVM | Logistic Regression | 257 | 149 | 0.87 (0.55–1.19) | 4.6 × 10⁻⁷ |
+| Linear SVM | Random Forest | 772 | 292 | 3.86 (3.37–4.35) | 2.1 × 10⁻⁴⁹ |
+| Linear SVM | Naive Bayes | 1,177 | 267 | 7.32 (6.76–7.84) | 5.6 × 10⁻¹³⁵ |
+| Logistic Regression | Random Forest | 617 | 245 | 2.99 (2.55–3.45) | 1.1 × 10⁻³⁶ |
+| Logistic Regression | Naive Bayes | 1,056 | 254 | 6.45 (5.90–6.95) | 4.6 × 10⁻¹¹⁵ |
+| Random Forest | Naive Bayes | 840 | 410 | 3.46 (2.91–3.95) | 1.5 × 10⁻³³ |
+
+All 30 comparisons (10 pairs on three test sets) are significant after Holm's correction; the largest corrected p-value is 0.021. Even the closest pair differs: on the combined test set the linear SVM alone classifies 257 articles correctly and logistic regression alone 149, and the SVM is also ahead on each split (by 0.61 points on ISOT, p = 0.0014; by 1.28 points on WELFake, p = 0.0003). The order is not the same on both splits, however: Naive Bayes beats the Random Forest on ISOT by 0.61 points (p = 0.021) but loses to it by 9.99 points on WELFake. These tests compare the models on test articles from the same sources as their training data; which model is better on other sources is a different question (cross-dataset results below).
+
+**Calibration.** Expected calibration error (ECE) and the errors made with a confidence of 90% or more, on the combined test set:
+
+| Model | ECE combined | ECE ISOT | ECE WELFake | Errors at ≥ 90% confidence | Accuracy at ≥ 90% confidence |
+|---|---|---|---|---|---|
+| DistilBERT | 0.005 | 0.003 | 0.013 | 101 of 178 (57%) | 99.2% of 12,278 |
+| Linear SVM | 0.008 | 0.018 | 0.011 | 151 of 793 (19%) | 98.4% of 9,738 |
+| Logistic Regression | 0.056 | 0.064 | 0.043 | 51 of 901 (6%) | 99.3% of 7,109 |
+| Random Forest | 0.143 | 0.162 | 0.112 | 6 of 1,273 (0.5%) | 99.6% of 1,700 |
+| Naive Bayes | 0.020 | 0.070 | 0.071 | 146 of 1,703 (9%) | 97.3% of 5,320 |
+
+- DistilBERT and the linear SVM are well calibrated (ECE at most 0.018 on every test set). DistilBERT, however, makes more than half of its few errors with a confidence of 90% or more (101 of 178; 71 of 129 on WELFake): when it is wrong, it is usually confidently wrong.
+- The Random Forest is under-confident. Its probability is the share of its 200 trees that vote FAKE, which seldom approaches 0 or 1: its average confidence is 0.76 against an accuracy of 0.90. Only 1,700 of its predictions reach 90% confidence, and 99.6% of those are right.
+- Logistic regression is under-confident as well (average confidence 0.87 against an accuracy of 0.93).
+- Naive Bayes is under-confident on ISOT (average confidence 7.0 points below its accuracy) and over-confident on WELFake (7.1 points above). On the combined test set the two largely cancel, and its ECE falls to 0.020 against 0.070 and 0.071 on the splits. A calibration measure on pooled data can hide miscalibration, so the Models page shows the reliability diagrams for each split as well.
+
+**Near-duplicates and repeated titles.** 345 test articles (84 ISOT, 261 WELFake) have a training article of either dataset with a TF-IDF cosine similarity of at least 0.9, and 201 (35 and 166) have the same normalised title as a training article; 407 have one or both. Accuracy with and without these 407 articles:
+
+| Model | ISOT test | WELFake test | Combined test |
+|---|---|---|---|
+| DistilBERT | 0.994 → 0.994 | 0.973 → 0.974 | 0.986 → 0.986 |
+| Linear SVM | 0.962 → 0.962 | 0.895 → 0.888 | 0.936 → 0.934 |
+| Logistic Regression | 0.956 → 0.956 | 0.882 → 0.877 | 0.928 → 0.927 |
+| Random Forest | 0.941 → 0.941 | 0.828 → 0.818 | 0.898 → 0.895 |
+| Naive Bayes | 0.947 → 0.947 | 0.728 → 0.714 | 0.863 → 0.861 |
+
+On ISOT the change is at most 0.05 points and on the combined test set at most 0.26. On WELFake the TF-IDF models lose 0.5 to 1.4 points, about as much as the half-width of their confidence intervals (0.8 to 1.3 points): their WELFake scores are somewhat inflated by near-copies of training articles, which exact deduplication does not catch. DistilBERT does not lose accuracy. (The shortcut-probe report below counts 81 and 255 near-duplicates, because it compares each test split only with the training split of its own dataset.)
 
 ### Cross-dataset results
 
@@ -458,7 +529,7 @@ The ISOT test split holds exactly the same 7,661 articles in both versions (chec
 
 ### Shortcut probes
 
-If the classes differed only in what the articles claim, a classifier that cannot see any content word should do little better than always answering the larger class. `train/bias_report.py` trains two such throwaway classifiers (logistic regression, 5-fold cross-validation on all articles; nothing is saved), on the text after the same boilerplate removal as the served models:
+If the classes differed only in what the articles claim, a classifier that cannot see any content word should do little better than always answering the larger class. `train/bias_report.py` trains two such throwaway classifiers (logistic regression, 5-fold cross-validation on all articles, with the vectorizer fitted on the training folds only; nothing is saved), on the text after the same boilerplate removal as the served models:
 
 | Probe | What it sees | ISOT | WELFake |
 |---|---|---|---|
@@ -652,12 +723,12 @@ flowchart TD
 | Layer | Tool | Covered |
 |---|---|---|
 | Backend API | pytest + FastAPI `TestClient`, temporary SQLite database | Every endpoint (success, validation errors, empty-after-cleaning), comparisons saved per model, history search, filters, sort, pagination, detail and delete, statistics and analytics against hand-computed numbers, CORS, OpenAPI documentation |
-| Machine learning | pytest | Saved models are fitted TF-IDF pipelines with valid probabilities; explanation weights reproduce each model's own decision score; evaluation metrics against a hand-computed example; deduplication and a stratified, reproducible split; dateline and boilerplate removal, with checks that the surrounding sentences survive; negations kept, including apostrophe-less forms; DistilBERT probabilities, explanation signs and API use (run only when it is installed) |
+| Machine learning | pytest | Saved models are fitted TF-IDF pipelines with valid probabilities; explanation weights reproduce each model's own decision score; evaluation metrics against a hand-computed example; deduplication and a stratified, reproducible split; dateline and boilerplate removal, with checks that the surrounding sentences survive; negations kept, including apostrophe-less forms; DistilBERT probabilities, explanation signs and API use (run only when it is installed); the statistics of §10 (bootstrap resampling, McNemar p-values, Holm correction, calibration error, title matching) against hand-computed values |
 | Database and reliability | pytest | Migrations on fresh and pre-migration databases (upgrade and downgrade, rows kept); lost database connections give 503 and other errors 500 without leaking details; sessions are rolled back and closed; logs exclude query strings |
-| Frontend | Vitest + Testing Library (jsdom), API mocked | Navigation to every page; prediction workflow and error messages; Compare, History, Dashboard, Analytics and Explainability pages; dialog focus handling; notifications; formatters, chart table views, theme |
-| System | GitHub Actions + Docker Compose | On every push: both test suites, lint and build, then the full stack is built and checked: all models load, a prediction is saved in PostgreSQL and the SPA is served |
+| Frontend | Vitest + Testing Library (jsdom), API mocked | Navigation to every page; prediction workflow and error messages; Compare, History, Dashboard, Analytics, Explainability and Model performance pages; dialog focus handling; notifications; formatters, chart table views, theme |
+| System | GitHub Actions + Docker Compose | On every push to master and every pull request: both test suites, lint and build, then the full stack is built and checked: all models load, a prediction is saved in PostgreSQL and the SPA is served |
 
-The suites contain 140 backend and 68 frontend tests; all pass. Four backend tests need DistilBERT and are skipped without it, and one checks the 503 response when it is missing and is skipped when it is installed; CI therefore runs 136 backend tests. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
+The suites contain 154 backend and 74 frontend tests; all pass. Four backend tests need DistilBERT and are skipped without it, and one checks the 503 response when it is missing and is skipped when it is installed; CI therefore runs 150 backend tests. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
 
 ## 16. Limitations
 
@@ -681,7 +752,6 @@ The suites contain 140 backend and 68 frontend tests; all pass. Four backend tes
 - **Transformer in Docker.** A separate CPU-only PyTorch image variant with the weights downloaded at build time.
 - **Better cleaning.** Remove the remaining script and subscription fragments found in §12, and test whether the cross-dataset gap narrows.
 - **Publisher-aware evaluation.** Use a dataset with per-article publisher and date labels (for example NELA-GT) to test on publishers and periods not seen in training.
-- **Statistical comparison.** Bootstrap confidence intervals for the test metrics and McNemar's test between models, so that small differences such as those in §11 can be judged.
 - **More and newer data.** Add datasets from other years, topics and languages, and evaluate on sources not seen in training (for example, leave-one-source-out testing).
 - **Hyperparameter search** with cross-validation on the training split.
 - **Claim-level checking.** Link articles to fact-checking databases, so the system can point to evidence rather than style.
@@ -692,9 +762,9 @@ The suites contain 140 backend and 68 frontend tests; all pass. Four backend tes
 | Area | Implemented | Planned |
 |---|---|---|
 | Models | Logistic Regression, calibrated Linear SVM, Random Forest, calibrated Naive Bayes; fine-tuned, temperature-scaled DistilBERT (optional, local) | DistilBERT in Docker; full-length input for long articles |
-| Evaluation | Accuracy, precision, recall, F1, ROC-AUC, Brier, confusion matrices, timing; per-dataset scores; cross-dataset experiment for all five models | Hyperparameter tuning; leave-one-source-out evaluation |
+| Evaluation | Accuracy, precision, recall, F1, ROC-AUC, Brier, confusion matrices, timing; per-dataset scores; cross-dataset experiment for all five models; bootstrap confidence intervals, McNemar tests with Holm correction, calibration error and reliability diagrams; scores without near-duplicates and title overlaps | Hyperparameter tuning; leave-one-source-out evaluation |
 | Explainability | Per-prediction term contributions for every model (gradient × input for DistilBERT); highlighted text; global top terms for the TF-IDF models | Integrated gradients or occlusion for DistilBERT |
 | Application | Predict, Compare, Explainability, Dashboard, Analytics, History, Model performance and About pages; light and dark themes | – |
 | Data | PostgreSQL with Alembic migrations; history search, filters, pagination, deletion | Full-text search |
-| Quality | 140 backend and 68 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
+| Quality | 154 backend and 74 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
 | Operations | Docker Compose; request logging; error handling | Authentication, rate limiting |

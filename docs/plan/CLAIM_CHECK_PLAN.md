@@ -116,6 +116,11 @@ Findings of the review and of Phase 0 (16 December 2026); the phases below inclu
 
 ## Phase 1. Statistics and small fixes for the existing results (no retraining)
 
+Done on 16 December 2026 (branch `feature/statistics`). The title-overlap counts are 35
+ISOT and 166 WELFake: `significance.py` compares each test title with the training
+titles of both datasets. Fitting the probe vectorizers inside the folds moved the probe
+accuracies by less than 0.05 points, so the README and thesis numbers stayed the same.
+
 Cheap, and it backs up the numbers the defence will ask about first (is SVM's 0.936
 really better than logistic regression's 0.928?). Uses the saved models only.
 
