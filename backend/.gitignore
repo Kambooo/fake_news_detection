@@ -6,3 +6,5 @@ __pycache__/
 .pytest_cache/
 data/external/
 ml_models/distilbert/
+# per-article results kept by python -m train.significance --cache
+.cache/
