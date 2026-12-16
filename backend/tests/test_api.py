@@ -302,6 +302,27 @@ def test_models_endpoint_serves_metrics(client):
             assert len(metrics["confusion_matrix"]) == 2
 
 
+def test_models_endpoint_serves_significance(client, monkeypatch, tmp_path):
+    from app.services import model_manager
+
+    body = client.get("/models").json()
+    significance = model_manager.read_significance()
+    assert body["significance"] == significance
+    if significance is not None:  # python -m train.significance
+        assert set(CLASSICAL_MODELS) <= set(significance["models"])
+        saved = {m["key"]: m["metrics"] for m in body["models"]}
+        for key in significance["models"]:
+            # written from the same test sets as metrics.json: rerun it after retraining
+            for name in ("isot", "external", "combined"):
+                accuracy = significance["intervals"][key][name]["accuracy"]
+                assert accuracy["low"] <= accuracy["estimate"] <= accuracy["high"]
+                expected = saved[key] if name == "combined" else saved[key]["by_test_set"][name]
+                assert accuracy["estimate"] == pytest.approx(expected["accuracy"], abs=1e-6)
+
+    monkeypatch.setattr(model_manager, "SIGNIFICANCE_FILE", tmp_path / "missing.json")
+    assert client.get("/models").json()["significance"] is None
+
+
 # --- CORS -------------------------------------------------------------------
 
 def test_cors_allows_configured_origin_only(client):
