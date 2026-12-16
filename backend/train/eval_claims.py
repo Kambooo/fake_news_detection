@@ -17,7 +17,7 @@ changes, so the results depend on the date of the run; the evidence is kept
 in data/cache/eval/ (git-ignored) for ten years and reused, so rerunning a
 part reads the same evidence. Requests are paced to Wikimedia's rate limit
 (config.WIKIPEDIA_INTERVAL_S): without contact details in
-CLAIM_CHECK_USER_AGENT the news part sends about 1,500 requests, 6.5 s apart.
+CLAIM_CHECK_USER_AGENT the news part sends about 1,100 requests, 6.5 s apart.
 """
 
 import argparse
