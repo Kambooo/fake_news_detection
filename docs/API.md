@@ -316,7 +316,7 @@ Response `200` (`GET /analytics?source=compare`, lists shortened):
 
 Check the factual claims of an article against Wikipedia, and against published fact-checks if `FACTCHECK_API_KEY` is set, and save the result in the `claim_checks` table. This is a second signal next to the style models: the response gives a verdict per claim and the counts, but no overall FAKE/REAL verdict and no combined score, and nothing is written to the prediction history. Like DistilBERT the module is optional; without it the endpoint returns `503` and `/health` says why.
 
-The check sends parts of the article to outside services. Wikipedia receives search terms taken from each claim (names, a year or keywords) and the title of the page it returned. Google Fact Check Tools, if a key is set, receives each checked claim (at most 400 characters). The frontend calls this endpoint only when the user asks for it.
+The check sends parts of the article to outside services. Wikipedia receives search terms taken from each claim (names, a year or keywords) and the title of the page it returned. Google Fact Check Tools, if a key is set, receives each checked claim (at most 400 characters). The frontend calls this endpoint only when the user asks for it: **Check claims** on the Claim check page, or under a prediction on the Analyze page.
 
 Request (the same body as `/predict`, without `model`):
 
@@ -516,7 +516,7 @@ Time: with cached evidence an article of 8 claims takes about 1.4 s on the GTX 1
 
 ## GET /claim-checks
 
-Saved claim checks, newest first. Query: `page` (≥ 1, default 1) and `page_size` (1–100, default 20).
+Saved claim checks, newest first. Query: `page` (≥ 1, default 1) and `page_size` (1–100, default 20). The Claim check page lists the newest 10.
 
 Response `200` (`GET /claim-checks?page_size=5`):
 

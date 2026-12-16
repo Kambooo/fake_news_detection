@@ -366,6 +366,47 @@ verdict, number of claims found, processing time, warnings, module/model version
 
 ## Phase 3. Claim-checking frontend
 
+Done on 16 December 2026 (branch `feature/claims-frontend`, stacked on
+`feature/claims-backend`; decided while you were away, so the points marked *to confirm*
+need your OK). Choices:
+
+- **Score label:** `fake_probability` is labelled "P(unreliable-source style)" on Home (panel
+  "Writing style"), Compare (one column with the 50% line; the old "Confidence" column, the
+  same number seen from the other side, is gone), Explainability, History (table and detail
+  view) and the Dashboard's recent list; for saved rows it is derived from the verdict and
+  `confidence` (`styleProbability`). The Dashboard tile and the Analytics tile, per-model
+  column and bands keep the stored `confidence`, now called "confidence in the verdict":
+  they are aggregates computed by `/analytics` (`avg_confidence`, `confidence_bands`), and
+  showing averages of P(FAKE) instead would need new API fields (rule 6). *To confirm.*
+- **Colours:** SUPPORTED aqua `#00b894` (dark `#00a888`), CONTRADICTED violet `#6a4ce2`
+  (`#9887ef`), NOT_ENOUGH_EVIDENCE grey `#666666` (`#9c9c9c`). Validator: aqua and violet
+  pass in both modes (colour-blind ΔE 27.0 light / 15.1 dark, normal vision 33.7 / 23.7).
+  Aqua's contrast on the light surface is 2.54 (WARN), so a verdict is never colour alone:
+  badges carry an icon and text, and the claims in the article are underlined solid, wavy
+  or dotted. Violet is close to the REAL blue (ΔE 12.4 / 10.9 for normal vision, 4.9 / 1.4
+  for colour-blind vision, below the floors for series in one chart); they never share a
+  chart and both always come with text. Magenta, the alternative, failed next to aqua for
+  deuteranopia (ΔE 4.4 / 0.4) and is close to the FAKE orange (14.0 / 14.4).
+- **Saved checks** are listed on the Claim check page (the newest 10, with Open and Delete),
+  not in History: History, its filters and the analytics are built around predictions.
+- **Progress:** `/verify-claims` answers in one response, so there is no per-step status;
+  the UI shows the elapsed seconds, skeletons and why a first check can take over a minute.
+- **Text sent:** `text.trim()`, because the API strips the text before computing offsets;
+  offsets are code points (`Array.from`). On Home the check runs on the analyzed text and is
+  cleared by the next prediction; the marked article is shown on the Claim check page only
+  (on Home the article is in the text box above).
+- **About:** new "Claim check" section; the System section said comparisons are not stored,
+  which was wrong (one row per model), and now says where predictions and claim checks are
+  stored.
+- **Left for Phase 8** (existing, not changed): Compare's agreement banner uses
+  green/amber/red, and History's Delete links and "Clear history" button are red.
+- **Tests:** 26 new frontend tests, 100 in all; lint, tests and build pass. Checked in Edge
+  against the real API with the NLI model (light and dark, 1440 and 390 px wide): no console
+  errors or horizontal overflow; "Open" on a saved check moves focus and the view to the
+  result, below the sticky header on phones.
+
+The phase as planned:
+
 - **Home page:** after a prediction, a **"Check claims"** button calls `/verify-claims`
   and shows a second panel, "Claim check", next to the existing result. It does not run
   automatically: it takes 10–30 s and sends the text to outside services (rule 11). The

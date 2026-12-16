@@ -698,6 +698,7 @@ flowchart TD
     layout --> home["Predict<br/>/predict"]
     layout --> compare["Compare<br/>/compare"]
     layout --> explain["Explainability<br/>/explain, /models/{m}/features"]
+    layout --> claims["Claim check<br/>/verify-claims, /claim-checks"]
     layout --> dash["Dashboard<br/>/analytics, /history, /models"]
     layout --> analytics["Analytics<br/>/analytics"]
     layout --> history["History<br/>/history, /history/{id}"]
@@ -705,16 +706,18 @@ flowchart TD
     layout --> about["About<br/>/models"]
 
     home & compare & explain --> verdict["Verdict, Explanation, TermList,<br/>HighlightedText"]
+    home & claims --> claimui["ClaimCheck, ClaimText, ClaimVerdict,<br/>SavedClaimChecks (claims page)"]
     dash & analytics & models --> charts["charts.jsx, ScoreDotPlot<br/>ChartCard, Legend, DataTable, StatTile"]
     history --> modal["Modal, ConfirmDialog"]
     models & about --> cross["CrossDataset"]
-    home & compare & explain & dash & analytics & history & models & about --> api["api.js (axios)"]
+    home & compare & explain & claims & dash & analytics & history & models & about --> api["api.js (axios)"]
 ```
 
 - **Pages.** Each page fetches its data from the API through one axios instance (`api.js`). Pages show skeleton placeholders while loading and an error message when the API cannot be reached. All figures shown in the interface, including the About page's numbers, come from the API; nothing is hard-coded.
 - **Theme.** Colours are CSS variables exposed as Tailwind colours, so components need no separate dark-mode styles. The chosen theme is stored in `localStorage` and applied before the first paint, so the page does not flash.
 - **Charts.** REAL is blue and FAKE is orange, a pair checked to remain distinguishable for the common types of colour blindness in both themes; red and green are avoided. Every chart has a legend and a table view. Model scores are drawn as dot plots on a zoomed axis whose range is printed, because the scores lie close together (0.86–0.99 accuracy): bars starting at zero would hide the differences and bars on a truncated axis would exaggerate them.
 - **Explanations.** Highlighted words are marked by colour and by underline style (solid for FAKE, dotted for REAL), so they do not depend on colour alone. Every explanation carries the not-a-fact-check notice and a note on how its method works.
+- **Two signals.** The style models' score is labelled "P(unreliable-source style)" on every page that shows it, because it is the probability of the class learned from publisher labels, not of the claims being false. The optional claim check has its own page and a panel under each prediction; it runs only when the user asks, and the button names the services that receive parts of the text. Claim verdicts are badges with an icon and a text label in colours of their own (teal, violet and grey, checked for colour blindness in both themes), so they cannot be mistaken for the REAL/FAKE pair, and the claims are underlined in the article by character offset (solid, wavy, dotted). The two signals are never combined.
 - **Optional model.** Model selectors read `/health` and show a model the API has not loaded as "(not available)" and disabled, so DistilBERT can only be chosen where it is installed. The Model performance page marks DistilBERT's timings as GPU measurements.
 - **Interaction.** History search is debounced (a request is sent after the user stops typing), changing a filter returns to the first page, destructive actions need confirmation in a modal dialog (Escape closes it, focus is trapped inside and returns to the button that opened it), and results are reported with notifications announced to screen readers. Animations are disabled when the system asks for reduced motion.
 
@@ -725,10 +728,10 @@ flowchart TD
 | Backend API | pytest + FastAPI `TestClient`, temporary SQLite database | Every endpoint (success, validation errors, empty-after-cleaning), comparisons saved per model, history search, filters, sort, pagination, detail and delete, statistics and analytics against hand-computed numbers, CORS, OpenAPI documentation |
 | Machine learning | pytest | Saved models are fitted TF-IDF pipelines with valid probabilities; explanation weights reproduce each model's own decision score; evaluation metrics against a hand-computed example; deduplication and a stratified, reproducible split; dateline and boilerplate removal, with checks that the surrounding sentences survive; negations kept, including apostrophe-less forms; DistilBERT probabilities, explanation signs and API use (run only when it is installed); the statistics of §10 (bootstrap resampling, McNemar p-values, Holm correction, calibration error, title matching) against hand-computed values |
 | Database and reliability | pytest | Migrations on fresh and pre-migration databases (upgrade and downgrade, rows kept); lost database connections give 503 and other errors 500 without leaking details; sessions are rolled back and closed; logs exclude query strings |
-| Frontend | Vitest + Testing Library (jsdom), API mocked | Navigation to every page; prediction workflow and error messages; Compare, History, Dashboard, Analytics, Explainability and Model performance pages; dialog focus handling; notifications; formatters, chart table views, theme |
+| Frontend | Vitest + Testing Library (jsdom), API mocked | Navigation to every page; prediction workflow and error messages; Compare, History, Dashboard, Analytics, Explainability and Model performance pages; the claim check under a prediction and on its page (runs only when asked, progress, unavailable state, errors, saved checks); claim marks by character offset; dialog focus handling; notifications; formatters, chart table views, theme |
 | System | GitHub Actions + Docker Compose | On every push to master and every pull request: both test suites, lint and build, then the full stack is built and checked: all models load, a prediction is saved in PostgreSQL and the SPA is served |
 
-The suites contain 249 backend and 74 frontend tests; all pass. Four backend tests need DistilBERT and are skipped without it, and one checks the 503 response when it is missing and is skipped when it is installed; five need the downloaded claim-check models and are skipped without them. CI therefore runs 240 backend tests. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
+The suites contain 249 backend and 100 frontend tests; all pass. Four backend tests need DistilBERT and are skipped without it, and one checks the 503 response when it is missing and is skipped when it is installed; five need the downloaded claim-check models and are skipped without them. CI therefore runs 240 backend tests. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
 
 ## 16. Limitations
 
@@ -764,7 +767,7 @@ The suites contain 249 backend and 74 frontend tests; all pass. Four backend tes
 | Models | Logistic Regression, calibrated Linear SVM, Random Forest, calibrated Naive Bayes; fine-tuned, temperature-scaled DistilBERT (optional, local) | DistilBERT in Docker; full-length input for long articles |
 | Evaluation | Accuracy, precision, recall, F1, ROC-AUC, Brier, confusion matrices, timing; per-dataset scores; cross-dataset experiment for all five models; bootstrap confidence intervals, McNemar tests with Holm correction, calibration error and reliability diagrams; scores without near-duplicates and title overlaps | Hyperparameter tuning; leave-one-source-out evaluation |
 | Explainability | Per-prediction term contributions for every model (gradient × input for DistilBERT); highlighted text; global top terms for the TF-IDF models | Integrated gradients or occlusion for DistilBERT |
-| Application | Predict, Compare, Explainability, Dashboard, Analytics, History, Model performance and About pages; light and dark themes | – |
+| Application | Predict, Compare, Explainability, Claim check, Dashboard, Analytics, History, Model performance and About pages; light and dark themes | – |
 | Data | PostgreSQL with Alembic migrations; history search, filters, pagination, deletion | Full-text search |
-| Quality | 249 backend and 74 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
+| Quality | 249 backend and 100 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
 | Operations | Docker Compose; request logging; error handling | Authentication, rate limiting |
