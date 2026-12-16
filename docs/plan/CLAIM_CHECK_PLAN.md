@@ -654,6 +654,55 @@ promised. Time-box this phase to about two days of work.
 
 ## Phase 6. Fact-checker-labelled test sets for the style models (optional)
 
+Partly done on 16 December 2026: LIAR only (branch `feature/truth-eval`, stacked on
+`feature/cleanup`; decided while you were away, so the points marked *to confirm* need your
+OK).
+
+- **Licence:** LIAR's README says "You are allowed to use this dataset for research purposes
+  only" and "The original sources retain the copyright of the data". A thesis is research
+  use, so `python -m data.download_liar` fetches the zip from the author's page (SHA-256
+  pinned) into the git-ignored `data/external/liar/`. Nothing of it is committed, and the
+  results files store statement ids, not texts.
+- **Data:** the three files together as one test set (nothing is trained on LIAR), 12,836
+  statements. Dropped: 18 whose cleaned text has two ratings, 27 repeats, and 35 found word
+  for word inside an article of the ISOT or WELFake training split (at least 6 cleaned
+  words; the 8 looked at are quotations, such as a Trump tweet about the New York Times;
+  none is identical to an article). 12,756 remain. Mapping as planned: FAKE =
+  pants-fire/false/barely-true, REAL = mostly-true/true, half-true left out (10,133
+  statements: 5,627 FAKE, 4,506 REAL). The plan did not say which side half-true takes in
+  the second mapping; it counts as REAL there, the common 3/3 split. *To confirm.*
+- **Results** (`python -m train.truth_eval` → `ml_models/truth_eval.json`, ~15 min, all six
+  models): no model beats answering FAKE every time. Accuracy is 0.546–0.556 and every 95%
+  interval contains that answer's 0.555; F1 is 0.639–0.710, below its 0.714. ROC-AUC is
+  0.519–0.561, every interval above 0.5, so there is a weak signal: mean P(FAKE) is highest
+  for pants-fire in every model (DistilBERT 0.60 for true, 0.74 for pants-fire). The models
+  call 67–98% of the statements FAKE (44.5% are REAL), and every Brier score (0.254–0.377)
+  is worse than giving everything the base rate (0.247). With half-true as REAL, accuracy is
+  0.44–0.51 against 0.559 for always REAL. As expected, near chance, and reported as that in
+  the thesis (§6, §10, §11, the findings in §1, §16, §18).
+- **Claim check on LIAR** (`python -m train.eval_claims --part liar`, section `liar` of
+  `claim_check_eval.json`, ~15 min, 117 requests): 50 statements from each side of the main
+  mapping (seed 42). PolitiFact's "Says ..." prefix is removed first (24 of the 100), so the
+  claim itself is checked. *To confirm.* 34 statements had no check-worthy sentence, and 2
+  failed because Wikipedia sent an unreadable answer (the same request worked when sent
+  again later, so it was transient; the client retries only HTTP 429 and 503). The other 64
+  gave 67 claims. 36 statements led to a relevant passage, and 8 got a verdict: the 4
+  SUPPORTED are rated true or mostly true, the 4 CONTRADICTED barely true, false or
+  pants-fire, and 1 more is a conflict. Too few verdicts for a rate, but none goes against
+  the rating.
+- **Not done:**
+  - **FakeNewsNet** (PolitiFact part): skipped. Its repository ships URLs, so it needs
+    crawling news sites (ask first, as planned), and many links are dead. *To confirm*
+    whether you want it.
+  - **Models page:** `truth_eval.json` is not served. Showing it needs a new `/models` key
+    (rule 6), the same decision as Phase 4's claim-check results. *To confirm:* add
+    `truth_eval` (and the claim-check results) to `/models` and show them on the Models
+    page?
+- **Tests:** backend 286 (new `test_truth_eval.py` with 14 tests on small hand-made LIAR
+  files, 2 more in `test_eval_claims.py`; CI runs 271 of 285), frontend 106 unchanged.
+
+The phase as planned:
+
 Goal: one table showing how the style models do on labels that come from fact-checkers
 instead of publishers.
 
@@ -746,7 +795,8 @@ marked *to confirm* need your OK).
     response. *To confirm.*
 - **Still open from Phase 3:** Compare's agreement banner (green/amber/red) and the red
   delete buttons are unchanged. *To confirm* whether they should follow the palette.
-- **Code freeze:** not yet, as Phases 6 and 7 wait for your decisions.
+- **Code freeze:** not yet, as Phases 6 and 7 wait for your decisions (Phase 6 was done in
+  part afterwards, on `feature/truth-eval`).
 - **Tests:** backend 270 (one new extraction test; CI runs 255 of 269), frontend 106 (new
   `Layout.test.jsx` and `PageErrorBoundary.test.jsx`); lint and build pass.
 

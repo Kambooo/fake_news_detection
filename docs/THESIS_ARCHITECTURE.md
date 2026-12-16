@@ -1,6 +1,6 @@
 # Fake News Detection System: Design, Implementation and Evaluation
 
-This document is the technical description of the system for the engineering thesis. It covers the objectives and requirements, the architecture, the data and machine-learning method, the results, the implementation of the backend and frontend, testing, limitations and further work. All numbers come from the files the system produced (`metrics.json`, `cross_dataset.json`, `significance.json`, `bias_report.json` and `robustness.json` in `backend/ml_models/`); nothing is estimated. Diagrams use Mermaid and render on GitHub.
+This document is the technical description of the system for the engineering thesis. It covers the objectives and requirements, the architecture, the data and machine-learning method, the results, the implementation of the backend and frontend, testing, limitations and further work. All numbers come from the files the system produced (`metrics.json`, `cross_dataset.json`, `significance.json`, `bias_report.json`, `robustness.json` and `truth_eval.json` in `backend/ml_models/`); nothing is estimated. Diagrams use Mermaid and render on GitHub.
 
 Related documents: [API reference](API.md), [user manual](USER_MANUAL.md), [README](../README.md) (installation and commands).
 
@@ -39,7 +39,7 @@ Objectives:
 4. Provide a web application to classify articles, compare models, browse saved predictions and analyse them.
 5. Make the system reproducible: one command to run it, automated tests and continuous integration.
 
-The main findings, reported in §11: models trained on one popular dataset (ISOT) reach 95–98% accuracy on its own test split but only 54–61% on articles from other sources, and fine-tuned DistilBERT reaches 99.8% on ISOT and still only 64% on other sources. A classifier that sees only an article's stopwords already recognises the class of 92.2% of ISOT articles. Rewording the same facts in a tabloid style can turn a REAL verdict into FAKE, while an absurd claim in news-agency style is judged REAL. The models recognise how an article is written, not whether it is true. The served models are trained on two datasets, which narrows but does not close the gap between sources.
+The main findings, reported in §11: models trained on one popular dataset (ISOT) reach 95–98% accuracy on its own test split but only 54–61% on articles from other sources, and fine-tuned DistilBERT reaches 99.8% on ISOT and still only 64% on other sources. A classifier that sees only an article's stopwords already recognises the class of 92.2% of ISOT articles. Rewording the same facts in a tabloid style can turn a REAL verdict into FAKE, while an absurd claim in news-agency style is judged REAL. On 10,133 short statements rated by the fact-checker PolitiFact, no model is more accurate than answering FAKE every time, and their ROC-AUC is 0.52–0.56. The models recognise how an article is written, not whether it is true. The served models are trained on two datasets, which narrows but does not close the gap between sources.
 
 ## 2. Requirements
 
@@ -229,6 +229,8 @@ The subject categories do not overlap at all: knowing an article's category tell
 
 The task the models learn is therefore *"does this article read like the sites labelled unreliable, or like Reuters?"*, not *"are its claims false?"*. Every accuracy in this document measures the first. §11 measures how much of it can be achieved without reading any content words, and how the models react when only the style or only the claim of an article changes.
 
+**A test set labelled by a fact-checker.** To measure the second question directly, the served models are also scored on LIAR (Wang, 2017), which is never used for training: 12,836 short statements, dating primarily from 2007–2016 and three quarters of them by Republican or Democratic speakers, each rated by PolitiFact on a six-point scale (*true*, *mostly true*, *half true*, *barely true*, *false*, *pants on fire*). Its licence allows research use only, so a script downloads it and checks its checksum (`data/download_liar.py`); the data is not stored in the repository. The statements are cleaned like the articles. 18 statements whose cleaned text has two different ratings and 27 repeats are removed, and so are 35 statements found word for word inside a training article (none is identical to one). 12,756 remain: 2,053 rated true, 2,453 mostly true, 2,623 half true, 2,101 barely true, 2,483 false and 1,043 pants on fire.
+
 ## 7. Text preprocessing
 
 The same `clean_text` function (`app/services/preprocessing.py`) runs at training and at inference time, and the training code imports it from the application package, so the two can never differ.
@@ -397,6 +399,10 @@ flowchart LR
     TI & TW --> out[("cross_dataset.json<br/>→ Models and About pages")]
 ```
 
+### Fact-checker labels
+
+`train/truth_eval.py` (`ml_models/truth_eval.json`) scores the six served models, unchanged, on the 12,756 LIAR statements (§6). The six ratings are mapped to the project's two labels in two ways. The main mapping uses FAKE = *pants on fire*, *false* or *barely true* and REAL = *mostly true* or *true*, and leaves *half true* out (10,133 statements). The second counts *half true* as REAL as well (all 12,756), the common three-against-three split. The TF-IDF models receive the `clean_text` output and the neural models the lightly cleaned text, as in the API, and a prediction is FAKE when P(FAKE) ≥ 0.5. The metrics are those above, with 95% bootstrap intervals for accuracy, F1 and ROC-AUC (1,000 resamples, seed 42). For comparison, the report also gives what needs no model: answering the majority class every time, and giving every statement the share of FAKE statements as P(FAKE) (for the Brier score). Finally, it gives the mean P(FAKE) for each of the six ratings.
+
 ## 11. Results
 
 What these numbers measure is set out in §6: how well a model recognises the style of the publishers labelled fake or real, on test articles from the same sources as its training data. They are not rates of detecting false claims.
@@ -558,6 +564,34 @@ DistilBERT does not clearly transfer better. Trained on ISOT alone, it reaches t
 The BiLSTM, which reads word order but has no pretraining, sides with the TF-IDF models. Trained on ISOT alone it reaches 98.0% on ISOT and 56.1% on WELFake, labelling 71% of the WELFake real articles FAKE; trained on WELFake alone it reaches 64.4% on ISOT and labels 75% of the ISOT fake articles REAL (F1 0.389, the lowest of all models). Its ROC-AUC is the highest of all models in setup A (0.744) and second to DistilBERT's in setup C (0.841 against 0.848), so its scores rank the unseen articles somewhat better than the TF-IDF models' do, but the 50% threshold it learned on one dataset does not carry over to the other.
 
 For all models, the setup-B numbers come from sources similar to the training data: WELFake's split is random, so the same publishers appear in its training and test parts. Neither dataset records the publisher of each article, so a test on publishers never seen in training is not possible with this data; setup A is the closest substitute, and on articles from entirely new sources accuracy should be expected to be lower.
+
+### Fact-checker labels (LIAR)
+
+Scores of the served models on the 10,133 LIAR statements rated true or mostly true (REAL, 4,506) and barely true, false or pants on fire (FAKE, 5,627), with 95% bootstrap intervals, ordered by ROC-AUC. Answering FAKE for every statement gives accuracy 0.555, F1 0.714 and ROC-AUC 0.5, and giving every statement P(FAKE) = 0.555 gives a Brier score of 0.247:
+
+| Model | Accuracy | F1 | ROC-AUC | Brier | Predicted REAL |
+|---|---|---|---|---|---|
+| DistilBERT | 0.556 (0.547–0.565) | 0.639 | 0.561 (0.550–0.573) | 0.377 | 32.7% |
+| BiLSTM | 0.551 (0.541–0.561) | 0.653 | 0.556 (0.546–0.567) | 0.351 | 26.0% |
+| Naive Bayes | 0.546 (0.536–0.556) | 0.646 | 0.549 (0.538–0.561) | 0.254 | 27.4% |
+| Logistic Regression | 0.553 (0.543–0.563) | 0.698 | 0.545 (0.535–0.556) | 0.295 | 7.6% |
+| Linear SVM | 0.550 (0.540–0.559) | 0.694 | 0.536 (0.526–0.547) | 0.341 | 8.4% |
+| Random Forest | 0.554 (0.544–0.564) | 0.710 | 0.519 (0.508–0.530) | 0.335 | 1.7% |
+
+Mean P(FAKE) by PolitiFact rating (all 12,756 statements):
+
+| Model | True | Mostly true | Half true | Barely true | False | Pants on fire |
+|---|---|---|---|---|---|---|
+| DistilBERT | 0.603 | 0.653 | 0.672 | 0.700 | 0.683 | 0.744 |
+| BiLSTM | 0.687 | 0.690 | 0.709 | 0.726 | 0.732 | 0.766 |
+| Naive Bayes | 0.564 | 0.557 | 0.560 | 0.572 | 0.576 | 0.615 |
+| Logistic Regression | 0.739 | 0.731 | 0.738 | 0.753 | 0.749 | 0.779 |
+| Linear SVM | 0.807 | 0.796 | 0.803 | 0.814 | 0.813 | 0.839 |
+| Random Forest | 0.827 | 0.823 | 0.824 | 0.830 | 0.834 | 0.838 |
+
+No model is more accurate than answering FAKE every time: every accuracy interval contains 0.555, and every F1 score is below the 0.714 that labelling everything FAKE gets. The models lean that way too. Logistic regression, the SVM and Random Forest label 92–98% of the statements FAKE, and Naive Bayes and the neural models 67–74%, while 44.5% are rated true or mostly true. A one-sentence statement probably shares little with the long agency reports that make up most of the REAL training articles. Even statements rated true get a mean P(FAKE) between 0.56 and 0.83, and every Brier score (0.254–0.377) is worse than the constant 0.555 (0.247).
+
+The scores still carry a weak signal about the rating. Every ROC-AUC lies between 0.52 and 0.56, with an interval that excludes 0.5. Mean P(FAKE) is highest for *pants on fire* in every model. From *true* to *pants on fire* it rises most in DistilBERT (0.60 to 0.74) and the BiLSTM (0.69 to 0.77, higher at every step), and least in Random Forest (0.83 to 0.84). Counting *half true* as REAL makes REAL the majority (55.9% of 12,756), and accuracy then falls to 0.44–0.51, below that of always answering REAL. On claims judged by a fact-checker, the style models are therefore close to chance. This is what §6 predicts: they learned to recognise publishers, and whether a claim is true does not show in its wording.
 
 ### Effect of the preprocessing revision
 
@@ -776,18 +810,18 @@ flowchart TD
 | Layer | Tool | Covered |
 |---|---|---|
 | Backend API | pytest + FastAPI `TestClient`, temporary SQLite database | Every endpoint (success, validation errors, empty-after-cleaning), comparisons saved per model, history search, filters, sort, pagination, detail and delete, statistics and analytics against hand-computed numbers, CORS, OpenAPI documentation |
-| Machine learning | pytest | Saved models are fitted TF-IDF pipelines with valid probabilities; explanation weights reproduce each model's own decision score; evaluation metrics against a hand-computed example; deduplication and a stratified, reproducible split; dateline and boilerplate removal, with checks that the surrounding sentences survive; negations kept, including apostrophe-less forms; DistilBERT probabilities, explanation signs and API use (run only when it is installed); the BiLSTM's tokenisation and vocabulary, and on a tiny untrained network its probabilities, padding invariance, temperature, explanation filtering, saving and loading, and API use (run wherever PyTorch is installed); the statistics of §10 (bootstrap resampling, McNemar p-values, Holm correction, calibration error, title matching) against hand-computed values |
+| Machine learning | pytest | Saved models are fitted TF-IDF pipelines with valid probabilities; explanation weights reproduce each model's own decision score; evaluation metrics against a hand-computed example; deduplication and a stratified, reproducible split; dateline and boilerplate removal, with checks that the surrounding sentences survive; negations kept, including apostrophe-less forms; DistilBERT probabilities, explanation signs and API use (run only when it is installed); the BiLSTM's tokenisation and vocabulary, and on a tiny untrained network its probabilities, padding invariance, temperature, explanation filtering, saving and loading, and API use (run wherever PyTorch is installed); the statistics of §10 (bootstrap resampling, McNemar p-values, Holm correction, calibration error, title matching) against hand-computed values; the LIAR loader (both label mappings, removal of conflicting, repeated and training-data statements) and its metrics against scikit-learn, on small hand-made files |
 | Database and reliability | pytest | Migrations on fresh and pre-migration databases (upgrade and downgrade, rows kept); lost database connections give 503 and other errors 500 without leaking details; sessions are rolled back and closed; logs exclude query strings |
 | Frontend | Vitest + Testing Library (jsdom), API mocked | Navigation to every page; prediction workflow and error messages; Compare, History, Dashboard, Analytics, Explainability and Model performance pages; the claim check under a prediction and on its page (runs only when asked, progress, unavailable state, errors, saved checks); claim marks by character offset; dialog focus handling; notifications; formatters, chart table views, theme; a placeholder while a page's code downloads, and a reload notice when the download fails |
 | System | GitHub Actions + Docker Compose | On every push to master and every pull request: both test suites, lint and build, then the full stack is built and checked: all models load, a prediction is saved in PostgreSQL and the SPA is served |
 
-The suites contain 270 backend and 106 frontend tests; all pass. With every optional part installed, one backend test is skipped: it checks the 503 response for a model that is not installed, and none is missing. Without PyTorch, as in CI, five BiLSTM tests (they need PyTorch but no trained weights) and four DistilBERT tests are skipped, and five more need the downloaded claim-check models. Some tests are parametrised over the models that are loaded, so CI collects 269 tests and runs 255. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
+The suites contain 286 backend and 106 frontend tests; all pass. With every optional part installed, one backend test is skipped: it checks the 503 response for a model that is not installed, and none is missing. Without PyTorch, as in CI, five BiLSTM tests (they need PyTorch but no trained weights) and four DistilBERT tests are skipped, and five more need the downloaded claim-check models. Some tests are parametrised over the models that are loaded, so CI collects 285 tests and runs 271. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
 
 ## 16. Limitations
 
 - **Style, not truth.** The models learn the wording of their training sources, not whether claims are true. §12 shows they partly recognise sources, topics and the period of the articles. A well-written false article in a news-agency style can be classified REAL, and a true article in a tabloid style FAKE.
 - **Source-level labels.** Both datasets label articles by the reputation of the site that published them, so the models learn "resembles sites judged unreliable", not "contains false claims".
-- **Narrow domain.** The training data is mostly English-language US politics and world news from the mid-2010s. Accuracy on other topics, languages, periods or formats (social-media posts, short claims) is unknown and likely lower; the cross-dataset results (§11) show how much accuracy can drop on new sources.
+- **Narrow domain.** The training data is mostly English-language US politics and world news from the mid-2010s. Accuracy on other topics, languages, periods or formats such as social-media posts is unknown and likely lower; the cross-dataset results (§11) show how much accuracy can drop on new sources, and on short statements rated by a fact-checker the models are close to chance (§11).
 - **Bag of words.** TF-IDF ignores word order beyond bigrams and has no knowledge of the world, so the models cannot check facts or detect sarcasm or context. The BiLSTM and DistilBERT read word order and context, but they have no access to facts either: the BiLSTM does not beat logistic regression or the linear SVM, and DistilBERT's higher scores do not remove the cross-dataset gap (§11).
 - **The neural models read only the beginning.** DistilBERT reads the first 256 tokens (about 200 words) and the BiLSTM the first 300 words, so the rest of a long article does not affect their predictions.
 - **The neural models need extra resources.** Fine-tuning DistilBERT took 41 minutes on a GPU and training the BiLSTM about 4 minutes. Both are served only where PyTorch and their weights (269 MB and 27 MB) are installed, not in the Docker image, and their explanations are approximate.
@@ -816,9 +850,9 @@ The suites contain 270 backend and 106 frontend tests; all pass. With every opti
 | Area | Implemented | Planned |
 |---|---|---|
 | Models | Logistic Regression, calibrated Linear SVM, Random Forest, calibrated Naive Bayes; temperature-scaled BiLSTM and fine-tuned, temperature-scaled DistilBERT (both optional, local) | The neural models in Docker; full-length input for long articles; GloVe vectors for the BiLSTM |
-| Evaluation | Accuracy, precision, recall, F1, ROC-AUC, Brier, confusion matrices, timing; per-dataset scores; cross-dataset experiment for all six models; bootstrap confidence intervals, McNemar tests with Holm correction, calibration error and reliability diagrams; scores without near-duplicates and title overlaps | Hyperparameter tuning; leave-one-source-out evaluation |
+| Evaluation | Accuracy, precision, recall, F1, ROC-AUC, Brier, confusion matrices, timing; per-dataset scores; cross-dataset experiment for all six models; bootstrap confidence intervals, McNemar tests with Holm correction, calibration error and reliability diagrams; scores without near-duplicates and title overlaps; scores on statements rated by PolitiFact (LIAR) | Hyperparameter tuning; leave-one-source-out evaluation; the LIAR scores on the Model performance page |
 | Explainability | Per-prediction term contributions for every model (gradient × input for the BiLSTM and DistilBERT); highlighted text; global top terms for the TF-IDF models | Integrated gradients or occlusion for the neural models |
 | Application | Predict, Compare, Explainability, Claim check, Dashboard, Analytics, History, Model performance and About pages; light and dark themes | – |
 | Data | PostgreSQL with Alembic migrations; history search, filters, pagination, deletion | Full-text search |
-| Quality | 270 backend and 106 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
+| Quality | 286 backend and 106 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
 | Operations | Docker Compose; request logging; error handling | Authentication, rate limiting |

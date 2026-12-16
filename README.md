@@ -171,6 +171,8 @@ python -m data.download_welfake    # 245 MB, checksum-verified, into data/extern
 python -m train.train_all          # trains all four models, writes ml_models/*.pkl and metrics.json
 python -m train.cross_dataset      # optional: cross-dataset experiment -> ml_models/cross_dataset.json
 python -m train.significance       # optional: confidence intervals, McNemar tests, calibration -> ml_models/significance.json
+python -m data.download_liar       # optional: LIAR, 1 MB, checksum-verified, research use only, into data/external/liar/
+python -m train.truth_eval         # optional: the models on PolitiFact-rated LIAR statements -> ml_models/truth_eval.json
 ```
 
 Without WELFake, `train_all` falls back to ISOT only. Changing the preprocessing in `app/services/preprocessing.py` requires retraining.
@@ -232,7 +234,7 @@ Restart the API afterwards; `/health` then shows `"claim_check": {"available": t
 
 A check stops after 90 s; the claims left are marked as not checked, and checking the article again continues from the cache.
 
-**What a verdict means.** A verdict points to evidence; it is not a fact-check. The thresholds are defaults, not tuned. On 40 author-written claims about well-known facts the check decided 27, all correctly, and answered NOT ENOUGH EVIDENCE for the other 13; its verdicts on claims from news articles have not been checked by hand yet (see the evaluation below). The NLI model can misread a passage, and [docs/API.md](docs/API.md#post-verify-claims) shows a real wrong CONTRADICTED for a true claim. Most claims in news articles get NOT ENOUGH EVIDENCE because Wikipedia does not cover them: 90% of the 599 claims of 100 test articles.
+**What a verdict means.** A verdict points to evidence; it is not a fact-check. The thresholds are defaults, not tuned. On 40 author-written claims about well-known facts the check decided 27, all correctly, and answered NOT ENOUGH EVIDENCE for the other 13; its verdicts on claims from news articles have not been checked by hand yet (see the evaluation below). The NLI model can misread a passage, and [docs/API.md](docs/API.md#post-verify-claims) shows a real wrong CONTRADICTED for a true claim. Most claims in news articles get NOT ENOUGH EVIDENCE because Wikipedia does not cover them: 90% of the 599 claims of 100 test articles. Of 100 statements rated by PolitiFact (LIAR), 64 contained a claim to check and 36 led to a relevant Wikipedia passage, but only 8 got a verdict: the 4 SUPPORTED ones are rated true or mostly true, and the 4 CONTRADICTED ones barely true, false or pants on fire.
 
 **Evaluation.** `train/eval_claims.py` writes one section of `ml_models/claim_check_eval.json` per part, with the served settings:
 
@@ -242,6 +244,7 @@ python -m train.eval_claims --part sanity       # 40 author-written claims about
 python -m train.eval_claims --part robustness   # the robustness articles and 3 true/false wire-style pairs (~7 min)
 python -m train.eval_claims --part news         # 100 test articles, live Wikipedia (~2.5 h); writes the review sheet
 python -m train.eval_claims --part review       # reads the marked ml_models/claim_check_review.csv
+python -m train.eval_claims --part liar         # 100 statements rated by PolitiFact (~15 min; python -m data.download_liar first)
 ```
 
 The times are for a first run at 10 requests a minute. Wikipedia answers are kept in `backend/data/cache/eval/` (git-ignored), so a rerun reads the same evidence and sends no requests. The news part writes 50 decided verdicts to `ml_models/claim_check_review.csv` (semicolon-separated, so Excel opens it as columns); mark each as `correct`, `wrong` or `irrelevant` in the `mark` column, and `yes` in `time_mismatch` when a wrong CONTRADICTED comes from the article's age, then run the review part.
@@ -249,7 +252,7 @@ The times are for a first run at 10 requests a minute. Wikipedia answers are kep
 ## Tests
 
 ```bash
-cd backend && python -m pytest                       # 270 tests; temporary SQLite DB, no PostgreSQL needed
+cd backend && python -m pytest                       # 286 tests; temporary SQLite DB, no PostgreSQL needed
 cd backend && python -m pytest tests/test_ml.py      # one file
 cd backend && python -m pytest -k history            # tests whose name contains "history"
 cd frontend && npm test                              # 106 tests, Vitest + Testing Library (jsdom)
@@ -271,7 +274,8 @@ cd frontend && npm run lint
 | Backend | `tests/test_claims_retrieve.py` | Evidence retrieval with mocked HTTP (no network): Wikipedia search and pages, passage splitting and ranking, rate-limit pacing and the retry after HTTP 429, timeouts, the cache and its stale fallback, Fact Check results, a missing key, a key never shown in warnings |
 | Backend | `tests/test_claims_verify.py` | The decision rule with a fake NLI model: thresholds, the relevance gate, conflicts, fact-check ratings in the valid direction only, the time limit, failing sources, no overall verdict |
 | Backend | `tests/test_claims_api.py` | `/verify-claims` with fakes (result saved, listed, fetched, deleted), `503`, `504` and `422`, the `claim_check` key in `/health` |
-| Backend | `tests/test_eval_claims.py` | The claim-check evaluation without network: the sanity set's 20 true/false pairs, real-fact articles that differ only in the extracted key claim, the summaries (misses and wrong verdicts apart, shares, the time limit), a balanced and reproducible review sample, the review sheet written and read back with either separator and its marks counted, unknown marks rejected, sections kept when one is rewritten |
+| Backend | `tests/test_eval_claims.py` | The claim-check evaluation without network: the sanity set's 20 true/false pairs, real-fact articles that differ only in the extracted key claim, the summaries (misses and wrong verdicts apart, shares, the time limit), a balanced and reproducible review sample, the review sheet written and read back with either separator and its marks counted, unknown marks rejected, sections kept when one is rewritten, the LIAR sample (balanced, reproducible, half-true left out) and its summary per statement, without the statements' text |
+| Backend | `tests/test_truth_eval.py` | LIAR on small hand-made files: quotes kept, unknown ratings rejected, both label mappings, empty, conflicting, repeated and training-data statements dropped (also word for word inside an article), the "Says" prefix; the evaluation's metrics against scikit-learn, the baseline, per-rating scores, and the neural models given the lightly cleaned text |
 | Backend | `tests/test_claims_models.py` | The downloaded models: label order read from the config, "safe" / "not safe" against one passage give opposite stances, the embedder ranks the relevant passage first (skipped unless the models are installed) |
 | Frontend | `src/App.test.jsx` | Sidebar navigation to every page |
 | Frontend | `src/pages/*.test.jsx` | Predict workflow and error messages, Compare, History (filters, search, paging, detail dialog, confirmed delete), Dashboard, Analytics filters, Explainability, Model performance (confidence intervals, McNemar table, calibration), P(unreliable-source style) on every page that shows it, the claim check under a prediction and on its page (runs only when asked, progress, unavailable state, errors, saved checks opened and deleted) |
