@@ -323,7 +323,7 @@ flowchart TD
 
     lr & svm & rf & nb --> eval["Evaluate on combined test set<br/>and on each dataset's test split"]
     testset --> eval
-    eval --> pkl[("ml_models/*.pkl<br/>joblib, compress=3")]
+    eval --> pkl[("ml_models/*.pkl<br/>joblib, lzma-compressed")]
     eval --> metrics[("ml_models/metrics.json")]
 ```
 
