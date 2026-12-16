@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T21:51:15+00:00",
+  "generated_at": "2026-12-16T16:17:26+00:00",
   "setups": {
     "A": "Train on ISOT",
     "B": "Train on ISOT + external",
@@ -39,7 +39,7 @@
       "setups": {
         "A": {
           "train_size": 30641,
-          "training_seconds": 22.3,
+          "training_seconds": 22.4,
           "test": {
             "isot": {
               "accuracy": 0.977679,
@@ -47,6 +47,7 @@
               "recall": 0.967779,
               "f1": 0.975214,
               "roc_auc": 0.997343,
+              "brier": 0.023847,
               "confusion_matrix": [
                 [
                   4126,
@@ -64,6 +65,7 @@
               "recall": 0.898184,
               "f1": 0.646149,
               "roc_auc": 0.694645,
+              "brier": 0.314078,
               "confusion_matrix": [
                 [
                   840,
@@ -79,7 +81,7 @@
         },
         "B": {
           "train_size": 49748,
-          "training_seconds": 50.7,
+          "training_seconds": 54.8,
           "test": {
             "isot": {
               "accuracy": 0.956011,
@@ -87,6 +89,7 @@
               "recall": 0.910242,
               "f1": 0.949437,
               "roc_auc": 0.99479,
+              "brier": 0.038925,
               "confusion_matrix": [
                 [
                   4160,
@@ -104,6 +107,7 @@
               "recall": 0.92782,
               "f1": 0.873144,
               "roc_auc": 0.959671,
+              "brier": 0.087141,
               "confusion_matrix": [
                 [
                   2272,
@@ -119,7 +123,7 @@
         },
         "C": {
           "train_size": 19107,
-          "training_seconds": 28.6,
+          "training_seconds": 30.1,
           "test": {
             "isot": {
               "accuracy": 0.709046,
@@ -127,6 +131,7 @@
               "recall": 0.500863,
               "f1": 0.609701,
               "roc_auc": 0.794444,
+              "brier": 0.190537,
               "confusion_matrix": [
                 [
                   3691,
@@ -144,6 +149,7 @@
               "recall": 0.927342,
               "f1": 0.932244,
               "roc_auc": 0.984287,
+              "brier": 0.058902,
               "confusion_matrix": [
                 [
                   2555,
@@ -164,7 +170,7 @@
       "setups": {
         "A": {
           "train_size": 30641,
-          "training_seconds": 23.3,
+          "training_seconds": 24.0,
           "test": {
             "isot": {
               "accuracy": 0.983553,
@@ -172,6 +178,7 @@
               "recall": 0.979862,
               "f1": 0.981839,
               "roc_auc": 0.998615,
+              "brier": 0.011861,
               "confusion_matrix": [
                 [
                   4129,
@@ -189,6 +196,7 @@
               "recall": 0.928776,
               "f1": 0.64242,
               "roc_auc": 0.707824,
+              "brier": 0.396527,
               "confusion_matrix": [
                 [
                   671,
@@ -204,7 +212,7 @@
         },
         "B": {
           "train_size": 49748,
-          "training_seconds": 52.6,
+          "training_seconds": 57.7,
           "test": {
             "isot": {
               "accuracy": 0.962146,
@@ -212,6 +220,7 @@
               "recall": 0.933544,
               "f1": 0.957227,
               "roc_auc": 0.993792,
+              "brier": 0.030083,
               "confusion_matrix": [
                 [
                   4126,
@@ -229,6 +238,7 @@
               "recall": 0.957457,
               "f1": 0.888445,
               "roc_auc": 0.968567,
+              "brier": 0.0749,
               "confusion_matrix": [
                 [
                   2271,
@@ -244,7 +254,7 @@
         },
         "C": {
           "train_size": 19107,
-          "training_seconds": 29.6,
+          "training_seconds": 31.4,
           "test": {
             "isot": {
               "accuracy": 0.710873,
@@ -252,6 +262,7 @@
               "recall": 0.525604,
               "f1": 0.622593,
               "roc_auc": 0.787468,
+              "brier": 0.216536,
               "confusion_matrix": [
                 [
                   3619,
@@ -269,6 +280,7 @@
               "recall": 0.950287,
               "f1": 0.948021,
               "roc_auc": 0.989405,
+              "brier": 0.035362,
               "confusion_matrix": [
                 [
                   2571,
@@ -289,7 +301,7 @@
       "setups": {
         "A": {
           "train_size": 30641,
-          "training_seconds": 43.8,
+          "training_seconds": 41.7,
           "test": {
             "isot": {
               "accuracy": 0.964104,
@@ -297,6 +309,7 @@
               "recall": 0.947641,
               "f1": 0.95993,
               "roc_auc": 0.994642,
+              "brier": 0.056527,
               "confusion_matrix": [
                 [
                   4092,
@@ -314,6 +327,7 @@
               "recall": 0.852294,
               "f1": 0.654793,
               "roc_auc": 0.740093,
+              "brier": 0.238093,
               "confusion_matrix": [
                 [
                   1114,
@@ -329,7 +343,7 @@
         },
         "B": {
           "train_size": 49748,
-          "training_seconds": 120.8,
+          "training_seconds": 112.0,
           "test": {
             "isot": {
               "accuracy": 0.94113,
@@ -337,6 +351,7 @@
               "recall": 0.878884,
               "f1": 0.93126,
               "roc_auc": 0.993291,
+              "brier": 0.074712,
               "confusion_matrix": [
                 [
                   4155,
@@ -354,6 +369,7 @@
               "recall": 0.872371,
               "f1": 0.81619,
               "roc_auc": 0.919716,
+              "brier": 0.133891,
               "confusion_matrix": [
                 [
                   2130,
@@ -369,7 +385,7 @@
         },
         "C": {
           "train_size": 19107,
-          "training_seconds": 46.2,
+          "training_seconds": 44.4,
           "test": {
             "isot": {
               "accuracy": 0.652265,
@@ -377,6 +393,7 @@
               "recall": 0.385788,
               "f1": 0.501684,
               "roc_auc": 0.764043,
+              "brier": 0.205107,
               "confusion_matrix": [
                 [
                   3656,
@@ -394,6 +411,7 @@
               "recall": 0.830306,
               "f1": 0.881279,
               "roc_auc": 0.969582,
+              "brier": 0.103954,
               "confusion_matrix": [
                 [
                   2572,
@@ -414,7 +432,7 @@
       "setups": {
         "A": {
           "train_size": 30641,
-          "training_seconds": 21.9,
+          "training_seconds": 22.0,
           "test": {
             "isot": {
               "accuracy": 0.946091,
@@ -422,6 +440,7 @@
               "recall": 0.935558,
               "f1": 0.940292,
               "roc_auc": 0.985808,
+              "brier": 0.041818,
               "confusion_matrix": [
                 [
                   3996,
@@ -439,6 +458,7 @@
               "recall": 0.797801,
               "f1": 0.601225,
               "roc_auc": 0.574708,
+              "brier": 0.385673,
               "confusion_matrix": [
                 [
                   894,
@@ -454,7 +474,7 @@
         },
         "B": {
           "train_size": 49748,
-          "training_seconds": 49.3,
+          "training_seconds": 49.1,
           "test": {
             "isot": {
               "accuracy": 0.947265,
@@ -462,6 +482,7 @@
               "recall": 0.918297,
               "f1": 0.940483,
               "roc_auc": 0.988835,
+              "brier": 0.047459,
               "confusion_matrix": [
                 [
                   4065,
@@ -479,6 +500,7 @@
               "recall": 0.906788,
               "f1": 0.744944,
               "roc_auc": 0.829128,
+              "brier": 0.186451,
               "confusion_matrix": [
                 [
                   1581,
@@ -494,7 +516,7 @@
         },
         "C": {
           "train_size": 19107,
-          "training_seconds": 27.7,
+          "training_seconds": 28.3,
           "test": {
             "isot": {
               "accuracy": 0.678893,
@@ -502,6 +524,7 @@
               "recall": 0.428078,
               "f1": 0.547461,
               "roc_auc": 0.764677,
+              "brier": 0.230716,
               "confusion_matrix": [
                 [
                   3713,
@@ -519,6 +542,7 @@
               "recall": 0.890535,
               "f1": 0.898481,
               "roc_auc": 0.971381,
+              "brier": 0.064576,
               "confusion_matrix": [
                 [
                   2493,
