@@ -10,7 +10,7 @@ An optional **claim check** is a second, separate signal: it picks the factual c
 
 - **Backend:** FastAPI, SQLAlchemy 2, PostgreSQL, scikit-learn; optionally PyTorch + Hugging Face Transformers (`backend/`)
 - **Frontend:** React 19, Vite, Tailwind CSS v4, Recharts (`frontend/`)
-- **Documentation:** [architecture documentation](docs/ARCHITECTURE.md) (requirements, architecture, method, results, limitations), [API reference](docs/API.md), [user manual](docs/USER_MANUAL.md)
+- **Documentation:** [architecture documentation](docs/ARCHITECTURE.md) (requirements, architecture, method, results, limitations), [API reference](docs/API.md), [user manual](docs/USER_MANUAL.md), [demo](docs/DEMO.md) (prepared articles with the expected output of both signals)
 
 ## Features
 
@@ -251,10 +251,12 @@ python -m train.eval_claims --part liar         # 100 statements rated by Politi
 
 The times are for a first run at 10 requests a minute. Wikipedia answers are kept in `backend/data/cache/eval/` (git-ignored), so a rerun reads the same evidence and sends no requests. The news part writes 50 decided verdicts to `ml_models/claim_check_review.csv` (semicolon-separated, so Excel opens it as columns); mark each as `correct`, `wrong` or `irrelevant` in the `mark` column, and `yes` in `time_mismatch` when a wrong CONTRADICTED comes from the article's age, then run the review part.
 
+**Demo.** `python -m train.demo` runs seven prepared, synthetic articles through every loaded style model and the claim check and writes `ml_models/demo.json`, the expected output of both signals. It stores Wikipedia's answers in the API's own cache (`backend/data/cache/`), so afterwards the API checks these articles without internet access. [docs/DEMO.md](docs/DEMO.md) has the articles, the expected output and how to run the demo offline.
+
 ## Tests
 
 ```bash
-cd backend && python -m pytest                       # 297 tests; temporary SQLite DB, no PostgreSQL needed
+cd backend && python -m pytest                       # 300 tests; temporary SQLite DB, no PostgreSQL needed
 cd backend && python -m pytest tests/test_ml.py      # one file
 cd backend && python -m pytest -k history            # tests whose name contains "history"
 cd frontend && npm test                              # 106 tests, Vitest + Testing Library (jsdom)
@@ -277,6 +279,7 @@ cd frontend && npm run lint
 | Backend | `tests/test_claims_verify.py` | The decision rule with a fake NLI model: thresholds, the relevance gate, conflicts, fact-check ratings in the valid direction only, the time limit, failing sources, no overall verdict |
 | Backend | `tests/test_claims_api.py` | `/verify-claims` with fakes (result saved, listed, fetched, deleted), `503`, `504` and `422`, the `claim_check` key in `/health` |
 | Backend | `tests/test_eval_claims.py` | The claim-check evaluation without network: the sanity set's 20 true/false pairs, real-fact articles that differ only in the extracted key claim, the summaries (misses and wrong verdicts apart, shares, the time limit), a balanced and reproducible review sample, the review sheet written and read back with either separator and its marks counted, unknown marks rejected, sections kept when one is rewritten, the LIAR sample (balanced, reproducible, half-true left out) and its summary per statement, without the statements' text, and the refresh of the style scores that keeps the claim-check results |
+| Backend | `tests/test_demo.py` | The demo: its articles are valid input whose key claims the extractor keeps, it reuses evaluated cases and pairs a negation, and its results file holds both signals for every article (fake NLI model and evidence) |
 | Backend | `tests/test_tune.py` | The hyperparameter search on tiny data: the validation split is the neural scripts' 10% hold-out, a candidate differs from the training script's classifier only in the searched values, every candidate is scored and the lowest Brier score chosen, forests over the size limit are skipped; the training scripts use the values in `tuning.json` |
 | Backend | `tests/test_truth_eval.py` | LIAR on small hand-made files: quotes kept, unknown ratings rejected, both label mappings, empty, conflicting, repeated and training-data statements dropped (also word for word inside an article), the "Says" prefix; the evaluation's metrics against scikit-learn, the baseline, per-rating scores, and the neural models given the lightly cleaned text |
 | Backend | `tests/test_claims_models.py` | The downloaded models: label order read from the config, "safe" / "not safe" against one passage give opposite stances, the embedder ranks the relevant passage first (skipped unless the models are installed) |
