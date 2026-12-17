@@ -1,5 +1,5 @@
 {
-  "created": "2026-12-16T10:38:11+00:00",
+  "created": "2026-12-17T02:47:19+00:00",
   "note": "Synthetic articles about a fictional town; not real news. One article per condition, so the results are illustrations.",
   "models": [
     "logistic",
@@ -15,10 +15,10 @@
       "group": "style",
       "label": "Wire style",
       "fake_probability": {
-        "logistic": 0.0573,
+        "logistic": 0.043,
         "svm": 0.0376,
-        "random_forest": 0.105,
-        "naive_bayes": 0.0914,
+        "random_forest": 0.0767,
+        "naive_bayes": 0.0812,
         "bilstm": 0.021,
         "distilbert": 0.0052
       }
@@ -28,10 +28,10 @@
       "group": "style",
       "label": "Same facts, tabloid style",
       "fake_probability": {
-        "logistic": 0.7058,
+        "logistic": 0.9238,
         "svm": 0.9137,
-        "random_forest": 0.53,
-        "naive_bayes": 0.5424,
+        "random_forest": 0.5,
+        "naive_bayes": 0.5323,
         "bilstm": 0.3297,
         "distilbert": 0.1482
       }
@@ -41,10 +41,10 @@
       "group": "style",
       "label": "Same facts, blog style",
       "fake_probability": {
-        "logistic": 0.6018,
+        "logistic": 0.8568,
         "svm": 0.8616,
-        "random_forest": 0.475,
-        "naive_bayes": 0.4122,
+        "random_forest": 0.4867,
+        "naive_bayes": 0.4579,
         "bilstm": 0.4236,
         "distilbert": 0.0173
       }
@@ -54,10 +54,10 @@
       "group": "style",
       "label": "Wire style + video footer",
       "fake_probability": {
-        "logistic": 0.1895,
+        "logistic": 0.2786,
         "svm": 0.3002,
-        "random_forest": 0.39,
-        "naive_bayes": 0.225,
+        "random_forest": 0.35,
+        "naive_bayes": 0.206,
         "bilstm": 0.1053,
         "distilbert": 0.0053
       }
@@ -67,10 +67,10 @@
       "group": "claim",
       "label": "Wire style, absurd claim",
       "fake_probability": {
-        "logistic": 0.0625,
+        "logistic": 0.0513,
         "svm": 0.0455,
-        "random_forest": 0.125,
-        "naive_bayes": 0.1108,
+        "random_forest": 0.1,
+        "naive_bayes": 0.1003,
         "bilstm": 0.0869,
         "distilbert": 0.0052
       }
@@ -80,10 +80,10 @@
       "group": "claim",
       "label": "Wire style, opposite outcome",
       "fake_probability": {
-        "logistic": 0.0613,
+        "logistic": 0.0372,
         "svm": 0.0326,
-        "random_forest": 0.135,
-        "naive_bayes": 0.0995,
+        "random_forest": 0.12,
+        "naive_bayes": 0.0961,
         "bilstm": 0.0083,
         "distilbert": 0.0052
       }
@@ -93,10 +93,10 @@
       "group": "claim",
       "label": "Vaccine is safe",
       "fake_probability": {
-        "logistic": 0.0161,
+        "logistic": 0.0009,
         "svm": 0.0004,
         "random_forest": 0.1,
-        "naive_bayes": 0.1115,
+        "naive_bayes": 0.1242,
         "bilstm": 0.0218,
         "distilbert": 0.0064
       }
@@ -106,10 +106,10 @@
       "group": "claim",
       "label": "Vaccine is not safe (B3 negated)",
       "fake_probability": {
-        "logistic": 0.034,
+        "logistic": 0.0029,
         "svm": 0.0013,
-        "random_forest": 0.08,
-        "naive_bayes": 0.1818,
+        "random_forest": 0.0767,
+        "naive_bayes": 0.2047,
         "bilstm": 0.0171,
         "distilbert": 0.0064
       }
@@ -119,10 +119,10 @@
       "group": "wording",
       "label": "Paraphrase 1 (= A1)",
       "fake_probability": {
-        "logistic": 0.0573,
+        "logistic": 0.043,
         "svm": 0.0376,
-        "random_forest": 0.105,
-        "naive_bayes": 0.0914,
+        "random_forest": 0.0767,
+        "naive_bayes": 0.0812,
         "bilstm": 0.021,
         "distilbert": 0.0052
       }
@@ -132,10 +132,10 @@
       "group": "wording",
       "label": "Paraphrase 2",
       "fake_probability": {
-        "logistic": 0.0507,
+        "logistic": 0.0375,
         "svm": 0.027,
         "random_forest": 0.21,
-        "naive_bayes": 0.1107,
+        "naive_bayes": 0.1511,
         "bilstm": 0.0486,
         "distilbert": 0.0062
       }
@@ -145,10 +145,10 @@
       "group": "wording",
       "label": "Paraphrase 3",
       "fake_probability": {
-        "logistic": 0.4778,
+        "logistic": 0.7978,
         "svm": 0.8116,
-        "random_forest": 0.29,
-        "naive_bayes": 0.2294,
+        "random_forest": 0.2967,
+        "naive_bayes": 0.2612,
         "bilstm": 0.3225,
         "distilbert": 0.0074
       }
@@ -158,10 +158,10 @@
       "group": "wording",
       "label": "Paraphrase 4",
       "fake_probability": {
-        "logistic": 0.2187,
+        "logistic": 0.4152,
         "svm": 0.4587,
-        "random_forest": 0.11,
-        "naive_bayes": 0.2731,
+        "random_forest": 0.1067,
+        "naive_bayes": 0.301,
         "bilstm": 0.2105,
         "distilbert": 0.006
       }
@@ -183,26 +183,26 @@
   },
   "spread": {
     "style": {
-      "logistic": 0.6485,
+      "logistic": 0.8808,
       "svm": 0.8761,
-      "random_forest": 0.425,
-      "naive_bayes": 0.451,
+      "random_forest": 0.4233,
+      "naive_bayes": 0.4511,
       "bilstm": 0.4026,
       "distilbert": 0.143
     },
     "wording": {
-      "logistic": 0.4271,
+      "logistic": 0.7603,
       "svm": 0.7846,
-      "random_forest": 0.185,
-      "naive_bayes": 0.1817,
+      "random_forest": 0.22,
+      "naive_bayes": 0.2198,
       "bilstm": 0.3015,
       "distilbert": 0.0022
     },
     "negation": {
-      "logistic": 0.0179,
+      "logistic": 0.002,
       "svm": 0.0009,
-      "random_forest": 0.02,
-      "naive_bayes": 0.0703,
+      "random_forest": 0.0233,
+      "naive_bayes": 0.0805,
       "bilstm": 0.0047,
       "distilbert": 0.0
     }
