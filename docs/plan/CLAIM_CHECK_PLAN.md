@@ -743,9 +743,9 @@ claim-check thresholds were not tuned; that waits for the FEVER decision (Phase 
   would exceed 50 MB (estimated from its node count) is not eligible. Chosen: logistic
   regression C = 8 (was 1), SVM C = 1 (unchanged), Random Forest 300 trees (was 200),
   Naive Bayes alpha 0.01 (was 1). Naive Bayes's value is the edge of its grid; the gains
-  were shrinking (validation Brier 0.0909 → 0.0901 for the last step). *To confirm:*
-  extend that grid? It would mean a new search, retraining and every result script again
-  (about 2.5 hours).
+  were shrinking (validation Brier 0.0909 → 0.0901 for the last step). Decided after the
+  phase: the grid is not extended (that would mean a new search, retraining and every
+  result script again, about 2.5 hours); the thesis states it as a limitation (§16).
 - **Retrained** once with `train_all` (22 min). Combined test set, before → after:
   logistic regression accuracy 0.928 → 0.938, Brier 0.057 → 0.047, ECE 0.056 → 0.012;
   Naive Bayes 0.863 → 0.871, Brier 0.101 → 0.094; Random Forest 0.898 → 0.896, Brier
@@ -764,9 +764,8 @@ claim-check thresholds were not tuned; that waits for the FEVER decision (Phase 
   against 0.0965 for 200 trees) and is not better on the test set, while its file grew
   from 28.4 to 42.6 MB (under the 50 MB limit), loading takes 5.3 s instead of 3.8 s and
   one article 60 ms instead of 38 ms (median of 30, timed directly). Kept, because
-  reverting after seeing the test scores would be choosing on the test set. *To confirm:*
-  going back to 200 trees for size and speed alone would also be defensible, if the
-  thesis says that this is the reason.
+  reverting after seeing the test scores would be choosing on the test set. Decided after
+  the phase: the 300 trees stay.
 - **Reran**, one at a time: `cross_dataset` (24 min), `significance` (18 min),
   `robustness`, `bias_report` (20 min), `truth_eval` (16 min), and the new
   `eval_claims --part style`, which recomputes only the style scores in the claim-check
