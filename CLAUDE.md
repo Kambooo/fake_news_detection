@@ -93,5 +93,5 @@ stop and report after each phase, and wait for approval.
 Progress: Phase 0 done (16 December 2026); Phase 1 done on `feature/statistics`, Phase 2 on
 `feature/claims-backend`, Phase 3 on `feature/claims-frontend`, Phase 4 (partly) on
 `feature/claims-eval`, Phase 5 on `feature/bilstm`, Phase 8 on `feature/cleanup`, Phase 6
-(LIAR only) on `feature/truth-eval` and Phase 7 (tuning) on `feature/tuning`, each stacked on the
-one before; none is merged yet.
+(LIAR only) on `feature/truth-eval`, Phase 7 (tuning) on `feature/tuning` and Phase 9 (documentation,
+defence demo) on `feature/docs`, each stacked on the one before; none is merged yet.

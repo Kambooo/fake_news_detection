@@ -877,6 +877,60 @@ Code freeze at the end of this phase.
 
 ## Phase 9. Documentation and thesis text (after the code freeze)
 
+Done on 17 December 2026, except what waits for decisions (branch `feature/docs`, stacked on
+`feature/tuning`; written while you were away, so the points marked *to confirm* need your
+OK).
+
+- **Defence demo** (new `python -m train.demo` → `ml_models/demo.json`; `tests/test_demo.py`,
+  3 tests): 7 synthetic articles through every loaded style model and the claim check. D1/D2
+  are the real-fact pair R1 (Amazon, Atlantic/Pacific), D3 a tabloid Great Wall claim, D4 is
+  robustness case B1, D5 a wire report with the MMR–autism claim, D6/D7 a negation pair
+  (Iceland is / is not an island). The script uses the API's own cache (`data/cache/`, not
+  `data/cache/eval/`), so the API answers these articles without requests. Key claims:
+  SUPPORTED for D1 and D6, CONTRADICTED for D2, D3, D5 and D7; D4 gets only
+  NOT_ENOUGH_EVIDENCE; the style models say FAKE for D3 only. Checked through the API from
+  the cache: the same verdicts and top evidence for all seven, no request sent, 0.2–1.0 s
+  per article (the computer was still online: *please rehearse once offline*).
+  `docs/DEMO.md` has the articles, the expected output, the preparation
+  (`CLAIM_CACHE_MAX_AGE_DAYS=3650` in `backend/.env`, because entries older than 30 days
+  are refetched first) and honest notes: the examples are chosen; D3 and D5 come from three
+  debunked claims that were tried (the third, "ten percent of the brain", got
+  NOT_ENOUGH_EVIDENCE because its search term was just "Humans"); D6/D7 rest on indirect
+  passages. *To confirm:* the choice of articles.
+- **Thesis** (`docs/THESIS_ARCHITECTURE.md`), the claim check everywhere it was missing:
+  §1 (a paragraph, objective 6, the findings; objective 1 now names the BiLSTM), §2 (F12,
+  F13; N3 time; N6 renamed "Privacy", with the services; N8 pinned revisions), §3 (the
+  architecture diagram with `claims.py`, `services/claims/`, Wikipedia, the cache and
+  `claim_checks`; a new pipeline diagram; the Docker image has no claim check, 469 MB of
+  models), §4 (technology row; why there is no overall score), §5 (`claim_checks`,
+  migration 0003, its ER entity; "Only predictions are stored" fixed; `bilstm` added to
+  the model list), §6 (the test material; FEVER and FakeNewsNet not used, with reasons),
+  §9 (method, with the decision table), §10 (evaluation method), §11 (sanity set,
+  Northbridge, the real-fact pairs with both signals side by side, news, LIAR, time; also
+  the out-of-domain Brier scores left for Phase 9 in Phase 8's note), §13 (structure
+  diagram, claim-check bullet, 404/503/504 rows), §15 (claim-check test row, counts),
+  §16 (seven new limitations, among them that neural training is not bit-for-bit
+  reproducible: the seeds are fixed, PyTorch's deterministic GPU algorithms are not
+  forced), §17 (FEVER, tuning, better evidence and results in the UI instead of
+  "claim-level checking"), §18 (claim-check row). The intro lists every results file the
+  text cites. FEVER is described as not used: *to confirm*; if you choose it later, §6,
+  §10, §11, §16 and §17 need an update, and the review marks change §11 and §16.
+- **Numbers without a results file are left out:** the development figures behind the
+  relevance threshold (a code comment) and the number of news articles the "Gov." fix
+  changes (an offline check in Phase 8) are described without numbers.
+- **Other docs:** README (DEMO.md link, the real-fact pairs, the demo command, a
+  `test_demo.py` row, 300 tests), CLAUDE.md (the demo command, DEMO.md, progress).
+  USER_MANUAL and API.md needed no change: neither the UI nor the API changed.
+- **Tests:** backend 300 (299 passed, 1 skipped as before); without torch, as in CI, 285
+  passed and 14 skipped of 299; frontend 106 passed, lint clean (frontend unchanged).
+- **Still open, waiting for you:** FEVER and the review marks (Phase 4); rerunning the news
+  part after the User-Agent decision (Phase 8); the LIAR and claim-check results on the
+  Models page (a new `/models` key, rule 6); the `/health` database check and the `/stats`
+  scale (Phase 8); the Compare banner and delete-button colours (Phase 3); FakeNewsNet
+  (Phase 6); pushing `feature/docs` and merging the stacked branches.
+
+The phase as planned:
+
 Update, with verified numbers only:
 
 - `docs/THESIS_ARCHITECTURE.md`:
