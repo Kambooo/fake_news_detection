@@ -162,7 +162,7 @@ function About() {
               calibration (5-fold <code>CalibratedClassifierCV</code>).
             </li>
             <li>
-              <strong>Random Forest</strong>: 200 decision trees; the probability is
+              <strong>Random Forest</strong>: 300 decision trees; the probability is
               the share of trees voting for each label.
             </li>
             <li>
