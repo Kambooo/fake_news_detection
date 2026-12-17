@@ -1,4 +1,7 @@
-"""The hyperparameter search (train/tune.py), on tiny synthetic data."""
+"""The hyperparameter search (train/tune.py), on tiny synthetic data, and the
+values it chose in the training scripts."""
+
+import json
 
 import numpy as np
 import pandas as pd
@@ -100,3 +103,14 @@ def test_choose_skips_forests_over_the_size_limit_and_breaks_ties_by_order():
     assert tune.choose([{"params": {"C": 1}, "brier": 0.1}, {"params": {"C": 2}, "brier": 0.1}]) == 0
     with pytest.raises(ValueError):
         tune.choose(rows, max_mb=10)
+
+
+def test_training_scripts_use_the_values_chosen_in_tuning_json():
+    report = json.loads(tune.TUNING_PATH.read_text(encoding="utf-8"))
+    assert list(report["models"]) == list(tune.SEARCH)
+    for key, result in report["models"].items():
+        module, grid = tune.SEARCH[key]
+        assert result["grid"] == grid
+        assert result["chosen"] == result["candidates"][tune.choose(result["candidates"])]["params"]
+        params = module.build_classifier().get_params()
+        assert {name: params[name] for name in grid} == result["chosen"], key
