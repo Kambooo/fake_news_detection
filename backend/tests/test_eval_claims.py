@@ -248,3 +248,58 @@ def test_liar_rows_and_summary_count_statements_not_claims():
     assert summary["overall"]["statements"] == 3
     assert summary["notes"] == {"No passage was close enough to the claim to decide.": 1}
     assert summary["requests_per_statement"]["max"] == 4
+
+
+def test_style_refresh_rewrites_only_the_style_scores(tmp_path):
+    from train import robustness
+
+    texts = {c["id"]: c["text"] for c in [*robustness.CASES, *ev.REAL_FACT_CASES]}
+    pair = ev.REAL_FACT_CASES[0]["pair"]
+    true_id, false_id = f"{pair}T", f"{pair}F"
+    claim_check = {"claims": [{"verdict": "SUPPORTED"}]}
+    section = {
+        "created": "2026-12-16T00:00:00+00:00",
+        "note": "old note",
+        "requests": 7,
+        "models": ["logistic"],
+        "style_scores_match_robustness_json": True,
+        "style_score_mismatches": [],
+        "summary": {"b1_supported": False, "real_fact_pairs": [{
+            "pair": pair, "as_expected": True,
+            "style_real_for_both": {"logistic": True}, "style_change": {"logistic": 0.01}}]},
+        "cases": [
+            {"id": "A1", "group": "style", "fake_probability": {"logistic": 0.1}, "claim_check": claim_check},
+            {"id": true_id, "group": "real_fact", "fake_probability": {"logistic": 0.1},
+             "claim_check": claim_check},
+            {"id": false_id, "group": "real_fact", "fake_probability": {"logistic": 0.1},
+             "claim_check": claim_check},
+        ],
+    }
+    path = tmp_path / "eval.json"
+    ev.update_section("sanity", {"kept": True}, path)
+    ev.update_section("robustness", section, path)
+    robustness_path = tmp_path / "robustness.json"
+    robustness_path.write_text(json.dumps({"cases": [
+        {"id": "A1", "fake_probability": {"logistic": 0.6, "svm": 0.4}}]}), encoding="utf-8")
+    # Scored by text (another robustness case repeats A1's text: it gets 0.6 too).
+    new = {texts["A1"]: 0.6, texts[true_id]: 0.7, texts[false_id]: 0.2}
+
+    ev.refresh_style_scores(path, robustness_path, models=["logistic", "svm"],
+                            score=lambda text, models: {m: new[text] for m in models})
+
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert report["sanity"] == {"kept": True}
+    saved = report["robustness"]
+    assert list(saved)[:3] == ["created", "style_scores_updated", "note"]
+    assert saved["created"] == "2026-12-16T00:00:00+00:00" and saved["requests"] == 7
+    assert saved["note"] == ev.ROBUSTNESS_NOTE
+    assert [c["fake_probability"] for c in saved["cases"]] == [
+        {"logistic": 0.6, "svm": 0.6}, {"logistic": 0.7, "svm": 0.7}, {"logistic": 0.2, "svm": 0.2}]
+    assert all(c["claim_check"] == claim_check for c in saved["cases"])
+    assert saved["models"] == ["logistic", "svm"]
+    assert saved["style_score_mismatches"] == ["A1"]  # svm: 0.6 now, 0.4 in robustness.json
+    assert saved["style_scores_match_robustness_json"] is False
+    pair_row = saved["summary"]["real_fact_pairs"][0]
+    assert pair_row["as_expected"] is True
+    assert pair_row["style_real_for_both"] == {"logistic": False, "svm": False}
+    assert pair_row["style_change"] == {"logistic": -0.5, "svm": -0.5}

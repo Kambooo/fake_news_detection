@@ -5,6 +5,8 @@ and internet access for Wikipedia:
 
     python -m train.eval_claims --part sanity       # 40 author-written claims about well-known facts
     python -m train.eval_claims --part robustness   # the robustness articles + real-fact wire articles
+    python -m train.eval_claims --part style        # after retraining the style models: only their
+                                                    # scores in the robustness section (no network)
     python -m train.eval_claims --part news         # 100 test articles; writes the review CSV
     python -m train.eval_claims --part review       # reads the marked review CSV
     python -m train.eval_claims --part liar         # 100 LIAR statements rated by PolitiFact
@@ -544,6 +546,44 @@ def style_scores(text, models):
     return {m: round(predict_news(text, m, with_explanation=False)["fake_probability"], 4) for m in models}
 
 
+ROBUSTNESS_NOTE = (
+    "Northbridge articles (fictional, from train/robustness.py; NOT_ENOUGH_EVIDENCE expected) and "
+    "synthetic wire-style articles about real, stable facts in a true and a false version that "
+    "differ only in the key claim. Style scores are P(FAKE) per model, recomputed here; after the "
+    "style models are retrained, --part style recomputes only them (see style_scores_updated)."
+)
+
+
+def saved_style_scores(path=MODELS_DIR / "robustness.json"):
+    """P(FAKE) per robustness case and model, as robustness.json has them."""
+    saved = json.loads(Path(path).read_text(encoding="utf-8"))
+    return {c["id"]: c["fake_probability"] for c in saved["cases"]}
+
+
+def style_mismatches(rows, saved, models):
+    """Ids of the Northbridge cases whose style scores differ from robustness.json."""
+    return [
+        row["id"] for row in rows
+        if row["group"] != "real_fact"
+        and not all(abs(row["fake_probability"][m] - saved[row["id"]].get(m, -1)) < 1e-3 for m in models)
+    ]
+
+
+def pair_style(true_row, false_row, models):
+    """Do the style models say REAL for both versions of a real-fact pair, and how
+    much does P(FAKE) move from the true to the false version?"""
+    return {
+        "style_real_for_both": {
+            m: true_row["fake_probability"][m] < 0.5 and false_row["fake_probability"][m] < 0.5
+            for m in models
+        },
+        "style_change": {
+            m: round(false_row["fake_probability"][m] - true_row["fake_probability"][m], 4)
+            for m in models
+        },
+    }
+
+
 def key_claim_verdict(case, result):
     """The verdict of the claim whose checked text is the case's key claim."""
     key = " ".join(case["key_claim"].lower().split())
@@ -560,19 +600,12 @@ def run_robustness():
     load_models()
     models = [m for m in MODEL_NAMES if m in MODELS]
     checker, cache, settings = make_checker(EVAL_BUDGET_S)
-    saved = json.loads((MODELS_DIR / "robustness.json").read_text(encoding="utf-8"))
-    saved_scores = {c["id"]: c["fake_probability"] for c in saved["cases"]}
 
     cases = [dict(c) for c in robustness.CASES] + [dict(c) for c in REAL_FACT_CASES]
-    rows, mismatches = [], []
+    rows = []
     for case in cases:
         row = {k: case[k] for k in ("id", "group", "label") if k in case}
         row["fake_probability"] = style_scores(case["text"], models)
-        if case["group"] != "real_fact":
-            same = all(abs(row["fake_probability"][m] - saved_scores[case["id"]].get(m, -1)) < 1e-3
-                       for m in models)
-            if not same:
-                mismatches.append(case["id"])
         try:
             result = checker.check(case["text"])
         except EvidenceUnavailableError as exc:
@@ -594,6 +627,7 @@ def run_robustness():
               f"N{counts['not_enough_evidence']}  key={row.get('key_verdict')}  "
               + " ".join(f"{m[:6]}={p:.3f}" for m, p in row["fake_probability"].items()))
 
+    mismatches = style_mismatches(rows, saved_style_scores(), models)
     northbridge = [r for r in rows if r["group"] != "real_fact" and "claim_check" in r]
     pairs = []
     for pair in sorted({c["pair"] for c in REAL_FACT_CASES}):
@@ -604,22 +638,12 @@ def run_robustness():
             "false_key_verdict": false_row.get("key_verdict"),
             "as_expected": true_row.get("key_verdict") == SUPPORTED
             and false_row.get("key_verdict") == CONTRADICTED,
-            "style_real_for_both": {
-                m: true_row["fake_probability"][m] < 0.5 and false_row["fake_probability"][m] < 0.5
-                for m in models
-            },
-            "style_change": {
-                m: round(false_row["fake_probability"][m] - true_row["fake_probability"][m], 4)
-                for m in models
-            },
+            **pair_style(true_row, false_row, models),
         })
     b1 = next(r for r in rows if r["id"] == "B1")
     update_section("robustness", {
         "created": now(),
-        "note": "Northbridge articles (fictional, from train/robustness.py; NOT_ENOUGH_EVIDENCE "
-                "expected) and synthetic wire-style articles about real, stable facts in a true "
-                "and a false version that differ only in the key claim. Style scores are "
-                "P(FAKE) per model, recomputed here.",
+        "note": ROBUSTNESS_NOTE,
         "versions": checker.versions(),
         "settings": settings,
         "requests": cache.stored,
@@ -636,6 +660,50 @@ def run_robustness():
         "texts": {c["id"]: c["text"] for c in REAL_FACT_CASES},
     })
     print(json.dumps(pairs, indent=2))
+
+
+def refresh_style_scores(path=RESULTS_PATH, robustness_path=MODELS_DIR / "robustness.json",
+                         models=None, score=None):
+    """Recompute only the style scores of the robustness section, after the style
+    models were retrained. The claim check does not use the style models, so its
+    results, request counts and dates stay as they were."""
+    from train import robustness
+
+    report = json.loads(Path(path).read_text(encoding="utf-8"))
+    section = report.get("robustness")
+    if not section:
+        raise SystemExit("No robustness section yet: run --part robustness first.")
+    if models is None:
+        from app.services.model_manager import MODEL_NAMES, MODELS, load_models
+
+        load_models()
+        models = [m for m in MODEL_NAMES if m in MODELS]
+    score = score or style_scores
+
+    texts = {c["id"]: c["text"] for c in [*robustness.CASES, *REAL_FACT_CASES]}
+    rows = section["cases"]
+    for row in rows:
+        row["fake_probability"] = score(texts[row["id"]], models)
+    by_id = {row["id"]: row for row in rows}
+    for pair in section["summary"]["real_fact_pairs"]:
+        pair.update(pair_style(by_id[f"{pair['pair']}T"], by_id[f"{pair['pair']}F"], models))
+    mismatches = style_mismatches(rows, saved_style_scores(robustness_path), models)
+
+    updated = {}
+    for key, value in section.items():
+        if key != "style_scores_updated":
+            updated[key] = value
+        if key == "created":
+            updated["style_scores_updated"] = now()
+    updated.update({
+        "note": ROBUSTNESS_NOTE,
+        "models": models,
+        "style_scores_match_robustness_json": not mismatches,
+        "style_score_mismatches": mismatches,
+    })
+    update_section("robustness", updated, path)
+    print(json.dumps(section["summary"]["real_fact_pairs"], indent=2))
+    return updated
 
 
 def news_articles():
@@ -845,13 +913,15 @@ def run_liar():
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--part", required=True,
-                        choices=("sanity", "robustness", "news", "review", "liar"))
+                        choices=("sanity", "robustness", "style", "news", "review", "liar"))
     parser.add_argument("--review-file", default=str(REVIEW_PATH))
     args = parser.parse_args()
     if args.part == "sanity":
         run_sanity()
     elif args.part == "robustness":
         run_robustness()
+    elif args.part == "style":
+        refresh_style_scores()
     elif args.part == "news":
         run_news()
     elif args.part == "liar":
