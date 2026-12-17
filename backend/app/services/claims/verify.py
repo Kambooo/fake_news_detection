@@ -27,11 +27,18 @@ score: the claim check is a second signal, never merged with the style models.
 import time
 from dataclasses import dataclass
 
-from app.services.claims import config
+from app.services.claims import config, numbers
 from app.services.claims.extract import extract_claims
-from app.services.claims.retrieve import BudgetExceeded
+from app.services.claims.retrieve import BudgetExceeded, claim_subject, title_match
 
-MODULE_VERSION = "1.0"
+MODULE_VERSION = "1.1"
+# Version 1.1 added three switches (claims/config.py); these values give back
+# version 1.0's behaviour, for before/after comparisons.
+VERSION_1_0 = {"search": "terms", "cleanup": False, "number_check": "off"}
+
+
+def switches():
+    return {"search": config.SEARCH, "cleanup": config.CLEANUP, "number_check": config.NUMBER_CHECK}
 
 SUPPORTED = "SUPPORTED"
 CONTRADICTED = "CONTRADICTED"
@@ -79,6 +86,8 @@ class Scored:
     strength: float  # the probability behind the stance
     claim_implies_reviewed: float | None = None  # fact checks: P(claim entails R)
     decisive: bool = False
+    # numbers.check's mismatch, with "decides": it counts as a contradiction
+    number_check: dict | None = None
 
 
 def passage_stance(entailment, contradiction, thresholds):
@@ -130,6 +139,28 @@ def score_evidence(nli, claim, evidence, thresholds):
     return scored
 
 
+def add_number_checks(claim, scored, mode=None):
+    """The number check of each Wikipedia passage (numbers.py). In "decide" mode
+    a relevant passage with a mismatch contradicts the claim, whatever the NLI
+    model says (strength 1: a rule, not a probability)."""
+    mode = mode or config.NUMBER_CHECK
+    if mode == "off":
+        return
+    subject, names = claim_subject(claim)
+    about = [subject] if subject else list(names[:1])
+    for s in scored:
+        e = s.evidence
+        if e.source != "wikipedia":
+            continue
+        on_page = any(title_match(e.title, n) for n in [subject, *names] if n)
+        found = numbers.check(claim, e.text, about, on_page)
+        if found is None:
+            continue
+        s.number_check = {**found, "decides": mode == "decide" and s.relevant}
+        if s.number_check["decides"]:
+            s.stance, s.strength = CONTRADICTED, 1.0
+
+
 def decide(scored):
     """(verdict, conflict) from scored evidence; marks the decisive items."""
     supporting = [s for s in scored if s.relevant and s.stance == SUPPORTED]
@@ -177,6 +208,7 @@ def _evidence_json(s):
         "rating": e.rating,
         "publisher": e.publisher,
         "claim_implies_reviewed": s.claim_implies_reviewed,
+        "number_check": s.number_check,
     }
 
 
@@ -218,6 +250,7 @@ class ClaimChecker:
             },
             "top_passages": config.TOP_PASSAGES,
             "max_claims": self.max_claims,
+            **switches(),
         }
 
     def check_claim(self, text, deadline=None):
@@ -226,6 +259,7 @@ class ClaimChecker:
         BudgetExceeded when the deadline (time.monotonic()) has passed."""
         retrieval = self.retriever.retrieve(text, deadline)
         scored = score_evidence(self.nli, text, retrieval.evidence, self.thresholds)
+        add_number_checks(text, scored)
         verdict, conflict = decide(scored)
         return retrieval, scored, verdict, conflict
 

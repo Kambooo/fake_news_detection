@@ -7,6 +7,22 @@ ClaimVerdict = Literal["SUPPORTED", "CONTRADICTED", "NOT_ENOUGH_EVIDENCE"]
 Stance = Literal["SUPPORTED", "CONTRADICTED"]
 
 
+class NumberCheck(BaseModel):
+    """A passage about the claim's subject that gives another value of the
+    same quantity (claims/numbers.py)."""
+
+    kind: Literal["length", "temperature", "year"]
+    # height, length, depth, width, boiling point, freezing point; for years
+    # the event word ("fell", "born").
+    property: str
+    # The values as written: the claim's, and the passage's of that quantity.
+    claim: str
+    passage: list[str]
+    # It counts as a contradiction: the passage is relevant and the check is
+    # set to decide (CLAIM_NUMBER_CHECK); otherwise it is shown only.
+    decides: bool
+
+
 class EvidenceItem(BaseModel):
     source: Literal["wikipedia", "factcheck"]
     title: str
@@ -31,6 +47,8 @@ class EvidenceItem(BaseModel):
     rating: str | None = None
     publisher: str | None = None
     claim_implies_reviewed: float | None = None
+    # Wikipedia passages: the number check's mismatch, if any (module version 1.1).
+    number_check: NumberCheck | None = None
 
 
 class ClaimResult(BaseModel):
@@ -80,6 +98,11 @@ class ClaimCheckVersions(BaseModel):
     thresholds: ClaimThresholds
     top_passages: int
     max_claims: int
+    # Switches of module version 1.1 (claims/config.py); checks saved by
+    # version 1.0 had none, which is what these defaults say.
+    search: Literal["subject", "terms"] = "terms"
+    cleanup: bool = False
+    number_check: Literal["decide", "show", "off"] = "off"
 
 
 class ClaimCheckResponse(BaseModel):

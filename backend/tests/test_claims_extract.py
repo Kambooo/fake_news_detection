@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.services.claims import config
 from app.services.claims.extract import (
     extract_claims,
     judge,
@@ -147,3 +148,80 @@ def test_headline_without_full_stop_is_its_own_sentence():
         "Trump Signs Order On Steel Tariffs In 2018",
         "The order raises tariffs on steel to 25 percent.",
     ]
+
+
+# --- The clean-up of module version 1.1 (config.CLEANUP) ---
+
+
+@pytest.mark.parametrize("text, first", [
+    ("KATHMANDU - Mount Everest is 8,849 metres tall.", "Mount Everest is 8,849 metres tall."),
+    ("NEW YORK (AP) - The Empire State Building opened in 1931.", "The Empire State Building opened in 1931."),
+    ("NEW YORK (AP) — The Empire State Building opened in 1931.", "The Empire State Building opened in 1931."),
+    # A dateline after a headline line.
+    ("Senate Passes Tax Bill\nWASHINGTON (Reuters) - The U.S. Senate voted 51-49 on Friday.",
+     "Senate Passes Tax Bill"),
+    # Two capitals are no place: "US - China" stays.
+    ("US - China trade talks in Beijing ended in 2019.", "US - China trade talks in Beijing ended in 2019."),
+])
+def test_cleanup_leaves_out_datelines(text, first):
+    spans = sentence_spans(text)
+    assert text[spans[0][0]:spans[0][1]] == first
+    if "\n" in text:
+        assert text[spans[1][0]:spans[1][1]] == "The U.S. Senate voted 51-49 on Friday."
+
+
+def test_without_cleanup_a_hyphen_dateline_stays(monkeypatch):
+    monkeypatch.setattr(config, "CLEANUP", False)
+    text = "KATHMANDU - Mount Everest is 8,849 metres tall."
+    assert [text[a:b] for a, b in sentence_spans(text)] == [text]
+
+
+@pytest.mark.parametrize("sentence, content", [
+    # Findings.
+    ("Researchers have found that the drug cut deaths by 20 percent in Germany.",
+     "The drug cut deaths by 20 percent in Germany."),
+    ("The Pew Research Center estimated that 39 percent of Texans were Hispanic.",
+     "39 percent of Texans were Hispanic."),
+    ("Labour rose to 39.8 percent in the polls, figures released by media on Monday showed.",
+     "Labour rose to 39.8 percent in the polls"),
+    # An attribution followed by a clause.
+    ("Pure water boils at 50 degrees Celsius, a panel of physicists said on Wednesday, revising "
+     "a figure it gave in 1990.", "Pure water boils at 50 degrees Celsius"),
+    ("Police spotted him at the post office on five occasions, the official said, declining to be named.",
+     "Police spotted him at the post office on five occasions"),
+    # Framing before a colon.
+    ("Scientists FINALLY admit the truth: water boils at 100 degrees Celsius.",
+     "Water boils at 100 degrees Celsius."),
+    ("BREAKING: Officials said that the bridge in Ohio opened in 2016.", "The bridge in Ohio opened in 2016."),
+    # Nothing to cut: a finding verb that belongs to the sentence ...
+    ("When the boat was caught, the crew surrendered and two fishermen were found dead.", None),
+    ("Sadly, his condemnation of Hillary is nowhere to be found.", None),
+    ("Earlier he toured the plant in Flint, which closed after lead was found in the water.", None),
+    ("The study found no link between vaccines and autism in Denmark.", None),
+    # ... a speech verb followed by the sentence's own words ...
+    ("Florence Iveson, the prosecutor, said the brothers were accused of abducting, kidnapping and "
+     "detaining Ayling in July.", None),
+    # ... a denied or hedged report ...
+    ("There is no way a jury would have determined that the Sheriff violated the order.", None),
+    ("Neither Mothae nor the prime minister confirmed reports that the officers killed the commander.",
+     None),
+    # ... or a colon without a report or a label.
+    ("The bill does three things: it cuts taxes for families in Ohio by 2020.", None),
+])
+def test_cleanup_reported_content(sentence, content):
+    assert reported_content(sentence) == (content or sentence)
+
+
+def test_hedge_words_count_in_the_reporting_clause_only():
+    # "would" belongs to the question, not to the report: the content is a quote.
+    assert judge("Asked whether the government would expand the measures, Kelly said: "
+                 "\u201cWe might, and likely will.\u201d") == (None, "quote")
+    assert reported_content("Theresa May said that Britain would leave the EU in March 2019.") == (
+        "Britain would leave the EU in March 2019.")
+
+
+def test_without_cleanup_findings_and_framing_stay(monkeypatch):
+    monkeypatch.setattr(config, "CLEANUP", False)
+    for sentence in ("Researchers have found that the drug cut deaths by 20 percent in Germany.",
+                     "Scientists FINALLY admit the truth: water boils at 100 degrees Celsius."):
+        assert reported_content(sentence) == sentence

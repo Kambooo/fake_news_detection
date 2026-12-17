@@ -86,11 +86,13 @@ def test_verify_claims_returns_and_saves_the_result(client, db_session):
         "source": "wikipedia", "title": "Germany", "url": "https://en.wikipedia.org/wiki/Germany",
         "text": PASSAGE, "similarity": 0.82, "entailment": 0.01, "neutral": 0.03,
         "contradiction": 0.96, "relevant": True, "stance": "CONTRADICTED", "decisive": True,
-        "rating": None, "publisher": None, "claim_implies_reviewed": None,
+        "rating": None, "publisher": None, "claim_implies_reviewed": None, "number_check": None,
     }
     assert body["summary"]["contradicted"] == 1
     assert body["summary"]["skipped"] == {"opinion": 1}
     assert body["versions"]["nli_model"] == "fake-nli"
+    assert {k: body["versions"][k] for k in ("module", "search", "cleanup", "number_check")} == {
+        "module": "1.1", "search": "subject", "cleanup": True, "number_check": "decide"}
     assert "prediction" not in body and "FAKE" not in str(body)
 
     row = db_session.get(ClaimCheck, body["id"])
@@ -138,3 +140,39 @@ def test_empty_list(client):
     assert client.get("/claim-checks").json() == {
         "items": [], "total": 0, "page": 1, "page_size": 20, "pages": 0,
     }
+
+
+def test_a_number_check_contradicts_and_says_why(client):
+    claim = "Mount Everest is 6,120 metres tall"
+    passage = "Its elevation of 8,848.86 m was established in 2020 by Chinese and Nepali authorities."
+    install(FakeRetriever({claim: [Evidence(
+        "wikipedia", "Mount Everest", "https://en.wikipedia.org/wiki/Mount_Everest", passage, 0.7)]}))
+    body = client.post("/verify-claims", json={
+        "text": "Mount Everest is 6,120 metres tall, the survey office said on Monday."}).json()
+    first = body["claims"][0]
+    assert (first["checked"], first["verdict"]) == (claim, "CONTRADICTED")
+    evidence = first["evidence"][0]
+    assert evidence["contradiction"] == 0.05  # the NLI model alone would not have decided
+    assert (evidence["stance"], evidence["decisive"]) == ("CONTRADICTED", True)
+    assert evidence["number_check"] == {
+        "kind": "length", "property": "height", "claim": "6,120 metres", "passage": ["8,848.86 m"],
+        "decides": True,
+    }
+
+
+def test_checks_saved_by_version_1_0_are_read_with_its_settings(client, db_session):
+    install()
+    saved = client.post("/verify-claims", json={"text": ARTICLE}).json()
+    row = db_session.get(ClaimCheck, saved["id"])
+    results = {**row.results, "versions": {k: v for k, v in row.results["versions"].items()
+                                           if k not in ("search", "cleanup", "number_check")}}
+    for claim in results["claims"]:
+        for evidence in claim["evidence"]:
+            evidence.pop("number_check")
+    row.results = results
+    db_session.commit()
+
+    detail = client.get(f"/claim-checks/{saved['id']}").json()
+    assert {k: detail["versions"][k] for k in ("search", "cleanup", "number_check")} == {
+        "search": "terms", "cleanup": False, "number_check": "off"}
+    assert detail["claims"][0]["evidence"][0]["number_check"] is None

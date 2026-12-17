@@ -7,7 +7,9 @@ Rule-based, so every decision can be explained:
    Punkt model, which knows abbreviations such as "U.S.", "Mr." and "Jan.";
    TITLE_ABBREVIATIONS adds titles it lacks, such as "Gov.". Offsets point into the text as pasted, so the UI highlights exactly what
    the user wrote. A leading dateline ("WASHINGTON (Reuters) - ") is left out
-   of the first sentence.
+   of the first sentence; with the clean-up of module version 1.1
+   (config.CLEANUP), also one written with a hyphen ("KATHMANDU - ", "NEW
+   YORK (AP) - "), and at the start of any line (after a headline).
 2. **Skipped sentences**, with the reason counted:
    - ``boilerplate``: fewer than MIN_CLAIM_WORDS words remain after removing
      the publishing boilerplate of preprocessing.BOILERPLATE_PATTERNS and URLs
@@ -28,7 +30,10 @@ Rule-based, so every decision can be explained:
    and "Y, according to X" are checked as Y: the evidence describes events,
    and an encyclopedia rarely records who said what. Y must pass the same
    rules, with at least MIN_CONTENT_WORDS words; a pronoun-led Y ("...said
-   that it was...") is skipped.
+   that it was...") is skipped. The clean-up (config.CLEANUP) adds findings
+   ("X has found that Y", "Y, a study showed"), an attribution followed by a
+   clause ("Y, X said on Friday, adding that..."), and framing before a colon
+   ("Scientists admit the truth: Y", "BREAKING: Y").
 4. **Selection.** Sentences with more kinds of signal (name, number, date)
    come first, earlier sentences first among equals; at most MAX_CLAIMS are
    kept, returned in text order. Repeated sentences are checked once.
@@ -91,22 +96,43 @@ _QUOTES_OPEN = "\"“‘'"
 _QUOTES_CLOSE = "\"”’'"
 
 
+# The clean-up's dateline (config.CLEANUP): a place in capitals, perhaps an
+# agency in brackets, then a dash or a hyphen between spaces ("KATHMANDU - ",
+# "NEW YORK (AP) - "). preprocessing.py removes only "(Reuters)" datelines and
+# dash datelines without brackets, and it must stay as the style models were
+# trained, so this one is the claim check's own.
+_HYPHEN_DATELINE = re.compile(
+    r"^\s*[A-Z][A-Z .,'’/-]{2,40}?(?:\s*\([^()\n]{1,30}\))?\s*(?:[—–]|\s-{1,2}(?=\s))\s*"
+)
+
+
 def _dateline_length(text):
-    """Characters of the leading dateline, as preprocessing.strip_dateline removes."""
+    """Characters of the leading dateline, as preprocessing.strip_dateline
+    removes; with the clean-up, also one written with a hyphen."""
     match = REUTERS_DATELINE.match(text)
     length = match.end() if match else 0
     other = OTHER_DATELINE.match(text[length:])
-    return length + (other.end() if other else 0)
+    length += other.end() if other else 0
+    if config.CLEANUP and not length:
+        hyphen = _HYPHEN_DATELINE.match(text)
+        length = hyphen.end() if hyphen else 0
+    return length
 
 
 def sentence_spans(text):
-    """(start, end) of every sentence in text; the leading dateline is excluded."""
-    skip = _dateline_length(text)
+    """(start, end) of every sentence in text; the leading dateline is excluded.
+    With the clean-up, a dateline at the start of any line, found within that
+    line (the Reuters pattern alone also takes a headline line before it:
+    "Senate Passes Tax Bill\nWASHINGTON (Reuters) - ")."""
+    skip = 0 if config.CLEANUP else _dateline_length(text)
     tokenizer = sentence_tokenizer()
     spans = []
     for block in _BLOCK.finditer(text):
+        floor = skip
+        if config.CLEANUP:
+            floor = block.start() + _dateline_length(block.group())
         for start, end in tokenizer.span_tokenize(block.group()):
-            start, end = max(start + block.start(), skip), end + block.start()
+            start, end = max(start + block.start(), floor), end + block.start()
             while start < end and text[start].isspace():
                 start += 1
             while end > start and text[end - 1].isspace():
@@ -183,25 +209,103 @@ _WHEN = (
     r"(?:,?\s+(?:on|in|at|during|late|earlier|last|this|after|before)"
     r"\s+[\w’'-]+(?:\s+[\w’'-]+){0,3}?,?)?"
 )
-_LEADING_SPEECH = re.compile(
-    r"^(?P<speaker>[^\"“”:;]{1,100}?)\s+" + _SPEECH_VERB + r"\b" + _ADDRESSEE + _WHEN
-    + r"(?:\s+that\s+|\s*:\s*)(?P<content>\S.*)$",
-    re.DOTALL,
-)
-_ATTRIBUTION = (
-    r"(?:according\s+to\s+[^,;:\"“”]{1,80}?"
-    r"|(?:[^,;:\"“”]{1,80}?\s+)?" + _SPEECH_VERB + r"\b(?:\s+[^,;:\"“”]{1,60}?)?)"
-)
+def _leading(verb):
+    return re.compile(
+        r"^(?P<speaker>[^\"“”:;]{1,100}?)\s+" + verb + r"\b" + _ADDRESSEE + _WHEN
+        + r"(?:\s+that\s+|\s*:\s*)(?P<content>\S.*)$",
+        re.DOTALL,
+    )
+
+
+_ACCORDING = r"according\s+to\s+[^,;:\"“”]{1,80}?"
+_SPEAKER = r"(?:[^,;:\"“”]{1,80}?\s+)?"
+_LEADING_SPEECH = _leading(_SPEECH_VERB)
 _TRAILING_SPEECH = re.compile(
-    r"^(?P<content>.+?)(?:,\s+|(?<=[\"”])\s+)" + _ATTRIBUTION + r"\s*[.!]?\s*$",
+    r"^(?P<content>.+?)(?:,\s+|(?<=[\"”])\s+)(?:" + _ACCORDING + r"|" + _SPEAKER + _SPEECH_VERB
+    + r"\b(?:\s+[^,;:\"“”]{1,60}?)?)\s*[.!]?\s*$",
     re.DOTALL,
 )
+
+# --- Clean-up of reported speech (module version 1.1, config.CLEANUP) ---
+
+# Findings read like reported speech: "X has found that Y", "Y, a poll showed".
+_FINDING_VERB = (
+    r"(?:found|finds|showed|shows|shown|concluded|concludes|admitted|admits|admit"
+    r"|discovered|discovers|estimated|estimates|determined|determines)"
+)
+_REPORTING_VERB = r"(?:" + _SPEECH_VERB + r"|" + _FINDING_VERB + r")"
+# All that may follow the verb of a finding at the end of a sentence, or of an
+# attribution followed by a clause: a time or a place ("a poll showed on
+# Sunday"). Anything else belongs to the sentence ("two fishermen were found
+# dead", "said 17 people had been admitted with injuries, ...").
+_WHEN_TAIL = (
+    r"(?:\s+(?:on|in|at|during|late|earlier|last|this|after|before)"
+    r"\s+[\w’'-]+(?:\s+[\w’'-]+){0,3}?)?"
+)
+# Not after a form of "be": "...is nowhere to be found", "...since lead was found".
+_ACTIVE = r"(?<!\bbe\s)(?<!\bis\s)(?<!\bwas\s)(?<!\bwere\s)(?<!\bare\s)(?<!\bbeen\s)"
+_TRAILING_CLEANUP = re.compile(
+    r"^(?P<content>.+?)(?:,\s+|(?<=[\"”])\s+)(?:" + _ACCORDING + r"|" + _SPEAKER + _SPEECH_VERB
+    + r"\b(?:\s+[^,;:\"“”]{1,60}?)?|" + _SPEAKER + _ACTIVE + _FINDING_VERB + r"\b" + _WHEN_TAIL
+    + r")\s*[.!]?\s*$",
+    re.DOTALL,
+)
+# An attribution followed by a participle clause: "Y, a panel said on
+# Wednesday, revising a figure it gave in 1990."
+_TRAILING_CLAUSE = re.compile(
+    r"^(?P<content>.+?),\s+(?:" + _ACCORDING + r"|" + _SPEAKER + _ACTIVE + _REPORTING_VERB + r"\b"
+    + _WHEN_TAIL + r"),\s+[a-z]+ing\b[^\"“”]*$",
+    re.DOTALL,
+)
+_LEADING_CLEANUP = _leading(_REPORTING_VERB)
+# Framing before a colon: "Scientists admit the truth: Y", "BREAKING: Y".
+_FRAMING = re.compile(r"^(?P<frame>[^\"“”:;]{1,100}?)\s*:\s+(?P<content>\S.*)$", re.DOTALL)
+_REPORTING = re.compile(r"\b" + _REPORTING_VERB + r"\b", re.IGNORECASE)
+# A report that is denied or hedged keeps its frame: "There is no way a jury
+# would have determined that Y" does not claim Y. ("may" in lower case only:
+# Theresa May.)
+_HEDGE = re.compile(
+    r"(?i:\b(?:not|no|never|nobody|none|neither|nor|would|could|might)\b)|\bmay\b|n[’']t\b"
+)
+
+
+def _hedged(frame):
+    """A hedge word in the frame's last part: "Asked whether he would run, X
+    said: Y" is a report of Y; "Nobody has found that Y" is not."""
+    return bool(_HEDGE.search(frame.rsplit(",", 1)[-1]))
+
+
+def _cleanup_match(sentence):
+    """The clean-up's match with a "content" group, or None."""
+    match = _TRAILING_CLEANUP.match(sentence) or _TRAILING_CLAUSE.match(sentence)
+    if match:
+        return match
+    match = _LEADING_CLEANUP.match(sentence)
+    return match if match and not _hedged(match.group("speaker")) else None
+
+
+def _framing(sentence):
+    """The match of "frame: Y" whose frame has a reporting verb or is a label
+    in capitals of up to 3 words ("BREAKING NEWS"), and is not hedged."""
+    match = _FRAMING.match(sentence)
+    if not match:
+        return None
+    frame = match.group("frame")
+    label = frame.isupper() and len(words(frame)) <= 3
+    return match if (label or _REPORTING.search(frame)) and not _hedged(frame) else None
 
 
 def reported_content(sentence):
-    """Y for "X said that Y", "X said: Y", "Y, X said" or "Y, according to X";
-    otherwise the sentence itself."""
-    match = _TRAILING_SPEECH.match(sentence) or _LEADING_SPEECH.match(sentence)
+    """Y for "X said that Y", "X said: Y", "Y, X said" or "Y, according to X"
+    (with the clean-up, also findings, an attribution followed by a clause and
+    framing before a colon); otherwise the sentence itself."""
+    if config.CLEANUP:
+        match = _cleanup_match(sentence)
+        framed = None if match else _framing(sentence)
+        if framed:  # "BREAKING: Officials said that Y" -> Y
+            match = _cleanup_match(framed.group("content")) or framed
+    else:
+        match = _TRAILING_SPEECH.match(sentence) or _LEADING_SPEECH.match(sentence)
     if not match:
         return sentence
     content = match.group("content").strip().rstrip(",;").strip()

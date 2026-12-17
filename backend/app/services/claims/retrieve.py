@@ -1,17 +1,28 @@
 """Find evidence for a claim: Wikipedia, and Google Fact Check Tools if a key is set.
 
-Wikipedia (MediaWiki API), two requests per claim:
+Wikipedia (MediaWiki API), two or three requests per claim:
 
 1. **Query.** The claim's names (runs of capitalised words) and years; without
    names, its first content words. The search engine wants every word of the
-   query in a page, so the raw sentence would usually find nothing.
+   query in a page, so the raw sentence would usually find nothing. In the
+   "subject" search (config.SEARCH, the default), an all-capital word of
+   SHOUTED_MIN_LETTERS letters or more ("FINALLY") is not a name, and the
+   claim's subject is the name it opens with ("Mount Everest is...", "The
+   Berlin Wall fell...", "Canberra is...": see _subject).
 2. **Search.** One request returns the top TOP_PAGES pages with their
    introductions (``generator=search`` with ``prop=extracts&exintro``). If
    the query finds nothing and has several terms, its first term alone is
-   searched.
-3. **First page in full.** A second request reads the best page's whole text
-   (the API returns whole pages one per request), up to "See also" or
-   "References".
+   searched. In the "subject" search, when no page found is titled with the
+   subject (title_match), the subject is searched alone first; its pages are
+   used if one of them is titled with it, or if the query found nothing.
+   Every name in one query finds pages that mention them all, such as lists
+   and biographies, not the page about the subject.
+3. **One page in full.** Another request reads one page's whole text (the API
+   returns whole pages one per request), up to "See also" or "References":
+   the first result in the "terms" search; in the "subject" search, the page
+   titled with the subject, else with another of the claim's names, else the
+   first whose introduction has a passage (list pages have none), else the
+   first.
 4. **Passages.** Each paragraph is cut into passages of PASSAGE_SENTENCES
    sentences. Long pages ("Donald Trump") have hundreds, so only the
    MAX_PASSAGES_PER_PAGE that share the most words with the claim are kept.
@@ -29,6 +40,7 @@ Retry-After time; every request has a timeout; answers are cached on disk
 with what is available, and a warning says what is missing.
 """
 
+import re
 import threading
 import time
 from dataclasses import dataclass, field
@@ -79,29 +91,129 @@ _END_SECTIONS = {
 }
 
 
-def query_terms(text):
+# After a single first word, these make it the claim's subject ("Canberra is
+# the capital..."); other first words are often capitalised common words
+# ("Officials said...", "Pure water boils...").
+_SUBJECT_VERBS = {"is", "was", "are", "were", "has", "had", "have"}
+_QUALIFIER = re.compile(r"\s*\([^()]*\)\s*$")  # "Meteora (album)"
+_POSSESSIVE = re.compile(r"['’]s$", re.IGNORECASE)
+
+
+def _shouted(word):
+    """An all-capital word of SHOUTED_MIN_LETTERS letters or more ("FINALLY")."""
+    return word.isalpha() and word.isupper() and len(word) >= config.SHOUTED_MIN_LETTERS
+
+
+def _name_runs(tokens, shouting=False):
+    """(position of the first word, words) of every run of capitalised words.
+    With shouting, shouted words (_shouted) are ordinary words."""
+    runs, run = [], []
+    for position, word in enumerate(tokens):
+        if is_name(word, False) and not (shouting and _shouted(word)):
+            run.append(word)
+            continue
+        if run:
+            runs.append((position - len(run), run))
+            run = []
+    if run:
+        runs.append((len(tokens) - len(run), run))
+    return runs
+
+
+def query_terms(text, shouting=False):
     """Search terms for a claim: names and years, else its first content words.
 
     Unlike in extract.signals, a capitalised first word counts as a name here:
     many sentences start with one ("Paris is...", "Russia denied..."), and a
     common word that is only capitalised there ("Officials said...") costs
     little, because a search that finds nothing is repeated with the first term.
+    With shouting, shouted words are not names (the "subject" search).
     """
     tokens = words(text)
-    names, run = [], []
-    for word in tokens:
-        if is_name(word, False):
-            run.append(word)
-        elif run:
-            names.append(" ".join(run))
-            run = []
-    if run:
-        names.append(" ".join(run))
+    names = [" ".join(run) for _, run in _name_runs(tokens, shouting)]
     years = [w for w in tokens if len(w) == 4 and w.isdigit() and w[:2] in _YEAR_PREFIXES]
     terms = list(dict.fromkeys(names))[:4] + list(dict.fromkeys(years))[:1]
     if not terms:
         terms = [w for w in tokens if w.isalpha() and len(w) > 2 and w.lower() not in STOP_WORDS][:4]
     return terms
+
+
+@dataclass(frozen=True)
+class SearchPlan:
+    """The Wikipedia searches for one claim."""
+
+    terms: tuple[str, ...]  # searched together
+    subject: str = ""  # searched alone if no page found has it as its title
+    names: tuple[str, ...] = ()  # pages titled with one of them are read in full first
+    search: str = "terms"  # config.SEARCH when the plan was made
+
+
+def _subject(tokens, runs):
+    """The name a claim opens with, after "The" if any: "Mount Everest is...",
+    "The Berlin Wall fell...". A single word is a subject only before is, was,
+    has... ("Canberra is...", "The Beatles were..."), since a sentence's first
+    word is capitalised anyway ("Officials said", "The French government")."""
+    if not runs:
+        return ""
+    start, run = runs[0]
+    lead = start == 1 and tokens[0].lower() == "the"
+    if start != 0 and not lead:
+        return ""
+    after = start + len(run)
+    if len(run) == 1 and (after >= len(tokens) or tokens[after].lower() not in _SUBJECT_VERBS):
+        return ""
+    return " ".join(tokens[:after] if lead else run)
+
+
+def claim_subject(text):
+    """(subject, names) of a claim, as the "subject" search finds them (shouted
+    words are no names)."""
+    tokens = words(text)
+    runs = _name_runs(tokens, shouting=True)
+    return _subject(tokens, runs), tuple(dict.fromkeys(" ".join(run) for _, run in runs))
+
+
+def search_plan(text):
+    """What to search for a claim, as config.SEARCH says."""
+    if config.SEARCH != "subject":
+        return SearchPlan(tuple(query_terms(text)))
+    subject, names = claim_subject(text)
+    return SearchPlan(tuple(query_terms(text, shouting=True)), subject, names, "subject")
+
+
+def _title_words(text):
+    """Lower-case words without stop words and "'s": "The Mighty Ducks" -> {mighty, ducks}."""
+    return {_POSSESSIVE.sub("", w.lower()) for w in words(text) if w.lower() not in STOP_WORDS}
+
+
+def title_match(title, name):
+    """2 if a page title is the name, without a qualifier such as "(album)":
+    "Meteora (album)" for "Meteora"; 1 if it adds one word to a name of
+    several words: "Fall of the Berlin Wall" for "Berlin Wall" (a single word
+    would also match "University of Canberra" for "Canberra"); else 0."""
+    title_words, name_words = _title_words(_QUALIFIER.sub("", title)), _title_words(name)
+    if not name_words:
+        return 0
+    if title_words == name_words:
+        return 2
+    if len(name_words) > 1 and name_words < title_words and len(title_words) == len(name_words) + 1:
+        return 1
+    return 0
+
+
+def page_to_read(pages, plan):
+    """The page read in full in the "subject" search: titled with the subject,
+    else with another of the claim's names (exact titles first, then search
+    order), else the first page whose introduction has a passage, else the first."""
+
+    def rank(page):
+        subject = title_match(page["title"], plan.subject) if plan.subject else 0
+        return subject, max((title_match(page["title"], n) for n in plan.names), default=0)
+
+    best = max(pages, key=rank)  # the first of equals
+    if rank(best) > (0, 0):
+        return best
+    return next((page for page in pages if split_passages(page["text"])), pages[0])
 
 
 def keywords(text):
@@ -319,14 +431,14 @@ class Retriever:
 
     def retrieve(self, text, deadline=None):
         """Evidence for one claim. Raises BudgetExceeded when time is up."""
-        terms = query_terms(text)
-        result = Retrieval(query=" ".join(terms))
+        plan = search_plan(text)
+        result = Retrieval(query=" ".join(plan.terms))
         asked = failed = 0
 
         asked += 1
         passages = []
         try:
-            passages = self._wikipedia(text, terms, result, deadline)
+            passages = self._wikipedia(text, plan, result, deadline)
         except RetrievalError as exc:
             failed += 1
             result.warnings.append(f"{exc}; claims were checked without Wikipedia evidence.")
@@ -346,17 +458,37 @@ class Retriever:
         result.evidence = self._rank(text, passages, checks)
         return result
 
-    def _wikipedia(self, text, terms, result, deadline):
-        if not terms:
+    def _wikipedia(self, text, plan, result, deadline):
+        if not plan.terms:
             return []
-        pages, stale = self.wikipedia.search(" ".join(terms), deadline)
-        if not pages and len(terms) > 1:
-            pages, stale_retry = self.wikipedia.search(terms[0], deadline)
+        query = " ".join(plan.terms)
+        pages, stale = self.wikipedia.search(query, deadline)
+        searched = [query]
+        subject = plan.subject
+        if subject and subject != query and not any(title_match(p["title"], subject) for p in pages):
+            searched.append(subject)
+            try:
+                found, stale_subject = self.wikipedia.search(subject, deadline)
+            except RetrievalError as exc:
+                if not pages:
+                    raise
+                found, stale_subject = [], False
+                result.warnings.append(f"{exc}; the claim's subject was not searched on its own.")
+            stale = stale or stale_subject
+            if not pages or any(title_match(p["title"], subject) for p in found):
+                titles = {p["title"] for p in found}
+                pages = found + [p for p in pages if p["title"] not in titles]
+        if not pages and len(plan.terms) > 1 and plan.terms[0] not in searched:
+            pages, stale_retry = self.wikipedia.search(plan.terms[0], deadline)
+            searched.append(plan.terms[0])
             stale = stale or stale_retry
+        if plan.search == "subject":  # every search made ("terms": the first only, as in 1.0)
+            result.query = " | ".join(searched)
         texts = list(pages)  # the introductions
         if pages:
+            read = page_to_read(pages, plan) if plan.search == "subject" else pages[0]
             try:
-                full, page_stale = self.wikipedia.page(pages[0]["title"], deadline)
+                full, page_stale = self.wikipedia.page(read["title"], deadline)
                 stale = stale or page_stale
                 if full is not None:
                     texts.append(full)

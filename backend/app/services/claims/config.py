@@ -33,6 +33,11 @@ MAX_CLAIMS = _int("CLAIM_MAX_CLAIMS", "8")
 MIN_CLAIM_WORDS = 6  # per sentence
 MIN_CONTENT_WORDS = 4  # per reported content: "Germany borders France, X said" is 3
 MAX_CLAIM_WORDS = 60  # longer "sentences" are usually several run together
+# Clean-up of the checked text (module version 1.1, extract.py): datelines
+# written with a hyphen or after a headline, findings ("X found that Y"),
+# attributions followed by a clause ("Y, X said, adding that...") and framing
+# before a colon ("BREAKING: Y") are left out of the claim checked.
+CLEANUP = _flag("CLAIM_CLEANUP", "1")
 
 # --- Evidence retrieval (retrieve.py) ---
 WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
@@ -56,7 +61,21 @@ WIKIPEDIA_INTERVAL_S = _float(
 )
 RETRY_AFTER_DEFAULT_S = 5  # after HTTP 429/503 without a Retry-After header
 RETRY_AFTER_MAX_S = 60
-TOP_PAGES = 3  # Wikipedia pages per claim: their introductions, and the first page in full
+TOP_PAGES = 3  # Wikipedia pages per claim: their introductions, and one page in full
+# How the Wikipedia search is built (retrieve.py). "terms" (module version
+# 1.0, kept for before/after comparisons): every name and year of the claim in
+# one search, the first result read in full. "subject" adds three things:
+# shouted words ("FINALLY") are not names; when the claim opens with a name
+# ("Mount Everest is...") and no page found has it as its title, that name is
+# searched alone; and the page read in full is the one titled with that name
+# (or another of the claim's names), not simply the first result.
+SEARCH = os.getenv("CLAIM_SEARCH", "subject").strip().lower()
+if SEARCH not in ("subject", "terms"):
+    raise ValueError(f"CLAIM_SEARCH must be 'subject' or 'terms', not {SEARCH!r}")
+# "subject" search: an all-capital word of this many letters or more is
+# emphasis ("FINALLY", "SHOCKING"), not a name; acronyms are mostly shorter
+# (NASA, NATO, FBI, EU).
+SHOUTED_MIN_LETTERS = 5
 PASSAGE_SENTENCES = 3  # sentences per evidence passage
 MAX_PASSAGES_PER_PAGE = 40  # most keyword overlap first, before embedding
 TOP_PASSAGES = _int("CLAIM_TOP_PASSAGES", "5")  # passages scored by the NLI model
@@ -88,3 +107,10 @@ T_CONTRADICT = _float("CLAIM_T_CONTRADICT", "0.7")
 # page about another event (0.61-0.74) cannot be told apart this way; the
 # conflict rule in verify.py turns them into NOT_ENOUGH_EVIDENCE.
 T_RELEVANCE = _float("CLAIM_T_RELEVANCE", "0.5")
+# The number check (module version 1.1, numbers.py): a passage about the
+# claim's subject that gives another value of the same quantity. "decide": a
+# relevant passage with such a value counts as contradicting evidence; "show":
+# the values are shown with the passage and decide nothing; "off".
+NUMBER_CHECK = os.getenv("CLAIM_NUMBER_CHECK", "decide").strip().lower()
+if NUMBER_CHECK not in ("decide", "show", "off"):
+    raise ValueError(f"CLAIM_NUMBER_CHECK must be 'decide', 'show' or 'off', not {NUMBER_CHECK!r}")

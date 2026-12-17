@@ -214,7 +214,7 @@ def test_end_to_end_with_mocked_wikipedia():
     result = ClaimChecker(FakeNli(rules=[contradiction_rule]), retriever, thresholds=Thresholds(
         support=0.5, contradict=0.7, relevance=0.3)).check(ARTICLE)
     first = result["claims"][0]
-    assert first["query"] == "Paris Germany"
+    assert first["query"] == "Paris Germany | Paris"  # no page is titled Paris: searched alone too
     assert first["verdict"] == CONTRADICTED
     assert first["evidence"][0]["title"] == "Germany"
     assert first["evidence"][0]["url"] == "https://en.wikipedia.org/wiki/Germany"
