@@ -9,7 +9,12 @@ Decision rule, for each claim over its evidence:
   and contradicts it if P(contradiction) >= T_CONTRADICT; T_CONTRADICT is
   stricter, because a wrong "contradicted" does more harm. (Should both hold,
   the larger probability wins; with the defaults they cannot, as
-  0.5 + 0.7 > 1.)
+  0.8 + 0.9 > 1.)
+- **Number check** (module version 1.1, numbers.py). With
+  CLAIM_NUMBER_CHECK=decide, a relevant Wikipedia passage about the claim's
+  subject that gives another length, temperature or year of the same event
+  contradicts the claim, whatever the NLI model says; with "show" (the
+  default) it is only shown.
 - **Published fact-check** of a claim R. It decides only with an unambiguous
   rating (FALSE_RATINGS, TRUE_RATINGS) and only if the NLI model finds R to be
   the same claim in the direction the logic needs: a TRUE rating carries over

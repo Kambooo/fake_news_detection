@@ -42,6 +42,14 @@ PAGES = {
 CLAIM = "Paris is the capital of Germany"
 
 
+@pytest.fixture(autouse=True)
+def subject_search(monkeypatch):
+    """Most tests here describe the subject search of version 1.1, which is a
+    switch, not the served default (config.SEARCH = "terms"); the tests of the
+    terms search set it back themselves."""
+    monkeypatch.setattr(config, "SEARCH", "subject")
+
+
 def make_retriever(handler, cache=None, key="", interval=0):
     return Retriever(FakeEmbedder(), client=mock_client(handler), cache=cache or NoCache(),
                      factcheck_key=key, wikipedia_interval=interval)

@@ -62,14 +62,19 @@ WIKIPEDIA_INTERVAL_S = _float(
 RETRY_AFTER_DEFAULT_S = 5  # after HTTP 429/503 without a Retry-After header
 RETRY_AFTER_MAX_S = 60
 TOP_PAGES = 3  # Wikipedia pages per claim: their introductions, and one page in full
-# How the Wikipedia search is built (retrieve.py). "terms" (module version
-# 1.0, kept for before/after comparisons): every name and year of the claim in
-# one search, the first result read in full. "subject" adds three things:
-# shouted words ("FINALLY") are not names; when the claim opens with a name
-# ("Mount Everest is...") and no page found has it as its title, that name is
-# searched alone; and the page read in full is the one titled with that name
-# (or another of the claim's names), not simply the first result.
-SEARCH = os.getenv("CLAIM_SEARCH", "subject").strip().lower()
+# How the Wikipedia search is built (retrieve.py). "terms" (as in module
+# version 1.0): every name and year of the claim in one search, the first
+# result read in full. "subject" (version 1.1) adds three things: shouted
+# words ("FINALLY") are not names; when the claim opens with a name ("Mount
+# Everest is...") and no page found has it as its title, that name is searched
+# alone; and the page read in full is the one titled with that name (or
+# another of the claim's names), not simply the first result. On 300 claims of
+# FEVER paper_dev it found a page of the gold evidence more often (77.0%
+# against 69.5%), but its macro-F1 was only 0.4 points higher (95% interval
+# -2.2 to 3.3), less than the 1 point set in advance to pay for its extra
+# searches (1.17 against 0.99 a claim), so "terms" stays the default
+# (ml_models/fever_eval.json, train/eval_fever.py).
+SEARCH = os.getenv("CLAIM_SEARCH", "terms").strip().lower()
 if SEARCH not in ("subject", "terms"):
     raise ValueError(f"CLAIM_SEARCH must be 'subject' or 'terms', not {SEARCH!r}")
 # "subject" search: an all-capital word of this many letters or more is
@@ -93,24 +98,34 @@ NLI_MAX_LENGTH = 512  # tokens of passage + claim
 NLI_BATCH_SIZE = 16
 
 # --- Decision rule (verify.py) ---
-T_SUPPORT = _float("CLAIM_T_SUPPORT", "0.5")
+# The three thresholds were chosen on 300 claims of FEVER paper_dev
+# (train/eval_fever.py --part tune: the best macro-F1 over a grid, ties to
+# fewer wrong CONTRADICTED, then to version 1.0's 0.5, 0.7 and 0.5;
+# ml_models/fever_eval.json, "tuning"). On those claims macro-F1 rose from
+# 0.609 to 0.643, an optimistic figure because it was measured where it was
+# chosen; paper_test gives the honest one.
+T_SUPPORT = _float("CLAIM_T_SUPPORT", "0.8")
 # Stricter: a wrong "contradicted" is the more harmful mistake.
-T_CONTRADICT = _float("CLAIM_T_CONTRADICT", "0.7")
+T_CONTRADICT = _float("CLAIM_T_CONTRADICT", "0.9")
 # Cosine similarity (all-MiniLM-L6-v2) between the claim and a passage below
 # which the passage may not decide a verdict. NLI models often call a passage
 # on the same topic, but about another year or figure, a contradiction.
-# 0.5 from 12 hand-written claims about well-known facts (live Wikipedia,
-# 16 December 2026): every passage that decided a verdict correctly had a
-# similarity of 0.59 or more, while passages from an unrelated page (the 1996
-# Everest disaster, for "Mount Everest is the highest mountain in Africa")
-# scored 0.41-0.48 and were called contradictions. Passages from the right
-# page about another event (0.61-0.74) cannot be told apart this way; the
-# conflict rule in verify.py turns them into NOT_ENOUGH_EVIDENCE.
-T_RELEVANCE = _float("CLAIM_T_RELEVANCE", "0.5")
+# Version 1.0 used 0.5, set by hand from 12 hand-written claims about
+# well-known facts (live Wikipedia, 16 December 2026): every passage that
+# decided a verdict correctly had a similarity of 0.59 or more, while passages
+# from an unrelated page (the 1996 Everest disaster, for "Mount Everest is the
+# highest mountain in Africa") scored 0.41-0.48 and were called
+# contradictions. Passages from the right page about another event (0.61-0.74)
+# cannot be told apart this way; the conflict rule in verify.py turns them
+# into NOT_ENOUGH_EVIDENCE.
+T_RELEVANCE = _float("CLAIM_T_RELEVANCE", "0.4")
 # The number check (module version 1.1, numbers.py): a passage about the
 # claim's subject that gives another value of the same quantity. "decide": a
 # relevant passage with such a value counts as contradicting evidence; "show":
-# the values are shown with the passage and decide nothing; "off".
-NUMBER_CHECK = os.getenv("CLAIM_NUMBER_CHECK", "decide").strip().lower()
+# the values are shown with the passage and decide nothing; "off". The rule
+# set in advance let it decide only if, on 300 claims of FEVER paper_dev, it
+# fired on at least 10 claims and at least 80% of them were REFUTES claims. It
+# fired on 4 (3 REFUTES), so it only shows (ml_models/fever_eval.json).
+NUMBER_CHECK = os.getenv("CLAIM_NUMBER_CHECK", "show").strip().lower()
 if NUMBER_CHECK not in ("decide", "show", "off"):
     raise ValueError(f"CLAIM_NUMBER_CHECK must be 'decide', 'show' or 'off', not {NUMBER_CHECK!r}")

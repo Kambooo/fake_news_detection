@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.services.claims import config
 from app.services.claims.cache import NoCache
 from app.services.claims.retrieve import Evidence, Retriever
 from app.services.claims.verify import (
@@ -200,7 +201,12 @@ def test_article_without_claims():
     assert result["summary"]["claims_checked"] == 0
 
 
-def test_end_to_end_with_mocked_wikipedia():
+@pytest.mark.parametrize("search, query", [
+    ("terms", "Paris Germany"),  # the served search: every name at once
+    ("subject", "Paris Germany | Paris"),  # no page is titled Paris: searched alone too
+])
+def test_end_to_end_with_mocked_wikipedia(monkeypatch, search, query):
+    monkeypatch.setattr(config, "SEARCH", search)
     pages = {"Germany": "Germany is a country in Central Europe with about 83 million "
                         "people. Berlin is the capital and largest city of Germany."}
 
@@ -214,7 +220,7 @@ def test_end_to_end_with_mocked_wikipedia():
     result = ClaimChecker(FakeNli(rules=[contradiction_rule]), retriever, thresholds=Thresholds(
         support=0.5, contradict=0.7, relevance=0.3)).check(ARTICLE)
     first = result["claims"][0]
-    assert first["query"] == "Paris Germany | Paris"  # no page is titled Paris: searched alone too
+    assert first["query"] == query
     assert first["verdict"] == CONTRADICTED
     assert first["evidence"][0]["title"] == "Germany"
     assert first["evidence"][0]["url"] == "https://en.wikipedia.org/wiki/Germany"

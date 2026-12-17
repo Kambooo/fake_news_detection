@@ -6,6 +6,7 @@ Run from backend/ after python -m data.download_fever:
     python -m train.eval_fever --part pipeline --split dev      # end to end, live Wikipedia
     python -m train.eval_fever --part analyze --run dev:1.1     # replays, number check (offline)
     python -m train.eval_fever --part rescore --run dev:1.1 --nli large   # another NLI model, same passages
+    python -m train.eval_fever --part compare --run dev:1.1 --base dev:1.0 --numbers off
     python -m train.eval_fever --part tune --run dev:1.1        # thresholds on the dev records
     python -m train.eval_fever --part pipeline --split test     # only with the chosen settings
 
@@ -13,7 +14,11 @@ Writes ml_models/fever_eval.json, one section per part; each part re-reads
 the file and replaces only its own entry. A pipeline run is stored under
 "<split>:<version>": "1.0" with CLAIM_SEARCH=terms, CLAIM_CLEANUP=0 and
 CLAIM_NUMBER_CHECK=off (module version 1.0's behaviour), "1.1" with the
-defaults, and "1.1+<switch>=<value>" otherwise.
+switches as version 1.1 was first built (FIRST_BUILT: subject search, clean-up,
+number check deciding), and "1.1+<switch>=<value>" for each switch set
+otherwise. The served defaults were chosen on dev afterwards (search terms,
+number check show), so the final settings are "1.1+search=terms,number_check=show".
+The thresholds are not in the key: every run records them in "versions".
 
 **Splits.** FEVER's shared-task development set is split in two halves,
 paper_dev and paper_test (9,999 claims each, a third per label). Every
@@ -52,6 +57,11 @@ passage, by label (its precision: the share of REFUTES claims).
 **Rescore.** The passages a run stored, scored by another NLI model (the
 retrieval does not depend on the NLI model, so this is the end-to-end result
 with that model), and its time.
+
+**Compare.** One stored run against another on the same claims: the
+differences in accuracy and macro-F1 with paired bootstrap intervals, and how
+many verdicts changed for the better or the worse. --numbers replays both runs
+with the same number check (off, show or decide); else each run's own.
 
 **Tune.** A grid over T_SUPPORT, T_CONTRADICT and T_RELEVANCE on the dev
 records of one pipeline run, with that run's number check; the objective is
@@ -92,6 +102,9 @@ from app.services.claims.verify import (
 FEVER_DIR = BASE_DIR / "data" / "external" / "fever"
 RESULTS_PATH = MODELS_DIR / "fever_eval.json"
 SEED = 42
+# The switches as module version 1.1 was first built, before the dev results
+# (the run key "1.1"; config.py's defaults now differ).
+FIRST_BUILT = {"search": "subject", "cleanup": True, "number_check": "decide"}
 PIPELINE_PER_LABEL = 100  # 300 claims per split: about 65 min at 10 Wikipedia requests a minute
 ORACLE_PER_LABEL = 500  # SUPPORTS and REFUTES claims; no network
 BOOTSTRAP = 1000
@@ -233,6 +246,21 @@ def bootstrap(expected, predicted, metric, n=BOOTSTRAP, seed=SEED):
     return [round(float(low), 4), round(float(high), 4)]
 
 
+def paired_bootstrap(expected, first, second, metric, n=BOOTSTRAP, seed=SEED):
+    """metric(second) - metric(first) on the same claims, with the 95%
+    percentile interval of that difference over resampled claims."""
+    rng = np.random.default_rng(seed)
+    expected, first, second = np.asarray(expected), np.asarray(first), np.asarray(second)
+    values = []
+    for _ in range(n):
+        idx = rng.integers(0, len(expected), len(expected))
+        sample = list(expected[idx])
+        values.append(metric(sample, list(second[idx])) - metric(sample, list(first[idx])))
+    low, high = np.percentile(values, [2.5, 97.5])
+    difference = metric(list(expected), list(second)) - metric(list(expected), list(first))
+    return {"difference": round(float(difference), 4), "ci": [round(float(low), 4), round(float(high), 4)]}
+
+
 def accuracy(expected, predicted):
     return sum(e == p for e, p in zip(expected, predicted)) / len(expected)
 
@@ -301,11 +329,11 @@ def load_results(path=RESULTS_PATH):
 
 def save_results(updates, path=RESULTS_PATH):
     """Write updates into the results file, re-read now so that another part's
-    entries written meanwhile are kept; "oracle", "pipeline" and "analysis"
-    are updated entry by entry."""
+    entries written meanwhile are kept; "oracle", "pipeline", "analysis" and
+    "comparisons" are updated entry by entry."""
     report = load_results(path)
     for key, value in updates.items():
-        if key in ("oracle", "pipeline", "analysis"):
+        if key in ("oracle", "pipeline", "analysis", "comparisons"):
             report.setdefault(key, {}).update(value)
         else:
             report[key] = value
@@ -437,6 +465,9 @@ def summarize_pipeline(records, thresholds=None, numbers="off"):
         }
     wrong_contradicted = sum(e != CONTRADICTED and v == CONTRADICTED for e, v in zip(expected, verdicts))
     result["wrong_contradicted"] = wrong_contradicted
+    # Wikipedia searches per claim (each claim also reads one page in full);
+    # requests depend on what earlier runs left in the cache, searches do not.
+    result["searches_per_claim"] = round(float(np.mean([len(r.get("searches", [])) for r in records])), 3)
     if thresholds is None:
         result["conflicts"] = sum(r["conflict"] for r in records)
         result["mean_seconds"] = round(float(np.mean([r["seconds"] for r in records])), 2)
@@ -539,6 +570,34 @@ def rescore(run, model_key, device=None):
     }
 
 
+def compare(base, run, numbers=None):
+    """run minus base on the claims both scored: accuracy and macro-F1 with
+    paired bootstrap intervals, and how many verdicts changed for the better or
+    the worse. Verdicts are replayed with each run's thresholds and number
+    check, or with the number check given (the same for both)."""
+    def verdicts(r):
+        thresholds, served = served_settings(r)
+        return {x["id"]: redecide(x, thresholds, numbers or served) for x in r["records"]}
+
+    first, second = verdicts(base), verdicts(run)
+    labels = {r["id"]: r["label"] for r in run["records"]}
+    ids = [i for i in second if i in first]
+    expected = [VERDICT_OF[labels[i]] for i in ids]
+    a, b = [first[i] for i in ids], [second[i] for i in ids]
+    changed = Counter()
+    for e, x, y in zip(expected, a, b):
+        if x != y:
+            changed["better" if y == e else "worse" if x == e else "wrong to wrong"] += 1
+    return {
+        "created": now(),
+        "claims": len(ids),
+        "number_check": numbers or "as served",
+        "accuracy": paired_bootstrap(expected, a, b, accuracy),
+        "macro_f1": paired_bootstrap(expected, a, b, macro_f1),
+        "changed": {k: changed[k] for k in ("better", "worse", "wrong to wrong")},
+    }
+
+
 def tune(records, grid=GRID, defaults=None, numbers="off"):
     """The thresholds with the best macro-F1 on records; ties: fewer wrong
     CONTRADICTED, then closest to the served defaults."""
@@ -565,12 +624,11 @@ def tune(records, grid=GRID, defaults=None, numbers="off"):
 
 def pipeline_version():
     """"1.0" when the switches give back version 1.0 (VERSION_1_0), else the
-    module version, followed by the switches that differ from the defaults."""
+    module version, followed by the switches that differ from FIRST_BUILT."""
     current = switches()
     if current == VERSION_1_0:
         return "1.0"
-    defaults = {"search": "subject", "cleanup": True, "number_check": "decide"}
-    changed = [f"{k}={v}" for k, v in current.items() if v != defaults[k]]
+    changed = [f"{k}={v}" for k, v in current.items() if v != FIRST_BUILT[k]]
     return MODULE_VERSION + ("" if not changed else "+" + ",".join(changed))
 
 
@@ -580,13 +638,16 @@ def run_key(split, version=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--part", choices=("oracle", "pipeline", "analyze", "rescore", "tune"),
+    parser.add_argument("--part", choices=("oracle", "pipeline", "analyze", "rescore", "compare", "tune"),
                         required=True)
     parser.add_argument("--split", choices=("dev", "test"), default="dev")
     parser.add_argument("--limit", type=int, help="first N sampled claims only (trial; saves nothing)")
     parser.add_argument("--run", help="a stored pipeline run for analyze, rescore and tune, e.g. dev:1.1 "
                                       "(default: --split with the current settings)")
     parser.add_argument("--nli", choices=tuple(NLI_MODELS), default="large", help="rescore: the NLI model")
+    parser.add_argument("--base", help="compare: the stored run to compare --run with")
+    parser.add_argument("--numbers", choices=("off", "show", "decide"),
+                        help="compare: replay both runs with this number check")
     args = parser.parse_args()
     if hasattr(sys.stdout, "reconfigure"):  # claims such as "Ríos" on a cp1251 console
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -615,6 +676,16 @@ def main():
             result = rescore(run, args.nli)
             print(json.dumps(result["summary"], indent=2))
             save_results({"pipeline": {f"{key}+nli={args.nli}": result}})
+        elif args.part == "compare":
+            base = load_results().get("pipeline", {}).get(args.base)
+            if base is None:
+                raise SystemExit(f"No pipeline run {args.base!r} in {RESULTS_PATH}.")
+            if key.split(":")[0] != args.base.split(":")[0]:
+                raise SystemExit("Compare runs of the same split.")
+            result = compare(base, run, args.numbers)
+            print(json.dumps(result, indent=2))
+            name = f"{key} vs {args.base}" + (f", number check {args.numbers}" if args.numbers else "")
+            save_results({"comparisons": {name: result}})
         else:
             if not key.startswith("dev:"):
                 raise SystemExit("Thresholds are tuned on dev runs only.")

@@ -9,6 +9,7 @@ import pytest
 
 from app.database.models import ClaimCheck, Prediction
 from app.services import claims
+from app.services.claims import config
 from app.services.claims.retrieve import Evidence
 from app.services.claims.verify import ClaimChecker, Thresholds
 from tests.claim_fakes import FakeNli, FakeRetriever
@@ -92,7 +93,7 @@ def test_verify_claims_returns_and_saves_the_result(client, db_session):
     assert body["summary"]["skipped"] == {"opinion": 1}
     assert body["versions"]["nli_model"] == "fake-nli"
     assert {k: body["versions"][k] for k in ("module", "search", "cleanup", "number_check")} == {
-        "module": "1.1", "search": "subject", "cleanup": True, "number_check": "decide"}
+        "module": "1.1", "search": "terms", "cleanup": True, "number_check": "show"}
     assert "prediction" not in body and "FAKE" not in str(body)
 
     row = db_session.get(ClaimCheck, body["id"])
@@ -142,7 +143,9 @@ def test_empty_list(client):
     }
 
 
-def test_a_number_check_contradicts_and_says_why(client):
+@pytest.mark.parametrize("mode, verdict", [("decide", "CONTRADICTED"), ("show", "NOT_ENOUGH_EVIDENCE")])
+def test_a_number_check_says_why_and_decides_only_when_set_to(client, monkeypatch, mode, verdict):
+    monkeypatch.setattr(config, "NUMBER_CHECK", mode)
     claim = "Mount Everest is 6,120 metres tall"
     passage = "Its elevation of 8,848.86 m was established in 2020 by Chinese and Nepali authorities."
     install(FakeRetriever({claim: [Evidence(
@@ -150,14 +153,16 @@ def test_a_number_check_contradicts_and_says_why(client):
     body = client.post("/verify-claims", json={
         "text": "Mount Everest is 6,120 metres tall, the survey office said on Monday."}).json()
     first = body["claims"][0]
-    assert (first["checked"], first["verdict"]) == (claim, "CONTRADICTED")
+    assert (first["checked"], first["verdict"]) == (claim, verdict)
     evidence = first["evidence"][0]
     assert evidence["contradiction"] == 0.05  # the NLI model alone would not have decided
-    assert (evidence["stance"], evidence["decisive"]) == ("CONTRADICTED", True)
+    decides = mode == "decide"
+    assert (evidence["stance"], evidence["decisive"]) == (("CONTRADICTED", True) if decides else (None, False))
     assert evidence["number_check"] == {
         "kind": "length", "property": "height", "claim": "6,120 metres", "passage": ["8,848.86 m"],
-        "decides": True,
+        "decides": decides,
     }
+    assert body["versions"]["number_check"] == mode
 
 
 def test_checks_saved_by_version_1_0_are_read_with_its_settings(client, db_session):

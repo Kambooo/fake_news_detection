@@ -119,6 +119,19 @@ def test_an_old_on_off_number_check_is_read_as_a_mode():
     assert ef.served_settings(run(True))[1] == "decide"
 
 
+def test_compare_gives_paired_differences():
+    base, deciding = run(), run("decide")  # the number check contradicts claim 2
+    result = ef.compare(base, deciding)
+    assert result["claims"] == 3
+    assert result["changed"] == {"better": 1, "worse": 0, "wrong to wrong": 0}
+    assert result["accuracy"]["difference"] == round(1 - 2 / 3, 4)
+    low, high = result["accuracy"]["ci"]
+    assert 0 <= low <= high <= 1
+    same = ef.compare(base, deciding, numbers="off")  # both replayed without it
+    assert same["changed"] == {"better": 0, "worse": 0, "wrong to wrong": 0}
+    assert same["macro_f1"] == {"difference": 0.0, "ci": [0.0, 0.0]}
+
+
 def test_tune_prefers_macro_f1_then_fewer_wrong_contradictions_then_the_defaults():
     grid = {"support": (0.5, 0.6), "contradict": (0.7,), "relevance": (0.4, 0.5)}
     best, rows = ef.tune(RECORDS, grid, Thresholds(0.5, 0.7, 0.5), numbers="decide")
@@ -137,19 +150,43 @@ def test_save_results_keeps_other_entries(tmp_path):
 
 
 def test_run_keys_name_the_settings(monkeypatch):
+    assert ef.run_key("test") == "test:1.1+search=terms,number_check=show"  # the served defaults
+    for name, value in ef.FIRST_BUILT.items():
+        monkeypatch.setattr(config, name.upper(), value)
     assert ef.run_key("dev") == "dev:1.1"
     monkeypatch.setattr(config, "NUMBER_CHECK", "show")
-    assert ef.run_key("test") == "test:1.1+number_check=show"
+    assert ef.run_key("dev") == "dev:1.1+number_check=show"
     for name, value in VERSION_1_0.items():
         monkeypatch.setattr(config, name.upper(), value)
     assert ef.run_key("dev") == "dev:1.0"
+
+
+def test_the_served_defaults_follow_the_rules_set_before_the_dev_results():
+    """config.py's defaults are the ones the FEVER dev results chose by the
+    rules fixed in advance."""
+    report = ef.load_results()
+    if "tuning" not in report:
+        pytest.skip("ml_models/fever_eval.json has no dev results")
+    search = report["comparisons"]["dev:1.1 vs dev:1.0, number check off"]["macro_f1"]["difference"]
+    assert config.SEARCH == ("subject" if search > 0.01 else "terms")
+    chosen = "dev:1.1" if config.SEARCH == "subject" else "dev:1.0"
+    fired = report["analysis"][chosen]["number_check"]
+    assert config.NUMBER_CHECK == (
+        "decide" if fired["fired"] >= 10 and fired["precision"] >= 0.8 else "show")
+    tuning = report["tuning"]
+    assert tuning["run"] == chosen
+    best = tuning["best"]
+    assert (config.T_SUPPORT, config.T_CONTRADICT, config.T_RELEVANCE) == (
+        best["support"], best["contradict"], best["relevance"])
+    assert config.NLI_DIR.name == "nli"  # the large model was not clearly better (plan)
 
 
 class Counting(NoCache):
     stored = 0
 
 
-def test_a_pipeline_record_keeps_what_the_offline_parts_need():
+def test_a_pipeline_record_keeps_what_the_offline_parts_need(monkeypatch):
+    monkeypatch.setattr(config, "NUMBER_CHECK", "decide")
     pages = {"Mount Everest": "Mount Everest is Earth's highest mountain. " + EVEREST}
     retriever = TracingRetriever(FakeEmbedder(), client=mock_client(wikipedia_handler(pages)),
                                  cache=NoCache(), factcheck_key="", wikipedia_interval=0)
