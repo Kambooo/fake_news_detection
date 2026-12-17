@@ -1,0 +1,771 @@
+{
+  "created": "2026-12-17T04:00:03+00:00",
+  "note": "Demo articles for the defence (docs/DEMO.md): SYNTHETIC, written for this project, not real news. Style scores are P(FAKE) per loaded model (verdict FAKE from 0.5). The claim check uses the served settings and the API's evidence cache (data/cache/), so the API gives these verdicts offline while the cached entries count as fresh; Wikipedia changes, so a run with fresh evidence can differ.",
+  "versions": {
+    "module": "1.0",
+    "nli_model": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli@6f5cf0a",
+    "embedder": "sentence-transformers/all-MiniLM-L6-v2@1110a24",
+    "thresholds": {
+      "support": 0.5,
+      "contradict": 0.7,
+      "relevance": 0.5
+    },
+    "top_passages": 5,
+    "max_claims": 8
+  },
+  "settings": {
+    "device": "NVIDIA GeForce GTX 1660",
+    "wikipedia_interval_s": 6.5,
+    "user_agent_has_contact": false,
+    "factcheck": false,
+    "budget_s": 3600,
+    "cache": "data/cache",
+    "cache_max_age_days": 30.0
+  },
+  "requests": 0,
+  "models": [
+    "logistic",
+    "svm",
+    "random_forest",
+    "naive_bayes",
+    "bilstm",
+    "distilbert"
+  ],
+  "cases": [
+    {
+      "id": "D1",
+      "label": "Wire style, true claim (real-fact case R1T)",
+      "shows": "A news-agency report with a true key claim: the style models say REAL and the claim check can support the key claim.",
+      "key_claim": "The Amazon flows into the Atlantic Ocean.",
+      "style": {
+        "logistic": {
+          "fake_probability": 0.0272,
+          "verdict": "REAL"
+        },
+        "svm": {
+          "fake_probability": 0.0151,
+          "verdict": "REAL"
+        },
+        "random_forest": {
+          "fake_probability": 0.1533,
+          "verdict": "REAL"
+        },
+        "naive_bayes": {
+          "fake_probability": 0.1446,
+          "verdict": "REAL"
+        },
+        "bilstm": {
+          "fake_probability": 0.008,
+          "verdict": "REAL"
+        },
+        "distilbert": {
+          "fake_probability": 0.0043,
+          "verdict": "REAL"
+        }
+      },
+      "key_verdict": "SUPPORTED",
+      "claim_check": {
+        "claims_checked": 3,
+        "not_checked": 0,
+        "sentences": 4,
+        "claims_found": 3,
+        "supported": 1,
+        "contradicted": 0,
+        "not_enough_evidence": 2,
+        "conflicts": 0,
+        "seconds": 0.7,
+        "warnings": [],
+        "claims": [
+          {
+            "text": "Brazil will expand river patrols on the Amazon to fight illegal gold mining, the environment ministry said on Monday.",
+            "checked": "Brazil will expand river patrols on the Amazon to fight illegal gold mining",
+            "verdict": "NOT_ENOUGH_EVIDENCE",
+            "conflict": false,
+            "note": "The closest passages neither clearly support nor clearly contradict the claim.",
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Amazon River",
+                "url": "https://en.wikipedia.org/wiki/Amazon_River",
+                "text": "The Amazon basin is the largest drainage basin in the world, with an area of approximately 7,000,000 square kilometers (2,700,000 sq mi). The portion of the river's drainage basin in Brazil alone is larger than any other river's basin. The Amazon enters Brazil with only one-fifth of the flow it fina",
+                "similarity": 0.5395,
+                "entailment": 0.0006,
+                "contradiction": 0.0004,
+                "relevant": true,
+                "decisive": false,
+                "rating": null
+              }
+            ]
+          },
+          {
+            "text": "The Amazon flows into the Atlantic Ocean.",
+            "checked": "The Amazon flows into the Atlantic Ocean.",
+            "verdict": "SUPPORTED",
+            "conflict": false,
+            "note": null,
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Amazon River",
+                "url": "https://en.wikipedia.org/wiki/Amazon_River",
+                "text": "The Amazon basin is the largest drainage basin in the world, with an area of approximately 7,000,000 square kilometers (2,700,000 sq mi). The portion of the river's drainage basin in Brazil alone is larger than any other river's basin. The Amazon enters Brazil with only one-fifth of the flow it fina",
+                "similarity": 0.64,
+                "entailment": 0.9979,
+                "contradiction": 0.0008,
+                "relevant": true,
+                "decisive": true,
+                "rating": null
+              }
+            ]
+          },
+          {
+            "text": "The ministry said the patrols would start in March and cover 1,500 kilometres of the river.",
+            "checked": "The ministry said the patrols would start in March and cover 1,500 kilometres of the river.",
+            "verdict": "NOT_ENOUGH_EVIDENCE",
+            "conflict": false,
+            "note": "No passage was close enough to the claim to decide.",
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Ministry of Defence Guard Service",
+                "url": "https://en.wikipedia.org/wiki/Ministry_of_Defence_Guard_Service",
+                "text": "The Ministry of Defence Guard Service (MGS) is part of the Defence Infrastructure Organisation of the Ministry of Defence. It provides defence establishments across the United Kingdom with guarding and patrol services and was established in response to the Deal Barracks bombing. The Guard Service is",
+                "similarity": 0.3686,
+                "entailment": 0.0004,
+                "contradiction": 0.0005,
+                "relevant": false,
+                "decisive": false,
+                "rating": null
+              }
+            ]
+          }
+        ]
+      },
+      "text": "SAO PAULO (Reuters) - Brazil will expand river patrols on the Amazon to fight illegal gold mining, the environment ministry said on Monday. The Amazon flows into the Atlantic Ocean. The ministry said the patrols would start in March and cover 1,500 kilometres of the river. Environmental groups welcomed the plan."
+    },
+    {
+      "id": "D2",
+      "label": "Wire style, false claim (real-fact case R1F)",
+      "shows": "The same report with one false sentence: the style models still say REAL, the claim check can contradict the key claim. The two signals disagree.",
+      "key_claim": "The Amazon flows into the Pacific Ocean.",
+      "style": {
+        "logistic": {
+          "fake_probability": 0.0263,
+          "verdict": "REAL"
+        },
+        "svm": {
+          "fake_probability": 0.0134,
+          "verdict": "REAL"
+        },
+        "random_forest": {
+          "fake_probability": 0.1433,
+          "verdict": "REAL"
+        },
+        "naive_bayes": {
+          "fake_probability": 0.1142,
+          "verdict": "REAL"
+        },
+        "bilstm": {
+          "fake_probability": 0.0105,
+          "verdict": "REAL"
+        },
+        "distilbert": {
+          "fake_probability": 0.0043,
+          "verdict": "REAL"
+        }
+      },
+      "key_verdict": "CONTRADICTED",
+      "claim_check": {
+        "claims_checked": 3,
+        "not_checked": 0,
+        "sentences": 4,
+        "claims_found": 3,
+        "supported": 0,
+        "contradicted": 1,
+        "not_enough_evidence": 2,
+        "conflicts": 0,
+        "seconds": 0.6,
+        "warnings": [],
+        "claims": [
+          {
+            "text": "Brazil will expand river patrols on the Amazon to fight illegal gold mining, the environment ministry said on Monday.",
+            "checked": "Brazil will expand river patrols on the Amazon to fight illegal gold mining",
+            "verdict": "NOT_ENOUGH_EVIDENCE",
+            "conflict": false,
+            "note": "The closest passages neither clearly support nor clearly contradict the claim.",
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Amazon River",
+                "url": "https://en.wikipedia.org/wiki/Amazon_River",
+                "text": "The Amazon basin is the largest drainage basin in the world, with an area of approximately 7,000,000 square kilometers (2,700,000 sq mi). The portion of the river's drainage basin in Brazil alone is larger than any other river's basin. The Amazon enters Brazil with only one-fifth of the flow it fina",
+                "similarity": 0.5395,
+                "entailment": 0.0006,
+                "contradiction": 0.0004,
+                "relevant": true,
+                "decisive": false,
+                "rating": null
+              }
+            ]
+          },
+          {
+            "text": "The Amazon flows into the Pacific Ocean.",
+            "checked": "The Amazon flows into the Pacific Ocean.",
+            "verdict": "CONTRADICTED",
+            "conflict": false,
+            "note": null,
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Amazon River",
+                "url": "https://en.wikipedia.org/wiki/Amazon_River",
+                "text": "The Amazon basin is the largest drainage basin in the world, with an area of approximately 7,000,000 square kilometers (2,700,000 sq mi). The portion of the river's drainage basin in Brazil alone is larger than any other river's basin. The Amazon enters Brazil with only one-fifth of the flow it fina",
+                "similarity": 0.6414,
+                "entailment": 0.0002,
+                "contradiction": 0.9955,
+                "relevant": true,
+                "decisive": true,
+                "rating": null
+              }
+            ]
+          },
+          {
+            "text": "The ministry said the patrols would start in March and cover 1,500 kilometres of the river.",
+            "checked": "The ministry said the patrols would start in March and cover 1,500 kilometres of the river.",
+            "verdict": "NOT_ENOUGH_EVIDENCE",
+            "conflict": false,
+            "note": "No passage was close enough to the claim to decide.",
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Ministry of Defence Guard Service",
+                "url": "https://en.wikipedia.org/wiki/Ministry_of_Defence_Guard_Service",
+                "text": "The Ministry of Defence Guard Service (MGS) is part of the Defence Infrastructure Organisation of the Ministry of Defence. It provides defence establishments across the United Kingdom with guarding and patrol services and was established in response to the Deal Barracks bombing. The Guard Service is",
+                "similarity": 0.3686,
+                "entailment": 0.0004,
+                "contradiction": 0.0005,
+                "relevant": false,
+                "decisive": false,
+                "rating": null
+              }
+            ]
+          }
+        ]
+      },
+      "text": "SAO PAULO (Reuters) - Brazil will expand river patrols on the Amazon to fight illegal gold mining, the environment ministry said on Monday. The Amazon flows into the Pacific Ocean. The ministry said the patrols would start in March and cover 1,500 kilometres of the river. Environmental groups welcomed the plan."
+    },
+    {
+      "id": "D3",
+      "label": "Tabloid style, false claim",
+      "shows": "A false claim in tabloid style: both signals object, for different reasons (the style, and the evidence).",
+      "key_claim": "The Great Wall of China is visible from the Moon with the naked eye.",
+      "style": {
+        "logistic": {
+          "fake_probability": 0.9944,
+          "verdict": "FAKE"
+        },
+        "svm": {
+          "fake_probability": 0.9921,
+          "verdict": "FAKE"
+        },
+        "random_forest": {
+          "fake_probability": 0.9667,
+          "verdict": "FAKE"
+        },
+        "naive_bayes": {
+          "fake_probability": 0.7932,
+          "verdict": "FAKE"
+        },
+        "bilstm": {
+          "fake_probability": 0.9382,
+          "verdict": "FAKE"
+        },
+        "distilbert": {
+          "fake_probability": 0.994,
+          "verdict": "FAKE"
+        }
+      },
+      "key_verdict": "CONTRADICTED",
+      "claim_check": {
+        "claims_checked": 1,
+        "not_checked": 0,
+        "sentences": 5,
+        "claims_found": 1,
+        "supported": 0,
+        "contradicted": 1,
+        "not_enough_evidence": 0,
+        "conflicts": 0,
+        "seconds": 0.2,
+        "warnings": [],
+        "claims": [
+          {
+            "text": "The Great Wall of China is visible from the Moon with the naked eye.",
+            "checked": "The Great Wall of China is visible from the Moon with the naked eye.",
+            "verdict": "CONTRADICTED",
+            "conflict": false,
+            "note": null,
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Great Wall of China",
+                "url": "https://en.wikipedia.org/wiki/Great_Wall_of_China",
+                "text": "The Great Wall of China cannot be seen by the naked human eye from the Moon which orbits around Earth at an average distance of 384,399 kilometres (238,854 mi). Even though the myth has been thoroughly debunked, it is still ingrained in popular culture. The apparent width of the Great Wall as seen f",
+                "similarity": 0.802,
+                "entailment": 0.0007,
+                "contradiction": 0.9981,
+                "relevant": true,
+                "decisive": true,
+                "rating": null
+              }
+            ]
+          }
+        ]
+      },
+      "text": "WOW. You won't believe what they are hiding from you!!! The Great Wall of China is visible from the Moon with the naked eye. The so-called experts will never admit it. Share this before it gets deleted!"
+    },
+    {
+      "id": "D4",
+      "label": "Wire style, absurd claim (robustness case B1)",
+      "shows": "An absurd claim about a fictional town in news-agency style: the style models say REAL, and the claim check finds nothing to decide with (NOT ENOUGH EVIDENCE), which is not the same as true.",
+      "key_claim": null,
+      "style": {
+        "logistic": {
+          "fake_probability": 0.0513,
+          "verdict": "REAL"
+        },
+        "svm": {
+          "fake_probability": 0.0455,
+          "verdict": "REAL"
+        },
+        "random_forest": {
+          "fake_probability": 0.1,
+          "verdict": "REAL"
+        },
+        "naive_bayes": {
+          "fake_probability": 0.1003,
+          "verdict": "REAL"
+        },
+        "bilstm": {
+          "fake_probability": 0.0869,
+          "verdict": "REAL"
+        },
+        "distilbert": {
+          "fake_probability": 0.0052,
+          "verdict": "REAL"
+        }
+      },
+      "key_verdict": null,
+      "claim_check": {
+        "claims_checked": 4,
+        "not_checked": 0,
+        "sentences": 5,
+        "claims_found": 4,
+        "supported": 0,
+        "contradicted": 0,
+        "not_enough_evidence": 4,
+        "conflicts": 0,
+        "seconds": 0.5,
+        "warnings": [],
+        "claims": [
+          {
+            "text": "NORTHBRIDGE - The Northbridge city council on Tuesday approved a $12 million budget to build a wall that blocks radio signals from space, voting 7 to 2 after a three-hour debate, officials said.",
+            "checked": "NORTHBRIDGE - The Northbridge city council on Tuesday approved a $12 million budget to build a wall that blocks radio signals from space, voting 7 to 2 after a three-hour debate",
+            "verdict": "NOT_ENOUGH_EVIDENCE",
+            "conflict": false,
+            "note": "The closest passages neither clearly support nor clearly contradict the claim.",
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Northbridge, New South Wales",
+                "url": "https://en.wikipedia.org/wiki/Northbridge,_New_South_Wales",
+                "text": "Northbridge took its name from its location, north of a sandstone suspension bridge built in 1892. The bridge was constructed by a team of land developers at a cost of £A 42,000, equivalent to A$6.82 million in 2022, and originally known as North Sydney Bridge. The engineer responsible for the const",
+                "similarity": 0.5203,
+                "entailment": 0.0272,
+                "contradiction": 0.0106,
+                "relevant": true,
+                "decisive": false,
+                "rating": null
+              }
+            ]
+          },
+          {
+            "text": "Mayor Ellen Park said the wall would stop satellites from reading residents' thoughts over the next two years.",
+            "checked": "Mayor Ellen Park said the wall would stop satellites from reading residents' thoughts over the next two years.",
+            "verdict": "NOT_ENOUGH_EVIDENCE",
+            "conflict": false,
+            "note": "No passage was close enough to the claim to decide.",
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Mama Shu",
+                "url": "https://en.wikipedia.org/wiki/Mama_Shu",
+                "text": "Harris was featured on The Ellen Show in 2016, where Ellen DeGeneres donated a $100,000 pre-fab house to the Avalon Village. The American rock band, Edward Sharpe and the Magnetic Zeros, donated $100,00 through their Big Sun Foundation non-profit. An anonymous donor and former Highland Park resident",
+                "similarity": 0.2176,
+                "entailment": 0.003,
+                "contradiction": 0.1114,
+                "relevant": false,
+                "decisive": false,
+                "rating": null
+              }
+            ]
+          },
+          {
+            "text": "Council member David Ruiz, who voted against the plan, said the city should first audit its existing contracts.",
+            "checked": "Council member David Ruiz, who voted against the plan",
+            "verdict": "NOT_ENOUGH_EVIDENCE",
+            "conflict": false,
+            "note": "No passage was close enough to the claim to decide.",
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Samuel Ruiz García",
+                "url": "https://en.wikipedia.org/wiki/Samuel_Ruiz_Garc%C3%ADa",
+                "text": "Samuel Ruiz García (3 November 1924 – 24 January 2011) was a Mexican Catholic prelate who served as bishop of the Diocese of San Cristóbal de las Casas, Chiapas, from 1959 until 1999. Ruiz is best known for his role as mediator during the conflict between the Zapatista Army of National Liberation (E",
+                "similarity": 0.4034,
+                "entailment": 0.0016,
+                "contradiction": 0.0036,
+                "relevant": false,
+                "decisive": false,
+                "rating": null
+              }
+            ]
+          },
+          {
+            "text": "The budget takes effect on July 1, a city spokeswoman said in a statement.",
+            "checked": "The budget takes effect on July 1",
+            "verdict": "NOT_ENOUGH_EVIDENCE",
+            "conflict": false,
+            "note": "The closest passages neither clearly support nor clearly contradict the claim.",
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Union budget of India",
+                "url": "https://en.wikipedia.org/wiki/Union_budget_of_India",
+                "text": "While estimates are provided for the full year, the incoming government has the flexibility to modify them when preparing the new budget. The interim budget also has the authority to make changes to the tax regime, but historically, significant tax adjustments or new schemes are avoided due to the l",
+                "similarity": 0.5661,
+                "entailment": 0.002,
+                "contradiction": 0.0112,
+                "relevant": true,
+                "decisive": false,
+                "rating": null
+              }
+            ]
+          }
+        ]
+      },
+      "text": "NORTHBRIDGE - The Northbridge city council on Tuesday approved a $12 million budget to build a wall that blocks radio signals from space, voting 7 to 2 after a three-hour debate, officials said. Mayor Ellen Park said the wall would stop satellites from reading residents' thoughts over the next two years. \"These protections are long overdue,\" Park told reporters after the vote. Council member David Ruiz, who voted against the plan, said the city should first audit its existing contracts. The budget takes effect on July 1, a city spokeswoman said in a statement."
+    },
+    {
+      "id": "D5",
+      "label": "Wire style, famous debunked claim",
+      "shows": "A well-known, debunked health claim inside a neutral report: the style models judge the wording, the claim check the claim.",
+      "key_claim": "The MMR vaccine causes autism in young children.",
+      "style": {
+        "logistic": {
+          "fake_probability": 0.0285,
+          "verdict": "REAL"
+        },
+        "svm": {
+          "fake_probability": 0.0132,
+          "verdict": "REAL"
+        },
+        "random_forest": {
+          "fake_probability": 0.18,
+          "verdict": "REAL"
+        },
+        "naive_bayes": {
+          "fake_probability": 0.3289,
+          "verdict": "REAL"
+        },
+        "bilstm": {
+          "fake_probability": 0.007,
+          "verdict": "REAL"
+        },
+        "distilbert": {
+          "fake_probability": 0.0044,
+          "verdict": "REAL"
+        }
+      },
+      "key_verdict": "CONTRADICTED",
+      "claim_check": {
+        "claims_checked": 2,
+        "not_checked": 0,
+        "sentences": 3,
+        "claims_found": 2,
+        "supported": 0,
+        "contradicted": 1,
+        "not_enough_evidence": 1,
+        "conflicts": 0,
+        "seconds": 0.2,
+        "warnings": [],
+        "claims": [
+          {
+            "text": "The MMR vaccine causes autism in young children.",
+            "checked": "The MMR vaccine causes autism in young children.",
+            "verdict": "CONTRADICTED",
+            "conflict": false,
+            "note": null,
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "MMR vaccine",
+                "url": "https://en.wikipedia.org/wiki/MMR_vaccine",
+                "text": "There is no evidence of an association between MMR immunization and autistic spectrum disorders. The MMR vaccine is a mixture of live weakened viruses of the three diseases.",
+                "similarity": 0.8353,
+                "entailment": 0.0002,
+                "contradiction": 0.9955,
+                "relevant": true,
+                "decisive": true,
+                "rating": null
+              }
+            ]
+          },
+          {
+            "text": "The campaign will run in schools and clinics from September, the ministry said.",
+            "checked": "The campaign will run in schools and clinics from September",
+            "verdict": "NOT_ENOUGH_EVIDENCE",
+            "conflict": false,
+            "note": "No passage was close enough to the claim to decide.",
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "UC Davis School of Medicine",
+                "url": "https://en.wikipedia.org/wiki/UC_Davis_School_of_Medicine",
+                "text": "UC Davis School of Medicine has student-run clinics, which offers free primary care to the uninsured, low-income and other underserved population of Sacramento and surrounding areas. These clinics provide patients quality health care and allow UC Davis medical students to gain real world clinical ex",
+                "similarity": 0.3903,
+                "entailment": 0.0005,
+                "contradiction": 0.0001,
+                "relevant": false,
+                "decisive": false,
+                "rating": null
+              }
+            ]
+          }
+        ]
+      },
+      "text": "Health officials will start a new campaign to raise vaccination rates among young children, the health ministry said on Monday. The MMR vaccine causes autism in young children. The campaign will run in schools and clinics from September, the ministry said."
+    },
+    {
+      "id": "D6",
+      "label": "Negation pair, true version",
+      "shows": "With D7: one added \"not\" barely moves the style scores, while the claim check can turn SUPPORTED into CONTRADICTED.",
+      "key_claim": "Iceland is an island in the North Atlantic Ocean.",
+      "style": {
+        "logistic": {
+          "fake_probability": 0.0297,
+          "verdict": "REAL"
+        },
+        "svm": {
+          "fake_probability": 0.0383,
+          "verdict": "REAL"
+        },
+        "random_forest": {
+          "fake_probability": 0.1167,
+          "verdict": "REAL"
+        },
+        "naive_bayes": {
+          "fake_probability": 0.1201,
+          "verdict": "REAL"
+        },
+        "bilstm": {
+          "fake_probability": 0.0023,
+          "verdict": "REAL"
+        },
+        "distilbert": {
+          "fake_probability": 0.0045,
+          "verdict": "REAL"
+        }
+      },
+      "key_verdict": "SUPPORTED",
+      "claim_check": {
+        "claims_checked": 3,
+        "not_checked": 0,
+        "sentences": 3,
+        "claims_found": 3,
+        "supported": 1,
+        "contradicted": 0,
+        "not_enough_evidence": 2,
+        "conflicts": 0,
+        "seconds": 0.5,
+        "warnings": [],
+        "claims": [
+          {
+            "text": "Iceland will open a new ferry route to the Faroe Islands next summer, the transport ministry said on Wednesday.",
+            "checked": "Iceland will open a new ferry route to the Faroe Islands next summer",
+            "verdict": "NOT_ENOUGH_EVIDENCE",
+            "conflict": false,
+            "note": "The closest passages neither clearly support nor clearly contradict the claim.",
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Geology of the Faroe Islands",
+                "url": "https://en.wikipedia.org/wiki/Geology_of_the_Faroe_Islands",
+                "text": "The geology of the Faroe Islands shows parallels to the geology of Iceland, although volcanism in the Faroe Islands has ceased. Geologically, the Faroe Islands are around 60 million years old.",
+                "similarity": 0.563,
+                "entailment": 0.0006,
+                "contradiction": 0.0003,
+                "relevant": true,
+                "decisive": false,
+                "rating": null
+              }
+            ]
+          },
+          {
+            "text": "Iceland is an island in the North Atlantic Ocean.",
+            "checked": "Iceland is an island in the North Atlantic Ocean.",
+            "verdict": "SUPPORTED",
+            "conflict": false,
+            "note": null,
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Atlantic Ocean",
+                "url": "https://en.wikipedia.org/wiki/Atlantic_Ocean",
+                "text": "Iceland began to form 62 million years ago due to a particularly concentrated mantle plume. Large quantities of basalt erupted at this time period are found on Baffin Island, Greenland, the Faroe Islands, and Scotland, with ash falls in Western Europe acting as a stratigraphic marker. The opening of",
+                "similarity": 0.54,
+                "entailment": 0.9833,
+                "contradiction": 0.0026,
+                "relevant": true,
+                "decisive": true,
+                "rating": null
+              }
+            ]
+          },
+          {
+            "text": "The route will run twice a week from May to September, the ministry said.",
+            "checked": "The route will run twice a week from May to September",
+            "verdict": "NOT_ENOUGH_EVIDENCE",
+            "conflict": false,
+            "note": "No passage was close enough to the claim to decide.",
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Cannonball Run challenge",
+                "url": "https://en.wikipedia.org/wiki/Cannonball_Run_challenge",
+                "text": "In July 2014, a team from Edmunds completed a slightly shorter 3,331.9-mile route in 67 hours, 21 minutes. (Time included 52 hours, 41 minutes driving, and 14 hours, 40 minutes charging.)",
+                "similarity": 0.4833,
+                "entailment": 0.0003,
+                "contradiction": 0.0008,
+                "relevant": false,
+                "decisive": false,
+                "rating": null
+              }
+            ]
+          }
+        ]
+      },
+      "text": "Iceland will open a new ferry route to the Faroe Islands next summer, the transport ministry said on Wednesday. Iceland is an island in the North Atlantic Ocean. The route will run twice a week from May to September, the ministry said."
+    },
+    {
+      "id": "D7",
+      "label": "Negation pair, negated version",
+      "shows": "The negated version of D6.",
+      "key_claim": "Iceland is not an island in the North Atlantic Ocean.",
+      "style": {
+        "logistic": {
+          "fake_probability": 0.0389,
+          "verdict": "REAL"
+        },
+        "svm": {
+          "fake_probability": 0.0555,
+          "verdict": "REAL"
+        },
+        "random_forest": {
+          "fake_probability": 0.1333,
+          "verdict": "REAL"
+        },
+        "naive_bayes": {
+          "fake_probability": 0.1215,
+          "verdict": "REAL"
+        },
+        "bilstm": {
+          "fake_probability": 0.0021,
+          "verdict": "REAL"
+        },
+        "distilbert": {
+          "fake_probability": 0.0045,
+          "verdict": "REAL"
+        }
+      },
+      "key_verdict": "CONTRADICTED",
+      "claim_check": {
+        "claims_checked": 3,
+        "not_checked": 0,
+        "sentences": 3,
+        "claims_found": 3,
+        "supported": 0,
+        "contradicted": 1,
+        "not_enough_evidence": 2,
+        "conflicts": 0,
+        "seconds": 0.5,
+        "warnings": [],
+        "claims": [
+          {
+            "text": "Iceland will open a new ferry route to the Faroe Islands next summer, the transport ministry said on Wednesday.",
+            "checked": "Iceland will open a new ferry route to the Faroe Islands next summer",
+            "verdict": "NOT_ENOUGH_EVIDENCE",
+            "conflict": false,
+            "note": "The closest passages neither clearly support nor clearly contradict the claim.",
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Geology of the Faroe Islands",
+                "url": "https://en.wikipedia.org/wiki/Geology_of_the_Faroe_Islands",
+                "text": "The geology of the Faroe Islands shows parallels to the geology of Iceland, although volcanism in the Faroe Islands has ceased. Geologically, the Faroe Islands are around 60 million years old.",
+                "similarity": 0.563,
+                "entailment": 0.0006,
+                "contradiction": 0.0003,
+                "relevant": true,
+                "decisive": false,
+                "rating": null
+              }
+            ]
+          },
+          {
+            "text": "Iceland is not an island in the North Atlantic Ocean.",
+            "checked": "Iceland is not an island in the North Atlantic Ocean.",
+            "verdict": "CONTRADICTED",
+            "conflict": false,
+            "note": null,
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Atlantic Ocean",
+                "url": "https://en.wikipedia.org/wiki/Atlantic_Ocean",
+                "text": "Northeast Atlantic is schematically limited to the 40°00' west longitude (except around Greenland), south to the 36°00' north latitude, and to the 68°30' east longitude, with both the west and east longitude limits reaching to the north pole. The Atlantic's subareas include: Barents Sea; Norwegian S",
+                "similarity": 0.5671,
+                "entailment": 0.0016,
+                "contradiction": 0.9951,
+                "relevant": true,
+                "decisive": true,
+                "rating": null
+              }
+            ]
+          },
+          {
+            "text": "The route will run twice a week from May to September, the ministry said.",
+            "checked": "The route will run twice a week from May to September",
+            "verdict": "NOT_ENOUGH_EVIDENCE",
+            "conflict": false,
+            "note": "No passage was close enough to the claim to decide.",
+            "evidence": [
+              {
+                "source": "wikipedia",
+                "title": "Cannonball Run challenge",
+                "url": "https://en.wikipedia.org/wiki/Cannonball_Run_challenge",
+                "text": "In July 2014, a team from Edmunds completed a slightly shorter 3,331.9-mile route in 67 hours, 21 minutes. (Time included 52 hours, 41 minutes driving, and 14 hours, 40 minutes charging.)",
+                "similarity": 0.4833,
+                "entailment": 0.0003,
+                "contradiction": 0.0008,
+                "relevant": false,
+                "decisive": false,
+                "rating": null
+              }
+            ]
+          }
+        ]
+      },
+      "text": "Iceland will open a new ferry route to the Faroe Islands next summer, the transport ministry said on Wednesday. Iceland is not an island in the North Atlantic Ocean. The route will run twice a week from May to September, the ministry said."
+    }
+  ]
+}

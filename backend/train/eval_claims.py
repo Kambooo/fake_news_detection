@@ -478,14 +478,14 @@ class CountingCache(DiskCache):
         super().set(key, value)
 
 
-def make_checker(budget_s):
+def make_checker(budget_s, cache_dir=CACHE_DIR, cache_max_age_days=CACHE_MAX_AGE_DAYS):
     import torch
 
     from app.services.claims.nli import Embedder, NliModel
     from app.services.claims.retrieve import Retriever
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    cache = CountingCache(CACHE_DIR, CACHE_MAX_AGE_DAYS)
+    cache = CountingCache(cache_dir, cache_max_age_days)
     retriever = Retriever(Embedder.load(device=device), cache=cache)
     checker = ClaimChecker(NliModel.load(config.NLI_DIR, device=device), retriever, budget_s=budget_s)
     settings = {
@@ -494,8 +494,8 @@ def make_checker(budget_s):
         "user_agent_has_contact": config.USER_AGENT_HAS_CONTACT,
         "factcheck": retriever.factcheck is not None,
         "budget_s": budget_s,
-        "cache": "data/cache/eval",
-        "cache_max_age_days": CACHE_MAX_AGE_DAYS,
+        "cache": Path(cache_dir).relative_to(config.BASE_DIR).as_posix(),
+        "cache_max_age_days": cache_max_age_days,
     }
     return checker, cache, settings
 
