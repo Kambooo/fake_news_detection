@@ -15,4 +15,5 @@ ml_models/bilstm/
 # claim-check models: the image has no PyTorch either
 ml_models/nli/
 ml_models/nli_xsmall/
+ml_models/nli_large/
 ml_models/embedder/

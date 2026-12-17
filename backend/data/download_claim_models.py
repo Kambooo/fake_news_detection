@@ -4,12 +4,15 @@ Run from backend/ (needs requirements-dl.txt):
 
     python -m data.download_claim_models            # NLI model + embedder + punkt_tab
     python -m data.download_claim_models --xsmall   # also the small NLI model (Phase 4)
+    python -m data.download_claim_models --large    # also the large NLI model (870 MB)
 
 - ml_models/nli/: MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli (MIT, 369 MB;
   trained on MultiNLI, FEVER-NLI and ANLI)
 - ml_models/embedder/: sentence-transformers/all-MiniLM-L6-v2 (Apache 2.0, 91 MB)
 - ml_models/nli_xsmall/ (--xsmall): cross-encoder/nli-deberta-v3-xsmall
   (Apache 2.0, 283 MB; trained on SNLI and MultiNLI only, so it never saw FEVER)
+- ml_models/nli_large/ (--large): MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli
+  (MIT, 870 MB; trained on MultiNLI, FEVER-NLI, ANLI, LingNLI and WANLI)
 - NLTK's punkt_tab sentence data (a few MB)
 
 The folders are git- and docker-ignored, like ml_models/distilbert/. Only the
@@ -43,6 +46,12 @@ MODELS = {
         "revision": "a150876415327c80daeff35ca6f68f5ed8cf5c24",
         "license": "Apache-2.0",
         "trained_on": "SNLI, MultiNLI",
+    },
+    "nli_large": {
+        "repo": "MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli",
+        "revision": "b3546ea6b0346eb6f8d5d68b13c7dc6d0376b3d7",
+        "license": "MIT",
+        "trained_on": "MultiNLI, FEVER-NLI, ANLI, LingNLI, WANLI",
     },
 }
 FILES = [
@@ -80,6 +89,7 @@ def download(folder, spec):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--xsmall", action="store_true", help="also the small NLI model")
+    parser.add_argument("--large", action="store_true", help="also the large NLI model (870 MB)")
     args = parser.parse_args()
     try:
         import huggingface_hub  # noqa: F401  (comes with transformers)
@@ -89,7 +99,8 @@ def main():
     import nltk
 
     nltk.download("punkt_tab", quiet=True)
-    for folder in ("nli", "embedder") + (("nli_xsmall",) if args.xsmall else ()):
+    extra = (("nli_xsmall",) if args.xsmall else ()) + (("nli_large",) if args.large else ())
+    for folder in ("nli", "embedder") + extra:
         download(folder, MODELS[folder])
     print("Done. Restart the API to load the claim check.")
 
