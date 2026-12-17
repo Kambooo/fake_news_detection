@@ -10,7 +10,9 @@ DISPLAY_NAME = "Logistic Regression"
 
 
 def build_classifier():
-    return LogisticRegression(max_iter=1000, random_state=RANDOM_STATE)
+    # alpha = 1 / C = 0.125 (C = 8): the lowest validation Brier score in
+    # train/tune.py (ml_models/tuning.json); the untuned default was alpha = 1.
+    return LogisticRegression(alpha=0.125, max_iter=1000, random_state=RANDOM_STATE)
 
 
 def main(data=None):

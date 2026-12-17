@@ -18,7 +18,11 @@ DISPLAY_NAME = "Naive Bayes (calibrated)"
 
 
 def build_classifier():
-    return CalibratedClassifierCV(ComplementNB(alpha=1.0), method="sigmoid", cv=5)
+    # alpha = 0.01: the lowest validation Brier score in train/tune.py
+    # (ml_models/tuning.json); the untuned default was 1.0. It is the smallest
+    # value in the grid, and the gains were shrinking towards it (Brier 0.0970
+    # at 1, 0.0909 at 0.03, 0.0901 at 0.01).
+    return CalibratedClassifierCV(ComplementNB(alpha=0.01), method="sigmoid", cv=5)
 
 
 def main(data=None):

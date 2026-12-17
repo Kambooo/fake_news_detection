@@ -15,6 +15,8 @@ DISPLAY_NAME = "Linear SVM (calibrated)"
 
 
 def build_classifier():
+    # C = 1 had the lowest validation Brier score in train/tune.py
+    # (ml_models/tuning.json), so the untuned setting stays.
     return CalibratedClassifierCV(
         LinearSVC(C=1.0, random_state=RANDOM_STATE),
         method="sigmoid",
