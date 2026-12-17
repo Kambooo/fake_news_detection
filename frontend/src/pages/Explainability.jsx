@@ -26,7 +26,7 @@ const METHOD_TEXT = {
   naive_bayes:
     "For Naive Bayes the weight of a term is the difference between how strongly it is associated with FAKE and with REAL articles in training (log weights, averaged over 5 calibration models).",
   random_forest:
-    "The Random Forest has no per-term direction. Importance measures how much a term helped the 200 trees split the training articles, towards either label.",
+    "The Random Forest has no per-term direction. Importance measures how much a term helped the 300 trees split the training articles, towards either label.",
 };
 
 function ArticleExplainer() {

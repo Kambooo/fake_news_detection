@@ -140,7 +140,7 @@ function Compare() {
                 differently. Logistic Regression and the linear SVM add up a weight per word; the
                 SVM is trained to maximise the margin between the classes rather than the
                 likelihood. Naive Bayes also adds up per-word weights, but assumes words are
-                independent of each other. The Random Forest votes over 200 decision trees, each
+                independent of each other. The Random Forest votes over 300 decision trees, each
                 built from word thresholds, so it can react to combinations of words the linear
                 models cannot.
               </p>

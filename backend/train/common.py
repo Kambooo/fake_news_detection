@@ -263,8 +263,9 @@ def train_and_save(key, filename, display_name, classifier, data=None):
 
     MODELS_DIR.mkdir(exist_ok=True)
     out_path = MODELS_DIR / f"{filename}.pkl"
-    # lzma keeps random_forest.pkl at ~28 MB, under GitHub's 50 MB warning
-    # (zlib level 3 gave 53 MB); joblib.load detects the format itself
+    # lzma keeps random_forest.pkl (300 trees) at ~43 MB, under GitHub's 50 MB
+    # warning (zlib level 3 gave 53 MB for 200 trees); joblib.load detects the
+    # format itself
     joblib.dump(pipeline, out_path, compress=("lzma", 6))
     print(f"Saved {out_path}")
 
