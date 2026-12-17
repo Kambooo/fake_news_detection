@@ -1,4 +1,4 @@
-import { describeSkipped, formatDuration, safeUrl } from "../claims";
+import { describeNumberCheck, describeSkipped, formatDuration, safeUrl } from "../claims";
 import { formatProbability } from "../format";
 import ClaimText from "./ClaimText";
 import ClaimVerdict from "./ClaimVerdict";
@@ -76,6 +76,14 @@ function EvidenceItem({ item }) {
         {!item.relevant && <span className="text-xs muted">Too far from the claim to decide</span>}
       </p>
       <blockquote className="mt-2 border-l-2 border-line pl-3 leading-relaxed">{item.text}</blockquote>
+      {item.number_check && (
+        <p className="mt-2">
+          {describeNumberCheck(item.number_check)}
+          {item.number_check.decides
+            ? " This counts as a contradiction."
+            : item.relevant && " Shown only: on this server the number check does not decide."}
+        </p>
+      )}
       <p className="mt-2 text-xs tabular-nums muted">
         P(supports the claim) {formatProbability(item.entailment)} · P(contradicts it){" "}
         {formatProbability(item.contradiction)} · similarity {item.similarity.toFixed(2)}
@@ -208,8 +216,11 @@ export function ClaimCheckResult({ result, text }) {
         <div className="mt-2 space-y-2 leading-relaxed muted">
           <p>
             Sentences with a name, a number or a date are claims; for &ldquo;X said that Y&rdquo;
-            only Y is checked. For each claim, Wikipedia is searched and the passages most
-            similar to it are compared with the claim by a natural language inference model.
+            only Y is checked. For each claim, Wikipedia is searched for its names
+            {versions.search === "subject" &&
+              " (when the claim opens with a name and no page with that title is found, for that name alone)"}
+            , and the passages most similar to it are compared with the claim by a natural
+            language inference model.
           </p>
           <p>
             Only passages with a similarity of at least {versions.thresholds.relevance} can decide.
@@ -218,6 +229,15 @@ export function ClaimCheckResult({ result, text }) {
             both happen, the evidence conflicts and there is not enough evidence. A fact-check
             decides only when its rating is clearly true or false and the claims match.
           </p>
+          {versions.number_check && versions.number_check !== "off" && (
+            <p>
+              A number check compares lengths, temperatures and the years of events in the claim
+              with the passages about its subject.{" "}
+              {versions.number_check === "decide"
+                ? "A relevant passage that gives another value of the same quantity counts as a contradiction, whatever the NLI model says."
+                : "It shows where a passage gives another value, and decides nothing."}
+            </p>
+          )}
           <p>
             NLI model {versions.nli_model}; passage ranking {versions.embedder}.
           </p>

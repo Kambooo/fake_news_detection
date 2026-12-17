@@ -260,6 +260,7 @@ function evidence(title, text, scores, flags = {}) {
     rating: null,
     publisher: null,
     claim_implies_reviewed: null,
+    number_check: null,
     ...flags,
   };
 }
@@ -330,12 +331,15 @@ export const CLAIM_CHECK = {
   warnings: [],
   processing_ms: 8319.5,
   versions: {
-    module: "1.0",
+    module: "1.1",
     nli_model: "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli@6f5cf0a",
     embedder: "sentence-transformers/all-MiniLM-L6-v2@1110a24",
     thresholds: { support: 0.5, contradict: 0.7, relevance: 0.5 },
     top_passages: 5,
     max_claims: 8,
+    search: "subject",
+    cleanup: true,
+    number_check: "decide",
   },
 };
 

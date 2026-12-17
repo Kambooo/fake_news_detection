@@ -77,6 +77,29 @@ describe("ClaimCheckResult", () => {
     expect(screen.getByText("0 claims checked")).toBeInTheDocument();
   });
 
+  it("says what the number check found, and whether it decided", () => {
+    const passage = CLAIM_CHECK.claims[1].evidence[0];
+    const check = { kind: "length", property: "height", claim: "6,120 metres", passage: ["8,848.86 m"], decides: true };
+    const counted = { ...passage, stance: "CONTRADICTED", decisive: true, number_check: check };
+    const shown = { ...passage, decisive: false, number_check: { ...check, decides: false } };
+    render(<ClaimCheckResult result={withClaim({ verdict: "CONTRADICTED", note: null, evidence: [counted, shown] })} />);
+    expect(
+      screen.getByText(
+        "Number check (height): the claim says 6,120 metres; this passage says 8,848.86 m. This counts as a contradiction.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Shown only: on this server the number check does not decide\./)).toBeInTheDocument();
+    expect(screen.getByText(/counts as a contradiction, whatever the NLI model says/)).toBeInTheDocument();
+    expect(screen.getByText(/for that name alone/)).toBeInTheDocument();
+  });
+
+  it("explains only what a saved version 1.0 check did", () => {
+    const { search, cleanup, number_check, ...older } = CLAIM_CHECK.versions; // eslint-disable-line no-unused-vars
+    render(<ClaimCheckResult result={{ ...CLAIM_CHECK, versions: { ...older, module: "1.0" } }} />);
+    expect(screen.queryByText(/number check/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/for that name alone/)).not.toBeInTheDocument();
+  });
+
   it("says when only some of the claims were checked", () => {
     render(<ClaimCheckResult result={{ ...CLAIM_CHECK, summary: { ...CLAIM_CHECK.summary, claims_found: 11 } }} />);
     expect(screen.getByText(/at most 8 are checked: those with the most names, numbers and dates/)).toBeInTheDocument();

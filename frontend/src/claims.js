@@ -60,3 +60,11 @@ export function formatDuration(seconds) {
   const s = Math.round(seconds);
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
 }
+
+/** The number check of one passage, in words:
+ * "Number check (height): the claim says 6,120 metres; this passage says 8,848.86 m." */
+export function describeNumberCheck(check) {
+  const [name, property] =
+    check.kind === "year" ? ["Date check", `\u201c${check.property}\u201d`] : ["Number check", check.property];
+  return `${name} (${property}): the claim says ${check.claim}; this passage says ${check.passage.join(", ")}.`;
+}

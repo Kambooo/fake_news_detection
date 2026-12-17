@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { claimSegments, describeSkipped, formatDuration, safeUrl } from "./claims";
+import { claimSegments, describeNumberCheck, describeSkipped, formatDuration, safeUrl } from "./claims";
 
 const claim = (start, end, index = 0) => ({ index, start, end, verdict: "SUPPORTED" });
 
@@ -43,6 +43,15 @@ describe("helpers", () => {
       "2 opinion, 1 no name, number or date, 1 new reason",
     );
     expect(describeSkipped({})).toBe("");
+  });
+
+  it("puts a number check into words", () => {
+    expect(describeNumberCheck({ kind: "temperature", property: "boiling point", claim: "50 °C", passage: ["100 °C", "212 °F"] })).toBe(
+      "Number check (boiling point): the claim says 50 °C; this passage says 100 °C, 212 °F.",
+    );
+    expect(describeNumberCheck({ kind: "year", property: "fell", claim: "1975", passage: ["1989"] })).toBe(
+      "Date check (\u201cfell\u201d): the claim says 1975; this passage says 1989.",
+    );
   });
 
   it("links only to http(s) addresses", () => {
