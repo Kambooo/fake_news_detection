@@ -1,5 +1,5 @@
 {
-  "created": "2026-12-16T06:27:00+00:00",
+  "created": "2026-12-17T03:01:20+00:00",
   "isot_subject_by_label": {
     "Government News": {
       "real": 0,
@@ -93,17 +93,17 @@
         "articles": 187,
         "share": 0.0244,
         "accuracy_near": {
-          "logistic": 0.9893,
+          "logistic": 0.984,
           "svm": 1.0,
-          "random_forest": 0.9893,
+          "random_forest": 0.984,
           "naive_bayes": 0.9893,
           "distilbert": 0.9947
         },
         "accuracy_rest": {
-          "logistic": 0.9552,
+          "logistic": 0.9581,
           "svm": 0.9612,
-          "random_forest": 0.9399,
-          "naive_bayes": 0.9462,
+          "random_forest": 0.939,
+          "naive_bayes": 0.9485,
           "distilbert": 0.9936
         }
       },
@@ -118,10 +118,10 @@
           "distilbert": 1.0
         },
         "accuracy_rest": {
-          "logistic": 0.9558,
+          "logistic": 0.9586,
           "svm": 0.9617,
-          "random_forest": 0.9406,
-          "naive_bayes": 0.9468,
+          "random_forest": 0.9396,
+          "naive_bayes": 0.9491,
           "distilbert": 0.9935
         }
       },
@@ -136,10 +136,10 @@
           "distilbert": 1.0
         },
         "accuracy_rest": {
-          "logistic": 0.956,
+          "logistic": 0.9588,
           "svm": 0.9619,
-          "random_forest": 0.9409,
-          "naive_bayes": 0.9471,
+          "random_forest": 0.9399,
+          "naive_bayes": 0.9493,
           "distilbert": 0.9936
         }
       }
@@ -150,17 +150,17 @@
         "articles": 337,
         "share": 0.0705,
         "accuracy_near": {
-          "logistic": 0.9614,
+          "logistic": 0.997,
           "svm": 0.997,
-          "random_forest": 0.9822,
-          "naive_bayes": 0.9258,
+          "random_forest": 0.9792,
+          "naive_bayes": 0.9436,
           "distilbert": 0.9733
         },
         "accuracy_rest": {
-          "logistic": 0.8759,
+          "logistic": 0.8971,
           "svm": 0.8869,
-          "random_forest": 0.8162,
-          "naive_bayes": 0.7131,
+          "random_forest": 0.8135,
+          "naive_bayes": 0.7304,
           "distilbert": 0.973
         }
       },
@@ -168,17 +168,17 @@
         "articles": 255,
         "share": 0.0534,
         "accuracy_near": {
-          "logistic": 0.9569,
+          "logistic": 0.9961,
           "svm": 0.9961,
           "random_forest": 0.9961,
-          "naive_bayes": 0.9294,
+          "naive_bayes": 0.9412,
           "distilbert": 0.9647
         },
         "accuracy_rest": {
-          "logistic": 0.8777,
+          "logistic": 0.8989,
           "svm": 0.889,
-          "random_forest": 0.8184,
-          "naive_bayes": 0.7167,
+          "random_forest": 0.8156,
+          "naive_bayes": 0.7344,
           "distilbert": 0.9735
         }
       },
@@ -186,17 +186,17 @@
         "articles": 211,
         "share": 0.0442,
         "accuracy_near": {
-          "logistic": 0.9526,
+          "logistic": 0.9953,
           "svm": 0.9953,
           "random_forest": 0.9953,
-          "naive_bayes": 0.9194,
+          "naive_bayes": 0.9336,
           "distilbert": 0.9668
         },
         "accuracy_rest": {
-          "logistic": 0.8787,
+          "logistic": 0.8999,
           "svm": 0.8901,
-          "random_forest": 0.8202,
-          "naive_bayes": 0.7192,
+          "random_forest": 0.8173,
+          "naive_bayes": 0.7367,
           "distilbert": 0.9733
         }
       }

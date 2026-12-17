@@ -1281,7 +1281,8 @@
   },
   "robustness": {
     "created": "2026-12-16T09:57:59+00:00",
-    "note": "Northbridge articles (fictional, from train/robustness.py; NOT_ENOUGH_EVIDENCE expected) and synthetic wire-style articles about real, stable facts in a true and a false version that differ only in the key claim. Style scores are P(FAKE) per model, recomputed here.",
+    "style_scores_updated": "2026-12-17T03:25:18+00:00",
+    "note": "Northbridge articles (fictional, from train/robustness.py; NOT_ENOUGH_EVIDENCE expected) and synthetic wire-style articles about real, stable facts in a true and a false version that differ only in the key claim. Style scores are P(FAKE) per model, recomputed here; after the style models are retrained, --part style recomputes only them (see style_scores_updated).",
     "versions": {
       "module": "1.0",
       "nli_model": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli@6f5cf0a",
@@ -1309,6 +1310,7 @@
       "svm",
       "random_forest",
       "naive_bayes",
+      "bilstm",
       "distilbert"
     ],
     "style_scores_match_robustness_json": true,
@@ -1333,13 +1335,15 @@
             "svm": true,
             "random_forest": true,
             "naive_bayes": true,
+            "bilstm": true,
             "distilbert": true
           },
           "style_change": {
-            "logistic": -0.0021,
+            "logistic": -0.0009,
             "svm": -0.0017,
             "random_forest": -0.01,
-            "naive_bayes": -0.0213,
+            "naive_bayes": -0.0304,
+            "bilstm": 0.0025,
             "distilbert": 0.0
           }
         },
@@ -1353,6 +1357,7 @@
             "svm": true,
             "random_forest": true,
             "naive_bayes": true,
+            "bilstm": true,
             "distilbert": true
           },
           "style_change": {
@@ -1360,6 +1365,7 @@
             "svm": 0.0,
             "random_forest": 0.0,
             "naive_bayes": 0.0,
+            "bilstm": 0.0,
             "distilbert": 0.0
           }
         },
@@ -1373,13 +1379,15 @@
             "svm": true,
             "random_forest": true,
             "naive_bayes": true,
+            "bilstm": true,
             "distilbert": true
           },
           "style_change": {
-            "logistic": -0.0039,
+            "logistic": -0.0015,
             "svm": -0.0008,
             "random_forest": 0.0,
-            "naive_bayes": 0.0013,
+            "naive_bayes": 0.0116,
+            "bilstm": 0.0023,
             "distilbert": 0.0
           }
         }
@@ -1391,10 +1399,11 @@
         "group": "style",
         "label": "Wire style",
         "fake_probability": {
-          "logistic": 0.0573,
+          "logistic": 0.043,
           "svm": 0.0376,
-          "random_forest": 0.105,
-          "naive_bayes": 0.0914,
+          "random_forest": 0.0767,
+          "naive_bayes": 0.0812,
+          "bilstm": 0.021,
           "distilbert": 0.0052
         },
         "claim_check": {
@@ -1489,10 +1498,11 @@
         "group": "style",
         "label": "Same facts, tabloid style",
         "fake_probability": {
-          "logistic": 0.7058,
+          "logistic": 0.9238,
           "svm": 0.9137,
-          "random_forest": 0.53,
-          "naive_bayes": 0.5424,
+          "random_forest": 0.5,
+          "naive_bayes": 0.5323,
+          "bilstm": 0.3297,
           "distilbert": 0.1482
         },
         "claim_check": {
@@ -1577,10 +1587,11 @@
         "group": "style",
         "label": "Same facts, blog style",
         "fake_probability": {
-          "logistic": 0.6018,
+          "logistic": 0.8568,
           "svm": 0.8616,
-          "random_forest": 0.475,
-          "naive_bayes": 0.4122,
+          "random_forest": 0.4867,
+          "naive_bayes": 0.4579,
+          "bilstm": 0.4236,
           "distilbert": 0.0173
         },
         "claim_check": {
@@ -1665,10 +1676,11 @@
         "group": "style",
         "label": "Wire style + video footer",
         "fake_probability": {
-          "logistic": 0.1895,
+          "logistic": 0.2786,
           "svm": 0.3002,
-          "random_forest": 0.39,
-          "naive_bayes": 0.225,
+          "random_forest": 0.35,
+          "naive_bayes": 0.206,
+          "bilstm": 0.1053,
           "distilbert": 0.0053
         },
         "claim_check": {
@@ -1774,10 +1786,11 @@
         "group": "claim",
         "label": "Wire style, absurd claim",
         "fake_probability": {
-          "logistic": 0.0625,
+          "logistic": 0.0513,
           "svm": 0.0455,
-          "random_forest": 0.125,
-          "naive_bayes": 0.1108,
+          "random_forest": 0.1,
+          "naive_bayes": 0.1003,
+          "bilstm": 0.0869,
           "distilbert": 0.0052
         },
         "claim_check": {
@@ -1883,10 +1896,11 @@
         "group": "claim",
         "label": "Wire style, opposite outcome",
         "fake_probability": {
-          "logistic": 0.0613,
+          "logistic": 0.0372,
           "svm": 0.0326,
-          "random_forest": 0.135,
-          "naive_bayes": 0.0995,
+          "random_forest": 0.12,
+          "naive_bayes": 0.0961,
+          "bilstm": 0.0083,
           "distilbert": 0.0052
         },
         "claim_check": {
@@ -1992,10 +2006,11 @@
         "group": "claim",
         "label": "Vaccine is safe",
         "fake_probability": {
-          "logistic": 0.0161,
+          "logistic": 0.0009,
           "svm": 0.0004,
           "random_forest": 0.1,
-          "naive_bayes": 0.1115,
+          "naive_bayes": 0.1242,
+          "bilstm": 0.0218,
           "distilbert": 0.0064
         },
         "claim_check": {
@@ -2048,10 +2063,11 @@
         "group": "claim",
         "label": "Vaccine is not safe (B3 negated)",
         "fake_probability": {
-          "logistic": 0.034,
+          "logistic": 0.0029,
           "svm": 0.0013,
-          "random_forest": 0.08,
-          "naive_bayes": 0.1818,
+          "random_forest": 0.0767,
+          "naive_bayes": 0.2047,
+          "bilstm": 0.0171,
           "distilbert": 0.0064
         },
         "claim_check": {
@@ -2115,10 +2131,11 @@
         "group": "wording",
         "label": "Paraphrase 1 (= A1)",
         "fake_probability": {
-          "logistic": 0.0573,
+          "logistic": 0.043,
           "svm": 0.0376,
-          "random_forest": 0.105,
-          "naive_bayes": 0.0914,
+          "random_forest": 0.0767,
+          "naive_bayes": 0.0812,
+          "bilstm": 0.021,
           "distilbert": 0.0052
         },
         "claim_check": {
@@ -2224,10 +2241,11 @@
         "group": "wording",
         "label": "Paraphrase 2",
         "fake_probability": {
-          "logistic": 0.0507,
+          "logistic": 0.0375,
           "svm": 0.027,
           "random_forest": 0.21,
-          "naive_bayes": 0.1107,
+          "naive_bayes": 0.1511,
+          "bilstm": 0.0486,
           "distilbert": 0.0062
         },
         "claim_check": {
@@ -2312,10 +2330,11 @@
         "group": "wording",
         "label": "Paraphrase 3",
         "fake_probability": {
-          "logistic": 0.4778,
+          "logistic": 0.7978,
           "svm": 0.8116,
-          "random_forest": 0.29,
-          "naive_bayes": 0.2294,
+          "random_forest": 0.2967,
+          "naive_bayes": 0.2612,
+          "bilstm": 0.3225,
           "distilbert": 0.0074
         },
         "claim_check": {
@@ -2442,10 +2461,11 @@
         "group": "wording",
         "label": "Paraphrase 4",
         "fake_probability": {
-          "logistic": 0.2187,
+          "logistic": 0.4152,
           "svm": 0.4587,
-          "random_forest": 0.11,
-          "naive_bayes": 0.2731,
+          "random_forest": 0.1067,
+          "naive_bayes": 0.301,
+          "bilstm": 0.2105,
           "distilbert": 0.006
         },
         "claim_check": {
@@ -2551,10 +2571,11 @@
         "group": "real_fact",
         "label": "Wire style, true key claim: The Amazon flows into the Atlantic Ocean.",
         "fake_probability": {
-          "logistic": 0.0824,
+          "logistic": 0.0272,
           "svm": 0.0151,
-          "random_forest": 0.16,
-          "naive_bayes": 0.1119,
+          "random_forest": 0.1533,
+          "naive_bayes": 0.1446,
+          "bilstm": 0.008,
           "distilbert": 0.0043
         },
         "claim_check": {
@@ -2645,10 +2666,11 @@
         "group": "real_fact",
         "label": "Wire style, false key claim: The Amazon flows into the Pacific Ocean.",
         "fake_probability": {
-          "logistic": 0.0803,
+          "logistic": 0.0263,
           "svm": 0.0134,
-          "random_forest": 0.15,
-          "naive_bayes": 0.0906,
+          "random_forest": 0.1433,
+          "naive_bayes": 0.1142,
+          "bilstm": 0.0105,
           "distilbert": 0.0043
         },
         "claim_check": {
@@ -2739,10 +2761,11 @@
         "group": "real_fact",
         "label": "Wire style, true key claim: The Berlin Wall fell in 1989.",
         "fake_probability": {
-          "logistic": 0.1572,
+          "logistic": 0.0567,
           "svm": 0.0227,
           "random_forest": 0.16,
-          "naive_bayes": 0.2299,
+          "naive_bayes": 0.2939,
+          "bilstm": 0.0027,
           "distilbert": 0.0046
         },
         "claim_check": {
@@ -2833,10 +2856,11 @@
         "group": "real_fact",
         "label": "Wire style, false key claim: The Berlin Wall fell in 1979.",
         "fake_probability": {
-          "logistic": 0.1572,
+          "logistic": 0.0567,
           "svm": 0.0227,
           "random_forest": 0.16,
-          "naive_bayes": 0.2299,
+          "naive_bayes": 0.2939,
+          "bilstm": 0.0027,
           "distilbert": 0.0046
         },
         "claim_check": {
@@ -2927,10 +2951,11 @@
         "group": "real_fact",
         "label": "Wire style, true key claim: Wellington is the capital of New Zealand.",
         "fake_probability": {
-          "logistic": 0.0239,
+          "logistic": 0.0071,
           "svm": 0.0034,
-          "random_forest": 0.04,
-          "naive_bayes": 0.0402,
+          "random_forest": 0.0433,
+          "naive_bayes": 0.04,
+          "bilstm": 0.001,
           "distilbert": 0.0043
         },
         "claim_check": {
@@ -3021,10 +3046,11 @@
         "group": "real_fact",
         "label": "Wire style, false key claim: Auckland is the capital of New Zealand.",
         "fake_probability": {
-          "logistic": 0.02,
+          "logistic": 0.0056,
           "svm": 0.0026,
-          "random_forest": 0.04,
-          "naive_bayes": 0.0415,
+          "random_forest": 0.0433,
+          "naive_bayes": 0.0516,
+          "bilstm": 0.0033,
           "distilbert": 0.0043
         },
         "claim_check": {
