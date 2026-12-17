@@ -34,7 +34,7 @@ On a narrow screen the sidebar is hidden; open it with the menu button at the to
 Classifies one article with one model and saves the result to the history.
 
 1. Paste the article text into the text box. Use the full article body: the text must be between 20 and 50,000 characters, and longer articles give more reliable results than a headline alone.
-2. Choose a **Model**. Logistic Regression is selected by default. DistilBERT scored best in testing and the Linear SVM best of the other five (see [Model performance](#model-performance)). The BiLSTM and DistilBERT are optional: if the server does not have one installed, it is listed as, for example, **DistilBERT (not available)** and cannot be selected. DistilBERT reads only about the first 200 words of an article and the BiLSTM about the first 300. DistilBERT is also slower, especially without a graphics card.
+2. Choose a **Model**. Logistic Regression is selected by default. DistilBERT scored best in testing; of the other five, Logistic Regression and the Linear SVM scored best, about equally (see [Model performance](#model-performance)). The BiLSTM and DistilBERT are optional: if the server does not have one installed, it is listed as, for example, **DistilBERT (not available)** and cannot be selected. DistilBERT reads only about the first 200 words of an article and the BiLSTM about the first 300. DistilBERT is also slower, especially without a graphics card.
 3. Click **Analyze article**.
 
 The result has two separate parts. **Writing style** shows:

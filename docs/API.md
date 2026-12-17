@@ -70,7 +70,7 @@ Response `200`:
   "confidence": 0.9992,
   "fake_probability": 0.0008,
   "model": "svm",
-  "processing_ms": 21.34,
+  "processing_ms": 19.34,
   "explanation": {
     "method": "linear_contribution",
     "directional": true,
@@ -137,24 +137,24 @@ Run every loaded model on one article. Each model's result is saved as its own h
 
 Request: `{ "text": "…" }` (the Senate article above)
 
-Response `200`, with the BiLSTM and DistilBERT installed (a second request, after the models had warmed up):
+Response `200`, with the BiLSTM and DistilBERT installed (after a warm-up request to `/explain` for each model):
 
 ```json
 {
-  "comparison_id": "8aab9a5d8c794c46879182a9c1bb900d",
+  "comparison_id": "c62928da1ac04ab9974d7b50193682a2",
   "results": [
-    { "prediction": "REAL", "confidence": 0.9773, "fake_probability": 0.0227, "model": "logistic", "processing_ms": 1.17 },
-    { "prediction": "REAL", "confidence": 0.9992, "fake_probability": 0.0008, "model": "svm", "processing_ms": 4.43 },
-    { "prediction": "REAL", "confidence": 0.92, "fake_probability": 0.08, "model": "random_forest", "processing_ms": 40.15 },
-    { "prediction": "REAL", "confidence": 0.9443, "fake_probability": 0.0557, "model": "naive_bayes", "processing_ms": 7.04 },
-    { "prediction": "REAL", "confidence": 0.9978, "fake_probability": 0.0022, "model": "bilstm", "processing_ms": 4.8 },
-    { "prediction": "REAL", "confidence": 0.9952, "fake_probability": 0.0048, "model": "distilbert", "processing_ms": 24.69 }
+    { "prediction": "REAL", "confidence": 0.9965, "fake_probability": 0.0035, "model": "logistic", "processing_ms": 1.13 },
+    { "prediction": "REAL", "confidence": 0.9992, "fake_probability": 0.0008, "model": "svm", "processing_ms": 4.27 },
+    { "prediction": "REAL", "confidence": 0.92, "fake_probability": 0.08, "model": "random_forest", "processing_ms": 66.83 },
+    { "prediction": "REAL", "confidence": 0.948, "fake_probability": 0.052, "model": "naive_bayes", "processing_ms": 6.76 },
+    { "prediction": "REAL", "confidence": 0.9978, "fake_probability": 0.0022, "model": "bilstm", "processing_ms": 4.83 },
+    { "prediction": "REAL", "confidence": 0.9952, "fake_probability": 0.0048, "model": "distilbert", "processing_ms": 24.9 }
   ],
   "agreement": "unanimous",
   "consensus": "REAL",
   "fake_votes": 0,
   "real_votes": 6,
-  "mean_fake_probability": 0.0277,
+  "mean_fake_probability": 0.0239,
   "unavailable_models": []
 }
 ```
@@ -183,16 +183,16 @@ Evaluation results written by training (`ml_models/metrics.json`), the cross-dat
     "models": ["logistic", "svm", "random_forest", "naive_bayes", "bilstm", "distilbert"],
     "unavailable": {},
     "test_sets": { "isot": { "articles": 7661, "fake": 3476, "near_duplicates": 84, "title_overlaps": 35, … }, … },
-    "intervals": { "logistic": { "combined": { "accuracy": { "estimate": 0.927561, "low": 0.922737, "high": 0.932145 }, "f1": { … } }, … }, … },
+    "intervals": { "logistic": { "combined": { "accuracy": { "estimate": 0.937771, "low": 0.933749, "high": 0.941791 }, "f1": { … } }, … }, … },
     "mcnemar": [
-      { "test_set": "combined", "a": "logistic", "b": "svm", "a_only_correct": 149, "b_only_correct": 257,
-        "accuracy_difference": { "estimate": -0.008683, "low": -0.011899, "high": -0.005546 },
-        "p_value": 9.25687e-08, "p_holm": 1.11082e-06, "significant": true },
+      { "test_set": "combined", "a": "logistic", "b": "svm", "a_only_correct": 122, "b_only_correct": 103,
+        "accuracy_difference": { "estimate": 0.001528, "low": -0.000804, "high": 0.003859 },
+        "p_value": 0.230064, "p_holm": 0.460128, "significant": false },
       …
     ],
-    "calibration": { "logistic": { "combined": { "ece": 0.056229, "errors": 901, "confident_errors": 51, "accuracy_when_confident": 0.992826,
-      "reliability": [{ "low": 0.0, "high": 0.1, "articles": 4319, "mean_predicted": 0.03888, "observed_fake": 0.003936 }, …], … }, … }, … },
-    "subsets": { "logistic": { "external": { "all": { "accuracy": 0.881934, "f1": 0.873144 }, "without_either": { "accuracy": 0.876989, "f1": 0.857217 }, … }, … }, … },
+    "calibration": { "logistic": { "combined": { "ece": 0.011712, "errors": 774, "confident_errors": 127, "accuracy_when_confident": 0.98676,
+      "reliability": [{ "low": 0.0, "high": 0.1, "articles": 5484, "mean_predicted": 0.018465, "observed_fake": 0.011123 }, …], … }, … }, … },
+    "subsets": { "logistic": { "external": { "all": { "accuracy": 0.904124, "f1": 0.896239 }, "without_either": { "accuracy": 0.898275, "f1": 0.880526 }, … }, … }, … },
     "checks": { "metrics_json": { "compared": 18, "max_abs_difference": 1.1e-16, "mismatches": [] } }
   },
   "models": [
@@ -202,10 +202,10 @@ Evaluation results written by training (`ml_models/metrics.json`), the cross-dat
       "load_error": null,
       "metrics": {
         "display_name": "Logistic Regression",
-        "accuracy": 0.9276, "precision": 0.921, "recall": 0.9168, "f1": 0.9189, "roc_auc": 0.9798, "brier": 0.0574,
-        "confusion_matrix": [[6432, 438], [463, 5105]],
-        "by_test_set": { "isot": { "f1": 0.9494, "size": 7661, … }, "external": { "f1": 0.8731, "size": 4777, … } },
-        "training_seconds": 50.4, "inference_ms_per_article": 0.427, …
+        "accuracy": 0.9378, "precision": 0.9307, "recall": 0.9303, "f1": 0.9305, "roc_auc": 0.9837, "brier": 0.0471,
+        "confusion_matrix": [[6484, 386], [388, 5180]],
+        "by_test_set": { "isot": { "f1": 0.953, "size": 7661, … }, "external": { "f1": 0.8962, "size": 4777, … } },
+        "training_seconds": 49.9, "inference_ms_per_article": 0.415, …
       }
     },
     …
@@ -261,10 +261,10 @@ Response `200` (`GET /history?page_size=2&model=svm`):
       "prediction": "REAL",
       "confidence": 0.9992,
       "model": "svm",
-      "processing_ms": 4.43,
+      "processing_ms": 4.27,
       "source": "compare",
-      "comparison_id": "c2c4202db1b54274ab8205116b8f086a",
-      "created_at": "2026-12-15T23:16:25.097311"
+      "comparison_id": "c62928da1ac04ab9974d7b50193682a2",
+      "created_at": "2026-12-17T03:26:48.034933"
     },
     …
   ],
@@ -293,12 +293,12 @@ Delete every saved prediction. Response `200`: `{ "message": "History cleared", 
 
 ```json
 {
-  "total_predictions": 7,
+  "total_predictions": 8,
   "fake_count": 0,
-  "real_count": 7,
-  "avg_confidence": 97.58,
+  "real_count": 8,
+  "avg_confidence": 98.14,
   "predict_count": 2,
-  "compare_count": 5
+  "compare_count": 6
 }
 ```
 
@@ -307,7 +307,7 @@ Delete every saved prediction. Response `200`: `{ "message": "History cleared", 
 ## GET /model-stats
 
 ```json
-[ { "model": "distilbert", "count": 2 }, { "model": "logistic", "count": 1 }, { "model": "naive_bayes", "count": 1 }, { "model": "random_forest", "count": 1 }, { "model": "svm", "count": 2 } ]
+[ { "model": "bilstm", "count": 1 }, { "model": "distilbert", "count": 2 }, { "model": "logistic", "count": 1 }, { "model": "naive_bayes", "count": 1 }, { "model": "random_forest", "count": 1 }, { "model": "svm", "count": 2 } ]
 ```
 
 ## GET /analytics
@@ -325,10 +325,10 @@ Response `200` (`GET /analytics?source=compare`, lists shortened):
 ```json
 {
   "start": null, "end": null, "model": null, "source": "compare",
-  "summary": { "total": 5, "fake": 0, "real": 5, "fake_share": 0.0, "avg_confidence": 0.9672, "predict_count": 0, "compare_count": 5 },
-  "daily": [ { "date": "2026-12-15", "fake": 0, "real": 5 } ],
-  "per_model": [ { "model": "distilbert", "total": 1, "fake": 0, "real": 1, "fake_share": 0.0, "avg_confidence": 0.9952 }, … ],
-  "confidence_bands": [ { "band": "50-60%", "fake": 0, "real": 0 }, …, { "band": "90-100%", "fake": 0, "real": 5 } ]
+  "summary": { "total": 6, "fake": 0, "real": 6, "fake_share": 0.0, "avg_confidence": 0.9761, "predict_count": 0, "compare_count": 6 },
+  "daily": [ { "date": "2026-12-17", "fake": 0, "real": 6 } ],
+  "per_model": [ { "model": "bilstm", "total": 1, "fake": 0, "real": 1, "fake_share": 0.0, "avg_confidence": 0.9978 }, … ],
+  "confidence_bands": [ { "band": "50-60%", "fake": 0, "real": 0 }, …, { "band": "90-100%", "fake": 0, "real": 6 } ]
 }
 ```
 

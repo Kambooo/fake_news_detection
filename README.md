@@ -40,11 +40,11 @@ Each dataset is split 80/20 (stratified, `random_state=42`) and the train splits
 | Model | Accuracy | F1 (FAKE) | F1 on ISOT test | F1 on WELFake test |
 |---|---|---|---|---|
 | DistilBERT (fine-tuned, optional) | 0.986 | 0.984 | 0.993 | 0.969 |
+| Logistic Regression | 0.938 | 0.930 | 0.953 | 0.896 |
 | Linear SVM (calibrated) | 0.936 | 0.930 | 0.957 | 0.888 |
-| Logistic Regression | 0.928 | 0.919 | 0.949 | 0.873 |
-| BiLSTM (optional) | 0.923 | 0.913 | 0.940 | 0.874 |
-| Random Forest | 0.898 | 0.885 | 0.931 | 0.816 |
-| Naive Bayes (calibrated) | 0.863 | 0.857 | 0.940 | 0.745 |
+| BiLSTM (optional) | 0.923 | 0.913 | 0.940 | 0.873 |
+| Random Forest | 0.896 | 0.882 | 0.930 | 0.813 |
+| Naive Bayes (calibrated) | 0.871 | 0.865 | 0.943 | 0.759 |
 
 **What these numbers measure.** Both datasets label articles by publisher, not by checking each claim: in ISOT every REAL article is from Reuters and every FAKE one from a site flagged as unreliable. The scores therefore measure how well a model recognises those publishers' style on articles like the ones it was trained on, not how well it detects false claims. A classifier that sees only an article's stopwords, or six counts such as its length and number of exclamation marks, already reaches 92% or 83% accuracy on ISOT, and rewording the same facts in a tabloid style can flip a verdict (thesis documentation, §6 and §11).
 
@@ -168,6 +168,7 @@ The database tables are created and updated by Alembic migrations, which the API
 ```bash
 cd backend
 python -m data.download_welfake    # 245 MB, checksum-verified, into data/external/
+python -m train.tune               # optional: redo the hyperparameter search -> ml_models/tuning.json (~30 min)
 python -m train.train_all          # trains all four models, writes ml_models/*.pkl and metrics.json
 python -m train.cross_dataset      # optional: cross-dataset experiment -> ml_models/cross_dataset.json
 python -m train.significance       # optional: confidence intervals, McNemar tests, calibration -> ml_models/significance.json
@@ -175,7 +176,7 @@ python -m data.download_liar       # optional: LIAR, 1 MB, checksum-verified, re
 python -m train.truth_eval         # optional: the models on PolitiFact-rated LIAR statements -> ml_models/truth_eval.json
 ```
 
-Without WELFake, `train_all` falls back to ISOT only. Changing the preprocessing in `app/services/preprocessing.py` requires retraining.
+Without WELFake, `train_all` falls back to ISOT only. Changing the preprocessing in `app/services/preprocessing.py` requires retraining. The four models' settings come from `train.tune`, which chooses them on a validation part of the training split (thesis documentation, §10); after a new search, copy its choices into the `train_*.py` scripts (a test checks that they match `tuning.json`) and retrain.
 
 ### Optional: DistilBERT
 
@@ -242,6 +243,7 @@ A check stops after 90 s; the claims left are marked as not checked, and checkin
 cd backend
 python -m train.eval_claims --part sanity       # 40 author-written claims about well-known facts (~7 min)
 python -m train.eval_claims --part robustness   # the robustness articles and 3 true/false wire-style pairs (~7 min)
+python -m train.eval_claims --part style        # after retraining the style models: only their scores in that part (no network)
 python -m train.eval_claims --part news         # 100 test articles, live Wikipedia (~2.5 h); writes the review sheet
 python -m train.eval_claims --part review       # reads the marked ml_models/claim_check_review.csv
 python -m train.eval_claims --part liar         # 100 statements rated by PolitiFact (~15 min; python -m data.download_liar first)
@@ -252,7 +254,7 @@ The times are for a first run at 10 requests a minute. Wikipedia answers are kep
 ## Tests
 
 ```bash
-cd backend && python -m pytest                       # 286 tests; temporary SQLite DB, no PostgreSQL needed
+cd backend && python -m pytest                       # 297 tests; temporary SQLite DB, no PostgreSQL needed
 cd backend && python -m pytest tests/test_ml.py      # one file
 cd backend && python -m pytest -k history            # tests whose name contains "history"
 cd frontend && npm test                              # 106 tests, Vitest + Testing Library (jsdom)
@@ -274,7 +276,8 @@ cd frontend && npm run lint
 | Backend | `tests/test_claims_retrieve.py` | Evidence retrieval with mocked HTTP (no network): Wikipedia search and pages, passage splitting and ranking, rate-limit pacing and the retry after HTTP 429, timeouts, the cache and its stale fallback, Fact Check results, a missing key, a key never shown in warnings |
 | Backend | `tests/test_claims_verify.py` | The decision rule with a fake NLI model: thresholds, the relevance gate, conflicts, fact-check ratings in the valid direction only, the time limit, failing sources, no overall verdict |
 | Backend | `tests/test_claims_api.py` | `/verify-claims` with fakes (result saved, listed, fetched, deleted), `503`, `504` and `422`, the `claim_check` key in `/health` |
-| Backend | `tests/test_eval_claims.py` | The claim-check evaluation without network: the sanity set's 20 true/false pairs, real-fact articles that differ only in the extracted key claim, the summaries (misses and wrong verdicts apart, shares, the time limit), a balanced and reproducible review sample, the review sheet written and read back with either separator and its marks counted, unknown marks rejected, sections kept when one is rewritten, the LIAR sample (balanced, reproducible, half-true left out) and its summary per statement, without the statements' text |
+| Backend | `tests/test_eval_claims.py` | The claim-check evaluation without network: the sanity set's 20 true/false pairs, real-fact articles that differ only in the extracted key claim, the summaries (misses and wrong verdicts apart, shares, the time limit), a balanced and reproducible review sample, the review sheet written and read back with either separator and its marks counted, unknown marks rejected, sections kept when one is rewritten, the LIAR sample (balanced, reproducible, half-true left out) and its summary per statement, without the statements' text, and the refresh of the style scores that keeps the claim-check results |
+| Backend | `tests/test_tune.py` | The hyperparameter search on tiny data: the validation split is the neural scripts' 10% hold-out, a candidate differs from the training script's classifier only in the searched values, every candidate is scored and the lowest Brier score chosen, forests over the size limit are skipped; the training scripts use the values in `tuning.json` |
 | Backend | `tests/test_truth_eval.py` | LIAR on small hand-made files: quotes kept, unknown ratings rejected, both label mappings, empty, conflicting, repeated and training-data statements dropped (also word for word inside an article), the "Says" prefix; the evaluation's metrics against scikit-learn, the baseline, per-rating scores, and the neural models given the lightly cleaned text |
 | Backend | `tests/test_claims_models.py` | The downloaded models: label order read from the config, "safe" / "not safe" against one passage give opposite stances, the embedder ranks the relevant passage first (skipped unless the models are installed) |
 | Frontend | `src/App.test.jsx` | Sidebar navigation to every page |

@@ -729,6 +729,63 @@ instead of publishers.
 
 ## Phase 7. Tuning (optional; ask me first)
 
+Done on 17 December 2026 (branch `feature/tuning`, stacked on `feature/truth-eval`), as
+planned that day: one validation split, the lowest Brier score as the criterion, the old
+results in `ml_models/before_tuning/` and the old models in git history only. The
+claim-check thresholds were not tuned; that waits for the FEVER decision (Phase 4).
+
+- **Search** (`python -m train.tune` → `ml_models/tuning.json`, 31 min, 20 of them loading
+  the data; `tests/test_tune.py`): candidates are scored on the 10% of the training split
+  that the BiLSTM and DistilBERT hold out (4,975 articles, stratified, seed 42), with the
+  TF-IDF vectorizer fitted once on the other 90%. Grids: logistic regression C 0.25–32 (set
+  as alpha = 1/C, since scikit-learn 1.10 deprecates C), SVM C 0.03–3, Naive Bayes alpha
+  0.01–1, Random Forest 100/200/300 trees × depth unlimited/100/50; a forest whose file
+  would exceed 50 MB (estimated from its node count) is not eligible. Chosen: logistic
+  regression C = 8 (was 1), SVM C = 1 (unchanged), Random Forest 300 trees (was 200),
+  Naive Bayes alpha 0.01 (was 1). Naive Bayes's value is the edge of its grid; the gains
+  were shrinking (validation Brier 0.0909 → 0.0901 for the last step). *To confirm:*
+  extend that grid? It would mean a new search, retraining and every result script again
+  (about 2.5 hours).
+- **Retrained** once with `train_all` (22 min). Combined test set, before → after:
+  logistic regression accuracy 0.928 → 0.938, Brier 0.057 → 0.047, ECE 0.056 → 0.012;
+  Naive Bayes 0.863 → 0.871, Brier 0.101 → 0.094; Random Forest 0.898 → 0.896, Brier
+  0.0974 → 0.0975; the SVM identical (its file is smaller only because the old one was
+  saved before the switch to lzma). Logistic regression and the SVM no longer differ on the
+  combined test set (McNemar, p = 0.46; before, the SVM was ahead, p = 1.1 × 10⁻⁶); on the
+  splits they now differ in opposite directions (SVM ahead on ISOT by 0.34 points, p =
+  0.041; logistic regression on WELFake by 0.94, p = 0.0007).
+- **Outside the training sources the gain does not carry over:** trained on ISOT only
+  (setup A), the tuned logistic regression ranks WELFake better (ROC-AUC 0.695 → 0.716)
+  but its probabilities there are worse (Brier 0.314 → 0.354), and in the robustness check
+  it now follows style as strongly as the SVM (spread 0.65 → 0.88). On LIAR the served
+  logistic regression also does worse (ROC-AUC 0.545 → 0.534, Brier 0.295 → 0.341); the
+  LIAR conclusions stand (no model beats answering FAKE every time, ROC-AUC 0.52–0.56).
+- **Random Forest:** the 300-tree forest won on validation by a small margin (Brier 0.0959
+  against 0.0965 for 200 trees) and is not better on the test set, while its file grew
+  from 28.4 to 42.6 MB (under the 50 MB limit), loading takes 5.3 s instead of 3.8 s and
+  one article 60 ms instead of 38 ms (median of 30, timed directly). Kept, because
+  reverting after seeing the test scores would be choosing on the test set. *To confirm:*
+  going back to 200 trees for size and speed alone would also be defensible, if the
+  thesis says that this is the reason.
+- **Reran**, one at a time: `cross_dataset` (24 min), `significance` (18 min),
+  `robustness`, `bias_report` (20 min), `truth_eval` (16 min), and the new
+  `eval_claims --part style`, which recomputes only the style scores in the claim-check
+  evaluation's robustness section and keeps its claim-check results (no network; it also
+  added the BiLSTM, which that section predated). The style models still say REAL for both
+  versions of every true/false pair (Phase 4), now moving by at most 0.03 (Naive Bayes on
+  R1; 0.02 before). Every SVM, BiLSTM and DistilBERT number is unchanged.
+- **Docs:** thesis §9 (settings), §10 (new *Hyperparameter search*), §11 (every table, new
+  *Effect of the hyperparameter search*), §12 (top terms), §15–§18; README, USER_MANUAL,
+  API.md (examples recaptured), CLAUDE.md; "300 trees" on the About, Compare and
+  Explainability pages. Found on the way and fixed: §12 said "not" is one of logistic
+  regression's strongest REAL terms; since the negation fix it has been a FAKE term (§7
+  finds more negation in the fake articles). The earlier phase notes in this file keep the
+  numbers from before tuning.
+- **Tests:** backend 297 (new `test_tune.py` with 10 tests, one more in
+  `test_eval_claims.py`; CI runs 282 of 296), frontend 106 unchanged; lint and build pass.
+
+The phase as planned:
+
 - A validation split carved from the training split only, a small hyperparameter search
   (C for LR/SVM, alpha for NB, trees/depth for RF), retrain the four TF-IDF models once,
   save the old results first (rule 5). DistilBERT is not retrained.
