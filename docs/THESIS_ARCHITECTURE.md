@@ -1,8 +1,8 @@
 # Fake News Detection System: Design, Implementation and Evaluation
 
-This document is the technical description of the system for the engineering thesis. It covers the objectives and requirements, the architecture, the data and machine-learning method, the results, the implementation of the backend and frontend, testing, limitations and further work. All numbers come from the files the system produced (`metrics.json`, `cross_dataset.json`, `significance.json`, `bias_report.json`, `robustness.json` and `truth_eval.json` in `backend/ml_models/`); nothing is estimated. Diagrams use Mermaid and render on GitHub.
+This document is the technical description of the system for the engineering thesis. It covers the objectives and requirements, the architecture, the data and machine-learning method, the results, the implementation of the backend and frontend, testing, limitations and further work. All numbers come from the files the system produced (`metrics.json`, `tuning.json`, `cross_dataset.json`, `significance.json`, `bias_report.json`, `robustness.json`, `truth_eval.json`, `claim_check_eval.json` and `claim_timing.json` in `backend/ml_models/`); nothing is estimated. Diagrams use Mermaid and render on GitHub.
 
-Related documents: [API reference](API.md), [user manual](USER_MANUAL.md), [README](../README.md) (installation and commands).
+Related documents: [API reference](API.md), [user manual](USER_MANUAL.md), [README](../README.md) (installation and commands), [defence demo](DEMO.md) (prepared articles with the expected output of both signals).
 
 ## Contents
 
@@ -31,15 +31,18 @@ Fake news is false or misleading content presented as news. Checking claims by h
 
 The public datasets used for this task label articles by their publisher, not by checking their claims (§6). A classifier trained on them therefore learns to recognise the writing of the publishers labelled unreliable; it never sees whether a claim is true. This document treats the system as what it is, a classifier of publisher style, and measures how much that style tells about an article.
 
+Style cannot show whether a claim is true, so the system has a second, optional signal: a claim check that picks the factual claims of an article, looks for evidence on Wikipedia and lets a natural language inference (NLI) model judge each claim as supported, contradicted or undecided. The two signals answer different questions and are never combined into one score (§4).
+
 Objectives:
 
-1. Train and compare several classical text classifiers that label an English news article as FAKE or REAL, in the sense of the datasets' publisher labels, and compare them with a fine-tuned transformer model (DistilBERT).
+1. Train and compare several classical text classifiers that label an English news article as FAKE or REAL, in the sense of the datasets' publisher labels, and compare them with a recurrent network trained from scratch (BiLSTM) and a fine-tuned transformer model (DistilBERT).
 2. Evaluate them without data leakage, measure whether they generalise beyond the dataset they were trained on, and test what they actually respond to: the style of an article or its claims.
 3. Explain each prediction by showing the words that influenced it, and state clearly that this is not fact checking.
 4. Provide a web application to classify articles, compare models, browse saved predictions and analyse them.
 5. Make the system reproducible: one command to run it, automated tests and continuous integration.
+6. Add a second, separate signal that checks single factual claims against outside evidence, and measure where it can decide and where it cannot.
 
-The main findings, reported in §11: models trained on one popular dataset (ISOT) reach 95–98% accuracy on its own test split but only 54–61% on articles from other sources, and fine-tuned DistilBERT reaches 99.8% on ISOT and still only 64% on other sources. A classifier that sees only an article's stopwords already recognises the class of 92.2% of ISOT articles. Rewording the same facts in a tabloid style can turn a REAL verdict into FAKE, while an absurd claim in news-agency style is judged REAL. On 10,133 short statements rated by the fact-checker PolitiFact, no model is more accurate than answering FAKE every time, and their ROC-AUC is 0.52–0.56. The models recognise how an article is written, not whether it is true. The served models are trained on two datasets, which narrows but does not close the gap between sources.
+The main findings, reported in §11: models trained on one popular dataset (ISOT) reach 95–98% accuracy on its own test split but only 54–61% on articles from other sources, and fine-tuned DistilBERT reaches 99.8% on ISOT and still only 64% on other sources. A classifier that sees only an article's stopwords already recognises the class of 92.2% of ISOT articles. Rewording the same facts in a tabloid style can turn a REAL verdict into FAKE, while an absurd claim in news-agency style is judged REAL. On 10,133 short statements rated by the fact-checker PolitiFact, no model is more accurate than answering FAKE every time, and their ROC-AUC is 0.52–0.56. The models recognise how an article is written, not whether it is true. The served models are trained on two datasets, which narrows but does not close the gap between sources. The claim check decided 27 of 40 author-written claims about well-known facts, all correctly, and answered NOT ENOUGH EVIDENCE for the other 13. In three news-agency-style articles, each in a version with a true and one with a false key claim, every style model said REAL for all six versions, while the claim check judged four of the six key claims correctly and left the other two undecided. On real news articles, however, it decided only 57 of 599 claims (9.5%): Wikipedia rarely covers the particular events that news reports.
 
 ## 2. Requirements
 
@@ -58,6 +61,8 @@ The main findings, reported in §11: models trained on one popular dataset (ISOT
 | F9 | Show each model's test-set metrics and the cross-dataset experiment | Implemented (Model performance page) |
 | F10 | Describe the datasets, method and limitations in the application | Implemented (About page) |
 | F11 | Classify with a deep-learning model (BiLSTM) and a transformer model (DistilBERT) | Implemented as optional models: each is served when PyTorch and its trained weights are installed locally (§9) |
+| F12 | Check an article's factual claims against outside evidence and show a verdict with its evidence for each claim, separately from the style verdict | Implemented as an optional module (`POST /verify-claims`; Claim check page, and **Check claims** under a prediction; §9) |
+| F13 | Save claim checks; list, reopen and delete them | Implemented (`claim_checks` table, `/claim-checks`) |
 
 ### Non-functional requirements
 
@@ -65,12 +70,12 @@ The main findings, reported in §11: models trained on one popular dataset (ISOT
 |---|---|---|
 | N1 | Valid probabilities | Every model exposes calibrated `predict_proba`; no confidence is derived from a scaled decision score, and the UI never shows 0% or 100% |
 | N2 | No data leakage between training and test data | Deduplication before splitting, ISOT overlap removed from WELFake, TF-IDF fitted on the training split only (§10) |
-| N3 | Response time | Cleaning and classification take about 1–70 ms per article on a laptop CPU for the TF-IDF models, depending on the model and article length (measured `processing_ms`; the Random Forest takes longest). DistilBERT takes about 15 ms on a GPU and 59 ms on a CPU and the BiLSTM about 17 ms and 26 ms, plus their explanations (§11) |
+| N3 | Response time | Cleaning and classification take about 1–70 ms per article on a laptop CPU for the TF-IDF models, depending on the model and article length (measured `processing_ms`; the Random Forest takes longest). DistilBERT takes about 15 ms on a GPU and 59 ms on a CPU and the BiLSTM about 17 ms and 26 ms, plus their explanations (§11). The optional claim check takes 1.4 s on the GPU and 7.3 s on the CPU for an article with 8 claims whose evidence is cached; a first check waits for Wikipedia's rate limit (97 s for 8 claims when not stopped), so the API stops it after 90 s and reports the claims it did not reach |
 | N4 | Input validation | Text of 20–50,000 characters, known model names; invalid input returns 422 with a message |
 | N5 | Fault tolerance | A model that fails to load is reported and only its requests fail (503); database errors return 503; unexpected errors return 500 without internal details |
-| N6 | Privacy of logs | Request logs contain method, path, status and duration only, never article text or query strings |
+| N6 | Privacy | Request logs contain method, path, status and duration only, never article text or query strings. Only the optional claim check sends anything out, and only when the user asks: search terms taken from the claims to Wikipedia, and the claims to Google Fact Check Tools if a key is set; a note next to every **Check claims** button names the services |
 | N7 | Accessibility | Colour-blind-safe palette, verdicts never shown by colour alone, keyboard-usable dialogs with focus handling, table view for every chart, notifications announced to screen readers, reduced-motion support |
-| N8 | Reproducibility | Fixed random seeds, pinned dependency versions, Docker Compose stack, schema migrations |
+| N8 | Reproducibility | Fixed random seeds, pinned dependency versions, Docker Compose stack, schema migrations; the claim check's pretrained models are pinned to fixed revisions |
 | N9 | Maintainability | Automated backend and frontend tests and lint, run by GitHub Actions on every push |
 | N10 | Security | CORS limited to configured origins; ORM queries with bound parameters; search wildcards escaped; the API container runs as an unprivileged user. There is no authentication: the system is a single-user prototype and must not be exposed publicly as is |
 
@@ -79,8 +84,8 @@ The main findings, reported in §11: models trained on one popular dataset (ISOT
 The system has three tiers:
 
 1. **Presentation tier:** a React single-page application (SPA). Every page except the start page loads on its first visit, so opening the app does not download the charting library: 318 kB of JavaScript instead of 766 kB (minified; 105 instead of 233 kB compressed).
-2. **Application tier:** a FastAPI service that cleans the text, runs the models, generates explanations and computes statistics.
-3. **Data tier:** PostgreSQL, which stores the predictions. Trained models and their evaluation results are files (`backend/ml_models/`) loaded at startup.
+2. **Application tier:** a FastAPI service that cleans the text, runs the models, generates explanations, computes statistics and, if it is installed, checks claims against Wikipedia.
+3. **Data tier:** PostgreSQL, which stores the predictions and the claim checks. Trained models, the claim check's pretrained models and the evaluation results are files (`backend/ml_models/`) loaded at startup.
 
 Training runs offline in separate scripts (`backend/train/`). The API never trains; it only loads the saved pipelines.
 
@@ -89,35 +94,39 @@ flowchart LR
     user([User / browser])
 
     subgraph Frontend["React SPA (Vite, nginx in Docker)"]
-        pages["Pages: Predict, Compare, Explainability,<br/>Dashboard, Analytics, History,<br/>Model performance, About"]
+        pages["Pages: Predict, Compare, Explainability,<br/>Claim check, Dashboard, Analytics,<br/>History, Model performance, About"]
         api_client["api.js (axios)"]
         pages --> api_client
     end
 
     subgraph Backend["FastAPI service"]
-        routes["Routes<br/>prediction.py, analytics.py"]
+        routes["Routes<br/>prediction.py, analytics.py, claims.py"]
         schemas["Pydantic schemas<br/>(validation)"]
         predictor["predictor.py"]
         prep["preprocessing.py"]
         explainer["explainer.py"]
         manager["model_manager.py"]
         transformer["transformer_model.py, lstm_model.py<br/>(optional, PyTorch)"]
+        claims["services/claims/<br/>extract, retrieve, nli, verify<br/>(optional, PyTorch)"]
         routes --> schemas
         routes --> predictor
+        routes --> claims
         predictor --> prep
         predictor --> manager
         predictor --> explainer
         manager --> transformer
     end
 
-    files[("ml_models/<br/>*.pkl, distilbert/,<br/>metrics.json, cross_dataset.json")]
-    db[("PostgreSQL<br/>predictions")]
+    files[("ml_models/<br/>*.pkl, bilstm/, distilbert/, nli/, embedder/,<br/>metrics.json, cross_dataset.json")]
+    db[("PostgreSQL<br/>predictions, claim_checks")]
+    wiki(["Wikipedia API,<br/>Google Fact Check Tools<br/>(only with a key)"])
+    cache[("data/cache/<br/>evidence cache")]
 
     subgraph Offline["Offline training (backend/train)"]
         data[("ISOT CSVs +<br/>WELFake CSV")]
         train["train_all.py / common.py"]
         cross["cross_dataset.py"]
-        bert["train_distilbert.py<br/>(GPU)"]
+        bert["train_distilbert.py,<br/>train_lstm.py (GPU)"]
         data --> train
         data --> cross
         data --> bert
@@ -127,10 +136,34 @@ flowchart LR
     api_client -- "HTTP / JSON" --> routes
     routes -- "SQLAlchemy session" --> db
     manager -- "load at startup" --> files
+    claims -- "load at startup" --> files
+    claims -- "HTTPS, paced" --> wiki
+    claims --> cache
     train -- "joblib + JSON" --> files
     cross -- "JSON" --> files
     bert -- "weights + JSON" --> files
 ```
+
+### Claim-check pipeline
+
+The claim check (`app/services/claims/`, §9) is a separate path through the API. It runs only when the user asks (`POST /verify-claims`), and the API starts and serves the style models without it; `/health` says whether it is available and, if not, why.
+
+```mermaid
+flowchart LR
+    article["Article text"] --> extract["extract.py<br/>sentences (NLTK Punkt),<br/>rules pick at most 8<br/>check-worthy claims"]
+    extract --> query["retrieve.py<br/>search terms: names and years,<br/>else the first content words"]
+    query -->|"paced requests"| wiki(["Wikipedia: search,<br/>then the best page in full"])
+    query -.->|"only with a key"| fc(["Google Fact Check Tools"])
+    query ---|"answers kept 30 days"| cache[("data/cache/")]
+    wiki --> passages["3-sentence passages<br/>ranked by MiniLM similarity,<br/>the top 5 kept"]
+    passages --> nli["nli.py<br/>DeBERTa-v3 NLI:<br/>P(entailment), P(contradiction)"]
+    fc --> nli
+    nli --> verify["verify.py<br/>relevance ≥ 0.5, support ≥ 0.5,<br/>contradiction ≥ 0.7<br/>(both met: conflict)"]
+    verify --> result["Verdict and evidence per claim,<br/>counts, no overall verdict"]
+    result --> db[("claim_checks")]
+```
+
+Each claim needs two Wikipedia requests, and Wikimedia answers 10 requests a minute from a client without contact details in its User-Agent (200 with them), so the first check of an article with 8 claims takes over a minute and a half; with the evidence cached it takes 1–2 s on a GPU (§11). A source that fails for some claims adds a warning to the result; the request fails (504) only if no evidence could be fetched for any claim.
 
 ### Deployment
 
@@ -141,7 +174,7 @@ flowchart LR
     api -- "db:5432" --> pg[("db<br/>postgres:17<br/>volume pgdata")]
 ```
 
-`docker compose up --build` starts the three services. The backend waits for PostgreSQL's health check and applies database migrations at startup. The frontend's API URL is set at build time (`VITE_API_URL`). The database has no host port, so it does not clash with a local PostgreSQL installation. Its password defaults to `postgres`, which is acceptable only locally; the README explains how to set another. The backend runs as an unprivileged user, not as root. The Docker image contains the four TF-IDF models only: PyTorch and the 269 MB DistilBERT weights would multiply the image size, and the weights are not stored in Git. DistilBERT is served when the backend runs locally with them installed (README, "Optional: DistilBERT").
+`docker compose up --build` starts the three services. The backend waits for PostgreSQL's health check and applies database migrations at startup. The frontend's API URL is set at build time (`VITE_API_URL`). The database has no host port, so it does not clash with a local PostgreSQL installation. Its password defaults to `postgres`, which is acceptable only locally; the README explains how to set another. The backend runs as an unprivileged user, not as root. The Docker image contains the four TF-IDF models only: PyTorch and the 269 MB DistilBERT weights would multiply the image size, and the weights are not stored in Git. For the same reason the image has no claim check, whose two pretrained models take 469 MB (378 MB for the NLI model, 91 MB for the sentence embedder). The BiLSTM, DistilBERT and the claim check are served when the backend runs locally with them installed (README, sections "Optional: …").
 
 ## 4. Technology choices
 
@@ -153,6 +186,7 @@ flowchart LR
 | Machine learning | scikit-learn 1.10 `Pipeline(TfidfVectorizer, classifier)` | Trains in about a minute on a CPU, predicts in under a millisecond per article, gives interpretable weights, and saves the vectorizer together with the model |
 | Transformer model (optional) | PyTorch 2.11 (CUDA 12.8) + Hugging Face Transformers 5.27, `distilbert-base-uncased` | DistilBERT keeps about 97% of BERT's language-understanding performance at 60% of its size, so it fine-tunes on a 6 GB consumer GPU and runs on a CPU |
 | Recurrent model (optional) | PyTorch 2.11, a bidirectional LSTM built in the project | Reads word order without any pretraining, trains in minutes on the same GPU, and a 27 MB model runs on a CPU |
+| Claim check (optional) | NLI model `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (MIT), sentence embedder `sentence-transformers/all-MiniLM-L6-v2` (Apache 2.0), NLTK Punkt, httpx and the MediaWiki API | Pretrained models, so nothing is trained and no claims labelled true or false are needed. The NLI model was fine-tuned on MultiNLI, FEVER-NLI and ANLI (FEVER pairs claims with Wikipedia evidence, the task closest to this one) and runs on a 6 GB GPU or a CPU; the small embedder (91 MB) ranks the passages before the slower NLI model reads the best five; Wikipedia is broad, free and needs no key |
 | Text cleaning | NLTK stopword list and regular expressions | Simple, deterministic and identical at training and inference time |
 | Frontend | React 19, Vite 8, React Router | Component model, fast development builds |
 | Styling and charts | Tailwind CSS v4, Recharts | Utility classes on CSS variables give light and dark themes without duplicate styles; Recharts renders accessible SVG charts |
@@ -161,12 +195,15 @@ flowchart LR
 
 Classical models were chosen over deep learning for the first version because they train on a CPU in minutes, are fast to serve, and their weights can be read directly, which makes the explanations exact (§12). DistilBERT was added afterwards as an optional fifth model, to measure what a pretrained language model gains over bag-of-words features, at the cost of a GPU for training and slower, approximate explanations. A BiLSTM followed as a sixth optional model. It reads word order like DistilBERT but learns its word vectors only from the training articles, so comparing the three kinds of model separates what word order adds from what pretraining on general text adds.
 
+**Why the claim check gives no overall score.** The two signals answer different questions: the style score says how much an article reads like the sources labelled unreliable in the training data, the claim check whether single claims agree with an encyclopedia. Weighting them into one number would need articles labelled by the truth of their claims, which the project does not have (§6), and would hide which signal caused a result. Most claims get NOT ENOUGH EVIDENCE (§11), which counts neither for nor against an article, so the verdict counts cannot be turned into a probability either. The interface therefore shows the two signals side by side, each with its own labels and colours, and the claim check gives verdicts per claim only.
+
 ## 5. Database design
 
-Only predictions are stored. Training metrics are versioned files, not database rows. The schema is managed by Alembic (`backend/migrations/versions`):
+Two tables store the predictions and the claim checks. Training metrics are versioned files, not database rows. The schema is managed by Alembic (`backend/migrations/versions`):
 
 - `0001_initial` creates the `predictions` table if it does not exist, so databases created before Alembic upgrade cleanly.
 - `0002_prediction_metadata` adds `processing_ms`, `source` (default `predict` for existing rows) and `comparison_id`, and indexes `created_at` and `comparison_id`.
+- `0003_claim_checks` creates the `claim_checks` table of the optional claim check.
 
 ```mermaid
 erDiagram
@@ -175,15 +212,29 @@ erDiagram
         text article "original article text"
         string prediction "FAKE or REAL"
         float confidence "probability of the predicted class, 0-1"
-        string model "logistic | svm | random_forest | naive_bayes | distilbert"
+        string model "logistic | svm | random_forest | naive_bayes | bilstm | distilbert"
         float processing_ms "cleaning + model time, NULL for old rows"
         string source "predict | compare"
         string comparison_id "groups the rows of one comparison"
         datetime created_at "UTC, set on insert, indexed"
     }
+    CLAIM_CHECKS {
+        int id PK
+        datetime created_at "UTC, set on insert, indexed"
+        text article "the checked text"
+        json results "claims, evidence, scores, warnings, versions"
+        int claims_checked
+        int supported
+        int contradicted
+        int not_enough_evidence
+        float processing_ms
+        string nli_model "NLI model and revision"
+    }
 ```
 
 A comparison is stored as one row per model sharing a `comparison_id`. This keeps one row per model decision, so per-model statistics need no special cases, and the `source` filter can include or exclude comparisons. Explanations from the Explainability page are not stored.
+
+A claim check is one row of `claim_checks`: the article, the whole response as JSON (the claims with their offsets, the evidence and its scores, warnings, model versions and thresholds), and the verdict counts and processing time as columns for the list of saved checks. Claim checks are never written to `predictions`, so the history, statistics and analytics describe the style models only.
 
 `created_at` is indexed because the history is sorted and the analytics are filtered by date. Search uses `LIKE` with escaped wildcards; for a much larger table, a PostgreSQL full-text index would be the next step.
 
@@ -230,6 +281,8 @@ The subject categories do not overlap at all: knowing an article's category tell
 The task the models learn is therefore *"does this article read like the sites labelled unreliable, or like Reuters?"*, not *"are its claims false?"*. Every accuracy in this document measures the first. §11 measures how much of it can be achieved without reading any content words, and how the models react when only the style or only the claim of an article changes.
 
 **A test set labelled by a fact-checker.** To measure the second question directly, the served models are also scored on LIAR (Wang, 2017), which is never used for training: 12,836 short statements, dating primarily from 2007–2016 and three quarters of them by Republican or Democratic speakers, each rated by PolitiFact on a six-point scale (*true*, *mostly true*, *half true*, *barely true*, *false*, *pants on fire*). Its licence allows research use only, so a script downloads it and checks its checksum (`data/download_liar.py`); the data is not stored in the repository. The statements are cleaned like the articles. 18 statements whose cleaned text has two different ratings and 27 repeats are removed, and so are 35 statements found word for word inside a training article (none is identical to one). 12,756 remain: 2,053 rated true, 2,453 mostly true, 2,623 half true, 2,101 barely true, 2,483 false and 1,043 pants on fire.
+
+**Test material for the claim check.** The claim check is pretrained and has no training data of its own. It is tested on four sets (§10): 40 short claims about well-known facts, written for this project in true/false and negated pairs; the twelve robustness articles about a fictional town (§11) and three news-agency-style articles about real facts, each in a true and a false version; 100 test articles of the two datasets; and 100 LIAR statements. FEVER (Thorne et al., 2018), a benchmark of claims written from Wikipedia sentences and labelled supported, refuted or not enough info, is not used in this version: its evidence is given as sentence numbers in a 2017 Wikipedia dump of well over 1 GB, and the NLI model was partly trained on FEVER claims, so its results there would show a best case rather than its performance on news. The PolitiFact part of FakeNewsNet is not used either: it gives the articles' web addresses, so the articles would have to be collected from the original sites.
 
 ## 7. Text preprocessing
 
@@ -319,6 +372,26 @@ DistilBERT is a 6-layer transformer (66 million parameters) distilled from BERT 
 | Hardware | NVIDIA GTX 1660 (6 GB), 32-bit floats; mixed precision was 4.7 times slower on this GPU, which has no tensor cores |
 
 The truncation is a real limitation: a long article is judged on its beginning only. Temperature scaling was needed because the fine-tuned network was over-confident; *T* > 1 softens its probabilities without changing any prediction. Its training settings are common values for fine-tuning DistilBERT and were not tuned; as for every model, nothing was chosen on the test data.
+
+### Claim check (optional second signal)
+
+The claim check is not a classifier, and nothing in it is trained in this project. For each check-worthy sentence of an article it searches Wikipedia for passages and lets a pretrained natural language inference (NLI) model decide whether a passage *entails* the sentence, *contradicts* it, or neither. The answer is a verdict per claim, SUPPORTED, CONTRADICTED or NOT ENOUGH EVIDENCE, with the evidence behind it (`app/services/claims/`; the pipeline is drawn in §3):
+
+1. **Claim extraction** (`extract.py`). The article is split into sentences with NLTK's pretrained Punkt model, extended with titles it does not know, such as "Gov.". Rules skip the sentences an encyclopedia cannot confirm, each with a reason that the interface shows: fewer than 6 or more than 60 words, questions, quotations alone, opinions ("I think", "should"), first-person statements, sentences that start with a pronoun, publishing boilerplate (the patterns of §7), and sentences without a capitalised name, a number or a date. Reported speech ("X said that Y", "Y, X said", "Y, according to X") is checked as Y, because an encyclopedia records events, not who said what. Sentences with more kinds of signal (name, number, date) come first; at most 8 are checked, in text order. Each claim keeps its character offsets, so the interface can mark it in the article.
+2. **Evidence retrieval** (`retrieve.py`). The search terms are the claim's names (runs of capitalised words) and years, or its first content words if it has no names; the whole sentence would usually find nothing, because Wikipedia's search expects every word in a page. One request returns the three best pages with their introductions and a second the best page in full. The pages are cut into passages of three sentences; the 40 per page that share most words with the claim are ranked by the cosine similarity of their sentence embeddings (all-MiniLM-L6-v2) to the claim, and the five most similar go on. With a Google Fact Check Tools key, published fact-checks of similar claims are added. Requests are paced to Wikimedia's rate limit, retried once after HTTP 429 or 503, and cached on disk for 30 days; when Wikipedia cannot be reached, an older cached answer is used and the result says so.
+3. **Natural language inference** (`nli.py`). DeBERTa-v3-base, fine-tuned on MultiNLI, FEVER-NLI and ANLI, reads each passage as the premise and the claim as the hypothesis and gives P(entailment), P(neutral) and P(contradiction).
+4. **Decision** (`verify.py`), per claim:
+
+| Rule | Setting |
+|---|---|
+| Relevance gate | Only evidence with a similarity of at least 0.5 to the claim may decide. NLI models often call a passage on the same topic but about another year or figure a contradiction |
+| Support | P(entailment) ≥ 0.5 |
+| Contradiction | P(contradiction) ≥ 0.7: stricter, because a wrong CONTRADICTED does more harm than a wrong SUPPORTED |
+| Conflict | If relevant evidence both supports and contradicts the claim, the verdict is NOT ENOUGH EVIDENCE, marked as a conflict |
+| Fact-checks | A published rating decides only if it is unambiguous ("False", "True" and the like) and the NLI model finds that the reviewed claim and the article's claim match in the direction the logic needs: a TRUE rating carries over if the reviewed claim entails the article's claim, a FALSE rating if the article's claim entails the reviewed one |
+| Time limit | 90 s per article; claims not reached by then are reported as not checked |
+
+There is no overall verdict for the article. The thresholds are defaults and were not tuned on labelled data. The relevance threshold was set by hand during development, from the similarities of passages that decided a few hand-written claims about well-known facts, like those of the sanity set (§10), so that set is not an entirely independent test of this one setting. Every result records the model revisions and thresholds it was made with.
 
 ## 10. Training and evaluation method
 
@@ -438,6 +511,18 @@ flowchart LR
 ### Fact-checker labels
 
 `train/truth_eval.py` (`ml_models/truth_eval.json`) scores the six served models, unchanged, on the 12,756 LIAR statements (§6). The six ratings are mapped to the project's two labels in two ways. The main mapping uses FAKE = *pants on fire*, *false* or *barely true* and REAL = *mostly true* or *true*, and leaves *half true* out (10,133 statements). The second counts *half true* as REAL as well (all 12,756), the common three-against-three split. The TF-IDF models receive the `clean_text` output and the neural models the lightly cleaned text, as in the API, and a prediction is FAKE when P(FAKE) ≥ 0.5. The metrics are those above, with 95% bootstrap intervals for accuracy, F1 and ROC-AUC (1,000 resamples, seed 42). For comparison, the report also gives what needs no model: answering the majority class every time, and giving every statement the share of FAKE statements as P(FAKE) (for the Brier score). Finally, it gives the mean P(FAKE) for each of the six ratings.
+
+### Claim-check evaluation
+
+`train/eval_claims.py` evaluates the claim check with its served settings: the thresholds of §9, 8 claims per article and 5 passages per claim, no fact-check key, and no contact details in the User-Agent, so 10 Wikipedia requests a minute. Each part writes one section of `ml_models/claim_check_eval.json` with its date and settings. Nothing was tuned on these sets. Wikipedia's answers are cached (`data/cache/eval/`), so a rerun reads the same evidence and sends no requests.
+
+- **Sanity set.** 40 author-written claims about well-known facts (capitals, geography, history, science): 14 true/false pairs and 6 negation pairs. Each claim is checked on its own, without extraction. The expected verdict is never NOT ENOUGH EVIDENCE, so that answer counts as a miss, and wrong verdicts are counted apart from misses.
+- **Robustness articles.** The twelve Northbridge articles of the robustness check (§11). The town is fictional, so every claim should get NOT ENOUGH EVIDENCE, and the absurd claim of B1 must not be SUPPORTED. Three news-agency-style articles about real, stable facts are added, each in a true and a false version that differ only in one key claim: the Amazon flows into the Atlantic or the Pacific Ocean (R1), the Berlin Wall fell in 1989 or 1979 (R2), Wellington or Auckland is the capital of New Zealand (R3). Both signals score every version.
+- **News articles.** 100 test articles, 25 labelled FAKE and 25 REAL from each dataset's test split (seed 42), checked with live Wikipedia: claims per article, the share of each verdict, and the time. A first pass without a time limit measures the uncached time per article; a second pass from the cache applies the served limit of 90 s and checks that the verdicts repeat. The publisher labels say nothing about single claims, so they cannot serve as expected verdicts. Instead, 50 of the decided verdicts are written to a review sheet, to be marked by hand as correct, wrong, or based on irrelevant evidence, noting where a wrong CONTRADICTED comes from the article's age.
+- **LIAR statements.** 100 statements (§6), 50 from each side of the main mapping (seed 42), with PolitiFact's "Says …" prefix removed, so that the claim itself is checked.
+- **Time.** `train/claim_timing.py` (`ml_models/claim_timing.json`) checks three test articles with 8 claims each, first with an empty cache and then from the cache, on the GPU and on the CPU, with the served NLI model and a smaller one (DeBERTa-v3-xsmall).
+
+FEVER is not part of the evaluation (§6).
 
 ## 11. Results
 
@@ -595,6 +680,8 @@ Accuracy on the ISOT / WELFake test splits:
 
 TF-IDF models trained on ISOT alone reach 95–98% on ISOT but only 54–61% on WELFake, close to the 56% obtained by always answering REAL. The reverse direction (setup C) also drops, to 65–71% on ISOT. Each dataset therefore teaches mostly its own sources' style. Training on both (setup B) costs at most 2.5 points on ISOT and gains 21–35 points on WELFake, which is why the application serves the setup-B models.
 
+The probabilities suffer more than the accuracy. Trained on ISOT alone and scored on WELFake, every model except the Random Forest has a Brier score between 0.348 and 0.397, worse than the 0.25 of giving every article P(FAKE) = 0.5; the under-confident forest, whose probabilities seldom approach 0 or 1, scores 0.238. Trained on WELFake alone and scored on ISOT, the models score 0.189–0.265. On sources it was not trained on, a model's confident probability cannot be taken at face value.
+
 DistilBERT does not clearly transfer better. Trained on ISOT alone, it reaches the highest accuracy on WELFake (64.1%, 3.4 points above the best TF-IDF model) but the lowest F1 for the FAKE class (0.431 against 0.60–0.65), and its ROC-AUC (0.722) is below Random Forest's (0.741). The models fail in opposite directions: the ISOT-only TF-IDF models label 58–75% of the WELFake real articles FAKE, while DistilBERT labels 69% of the WELFake fake articles REAL (recall 0.31). Because 56% of the WELFake test articles are real, erring towards REAL raises accuracy without separating the classes any better. In the other direction (setup C) DistilBERT is better on every measure: 77.2% accuracy on ISOT against 65–71%, F1 0.722 against 0.50–0.62 and ROC-AUC 0.848 against 0.75–0.79. Pretraining on general English therefore helps in one direction only, and a fine-tuned transformer still learns mainly the style of its training sources. With both datasets (setup B) it loses only 0.4 points on ISOT and gains 33 points on WELFake.
 
 The BiLSTM, which reads word order but has no pretraining, sides with the TF-IDF models. Trained on ISOT alone it reaches 98.0% on ISOT and 56.1% on WELFake, labelling 71% of the WELFake real articles FAKE; trained on WELFake alone it reaches 64.4% on ISOT and labels 75% of the ISOT fake articles REAL (F1 0.389, the lowest of all models). Its ROC-AUC is the highest of all models in setup A (0.744) and second to DistilBERT's in setup C (0.841 against 0.848), so its scores rank the unseen articles somewhat better than the TF-IDF models' do, but the 50% threshold it learned on one dataset does not carry over to the other.
@@ -699,7 +786,60 @@ Function words alone recognise the class of 92.2% of ISOT articles, close to the
 
 LR = logistic regression, RF = Random Forest, NB = Naive Bayes; spread = highest minus lowest P(FAKE) in the group. With the first preprocessing version (`ml_models/preprocessing_v1/robustness.json`) B3 and B4 gave identical inputs and identical scores for the four TF-IDF models.
 
-The TF-IDF models follow style: the same facts move the SVM from 0.04 as a wire report to 0.91 as a tabloid post and logistic regression from 0.04 to 0.92, and paraphrase 3 of the wire report reaches 0.81 and 0.80. None of the six models reacts to the claim: the absurd claim (a wall against satellites reading residents' thoughts) and the reversed vote score like the original, and negating the vaccine sentence moves P(FAKE) by at most 0.08. DistilBERT is stable across wording and judges every wire-style article REAL with P(FAKE) ≤ 0.007, the absurd one included. The BiLSTM follows style and wording like the TF-IDF models, but less strongly (spreads 0.40 and 0.30): the blog version of the facts raises it from 0.02 to 0.42 and paraphrase 3 to 0.32, though it never crosses 0.5 on these articles. With one article per condition these results illustrate the behaviour rather than estimate it, but they agree with §6 and the probes above: the models recognise how an article is written, not whether it is true.
+The TF-IDF models follow style: the same facts move the SVM from 0.04 as a wire report to 0.91 as a tabloid post and logistic regression from 0.04 to 0.92, and paraphrase 3 of the wire report reaches 0.81 and 0.80. None of the six models reacts to the claim: the absurd claim (a wall against satellites reading residents' thoughts) and the reversed vote score like the original, and negating the vaccine sentence moves P(FAKE) by at most 0.08. DistilBERT is stable across wording and judges every wire-style article REAL with P(FAKE) ≤ 0.007, the absurd one included. The BiLSTM follows style and wording like the TF-IDF models, but less strongly (spreads 0.40 and 0.30): the blog version of the facts raises it from 0.02 to 0.42 and paraphrase 3 to 0.32, though it never crosses 0.5 on these articles. With one article per condition these results illustrate the behaviour rather than estimate it, but they agree with §6 and the probes above: the models recognise how an article is written, not whether it is true. The claim check's answers on the same articles follow.
+
+### Claim check
+
+From `claim_check_eval.json` and `claim_timing.json`, with the settings of §9 and §10. The verdicts are about single claims; whether an article is reliable is a different question.
+
+**Sanity set** (40 author-written claims about well-known facts):
+
+| Expected verdict | SUPPORTED | CONTRADICTED | NOT ENOUGH EVIDENCE |
+|---|---|---|---|
+| SUPPORTED (20 true claims) | 12 | 0 | 8 |
+| CONTRADICTED (20 false claims) | 0 | 15 | 5 |
+
+The check decided 27 of the 40 claims, all of them correctly, and answered NOT ENOUGH EVIDENCE for the other 13. Nine of the 13 are conflicts: one relevant passage supported the claim and another contradicted it. The conflict rule both costs and protects. "Sydney is the capital city of Australia" was supported by a passage calling Sydney "Australia's financial capital" (P(entailment) 0.84) and contradicted by another, so it ended undecided rather than wrongly SUPPORTED. The other misses come from retrieval: the search term "Au" found the page on the astronomical unit instead of gold, a section heading ("Melting and boiling points of water") was read as a passage, a search for "Lake Superior" without the word "deepest" found passages that decide nothing, and the closest passage on Mount Everest stayed just below the relevance gate (similarity 0.45). Both claims of a pair were right in 9 of the 20 pairs, among them three of the six negation pairs (the Moon, Iceland and the Eiffel Tower). Three of the claims ("The Moon orbits the Earth.", "Penguins cannot fly.", "Penguins can fly.") have fewer than 6 words, so in an article the extractor would skip them.
+
+**Robustness articles.** The twelve Northbridge articles give 42 claims: 41 get NOT ENOUGH EVIDENCE, and one gets CONTRADICTED, which is wrong. Paraphrase C3 names a council member, David Ruiz, and a passage of the Wikipedia page "David Ruiz" about another man of that name ("David Resendez Ruíz, American plaintiff in Ruiz v. Estelle") passed the relevance gate (similarity 0.51) and was read as a contradiction (0.91). The absurd claim of B1 is not SUPPORTED: the check cannot refute what no source covers, but it does not confirm it either.
+
+**Both signals on a true and a false version of the same article:**
+
+| Pair | Key claim (true / false version) | Claim check, true version | Claim check, false version | Style models |
+|---|---|---|---|---|
+| R1 | The Amazon flows into the Atlantic / the Pacific Ocean. | SUPPORTED | CONTRADICTED | REAL for both versions, every model |
+| R2 | The Berlin Wall fell in 1989 / in 1979. | NOT ENOUGH EVIDENCE (conflict) | CONTRADICTED | REAL for both versions, every model |
+| R3 | Wellington / Auckland is the capital of New Zealand. | SUPPORTED | NOT ENOUGH EVIDENCE (conflict) | REAL for both versions, every model |
+
+Changing the key claim moves the style models' P(FAKE) by at most 0.03 (Naive Bayes in R1). The claim check judges four of the six key claims correctly, gives no wrong verdict, and gives the two versions of every pair different verdicts. Both misses are conflicts: in R3 the false version is contradicted by "Between 1842 and 1865, Auckland was the capital city of New Zealand. … The capital was moved to the more centrally located Wellington in 1865." (P(contradiction) 0.996), but another passage was read as support. The style signal cannot tell the versions apart; the claim check can, when an encyclopedia covers the claim.
+
+**News articles** (100 test articles, 599 claims):
+
+| Articles | Claims | SUPPORTED | CONTRADICTED | NOT ENOUGH EVIDENCE |
+|---|---|---|---|---|
+| All 100 | 599 | 22 (3.7%) | 35 (5.8%) | 542 (90.5%) |
+| 50 labelled FAKE | 256 | 12 (4.7%) | 11 (4.3%) | 233 (91.0%) |
+| 50 labelled REAL | 343 | 10 (2.9%) | 24 (7.0%) | 309 (90.1%) |
+
+- Nine claims in ten get NOT ENOUGH EVIDENCE: Wikipedia covers well-known facts, not the particular events a news article reports. 41 of the 100 articles have at least one decided claim; 3 claims were conflicts.
+- The verdicts do not follow the publisher labels: claims from articles labelled REAL were contradicted more often than claims from articles labelled FAKE (7.0% against 4.3%) and supported less often (2.9% against 4.7%). This does not show that the real articles are wrong. A first reading of the decided verdicts, before the review by hand, finds many resting on passages about another time or event. For example, an ISOT article's "No charges have been brought against Netanyahu" is contradicted by a passage on his indictment in 2019. A few extracted claims are not sentences at all: a heading ("Stomach Upset, Heartburn, and other GI problems") and a site footer ("Pravda.Ru Read article on the Russian version of Pravda.Ru") passed the extractor, and both were SUPPORTED.
+- The articles had 6.0 claims on average (at most 8); 50 of them had more check-worthy sentences than the 8 that were checked, and 2 had none.
+- Without a cache, an article took 10.9 Wikipedia requests and 77 s on average (median 89 s, at most 131 s), and 47 of the 100 would exceed the served limit of 90 s, which reports the remaining claims as not checked. From the cache and with the limit, an article took 1.8 s on average, and every verdict was the same. 11 articles got a warning because Wikipedia sent an unreadable answer for some claims, which were then checked without its evidence; none failed.
+- The review by hand of 50 decided verdicts (22 SUPPORTED, 28 CONTRADICTED) is not done yet, so the share of correct verdicts on news is not known. The news part also ran before the extractor learned titles such as "Gov." (§9): Punkt had cut sentences such as "… and New Jersey Gov. Chris Christie" after "Gov.", and the change alters the claims of a few of the 100 articles.
+
+**LIAR statements** (100). 34 statements had no check-worthy sentence, and 2 failed because Wikipedia sent an unreadable answer. The other 64 gave 67 claims; 36 statements led to a relevant passage, and 8 got a verdict. The 4 SUPPORTED statements are rated true or mostly true, and the 4 CONTRADICTED ones barely true, false or pants on fire; one more ended in a conflict. Eight verdicts are too few for a rate, but none goes against PolitiFact's rating. A statement took 8.3 s on average (117 requests in all).
+
+**Time** (three test articles with 8 claims each):
+
+| Setting | Mean per article | Slowest |
+|---|---|---|
+| First check, 10 requests a minute, GTX 1660 | 97.3 s | 104.3 s |
+| Cached evidence, DeBERTa-v3-base (served), GTX 1660 | 1.4 s | 1.6 s |
+| Cached evidence, DeBERTa-v3-base (served), CPU | 7.3 s | 8.2 s |
+| Cached evidence, DeBERTa-v3-xsmall, GTX 1660 | 0.9 s | 1.1 s |
+| Cached evidence, DeBERTa-v3-xsmall, CPU | 4.7 s | 5.7 s |
+
+Waiting for Wikipedia's rate limit takes almost all of a first check; judging the cached evidence takes 1.4 s per article on the GPU. The smaller NLI model is faster but did not give the same verdicts on the same evidence: it contradicted one claim in each of the three articles, where the served model supported one claim in one article and contradicted one in another.
 
 ## 12. Explainability
 
@@ -745,11 +885,12 @@ So the models partly recognise where and when an article was written. This is wh
 
 ```mermaid
 flowchart TD
-    main["app/main.py<br/>lifespan: load models, run migrations<br/>CORS, request logging, exception handlers"]
+    main["app/main.py<br/>lifespan: load models and the claim check,<br/>run migrations<br/>CORS, request logging, exception handlers"]
     main --> r1["routes/prediction.py<br/>/predict /compare /explain<br/>/models /models/{m}/features<br/>/history /history/{id} /stats /model-stats /health"]
     main --> r2["routes/analytics.py<br/>/analytics"]
-    r1 & r2 --> sch["schemas/*.py<br/>Pydantic request and response models"]
-    r1 & r2 --> dbm["database/db.py, models.py<br/>engine, get_db(), migrate_db(), Prediction"]
+    main --> r3["routes/claims.py<br/>/verify-claims /claim-checks<br/>/claim-checks/{id}"]
+    r1 & r2 & r3 --> sch["schemas/*.py<br/>Pydantic request and response models"]
+    r1 & r2 & r3 --> dbm["database/db.py, models.py<br/>engine, get_db(), migrate_db(),<br/>Prediction, ClaimCheck"]
     dbm --> mig["migrations/ (Alembic)"]
     r1 --> pr["services/predictor.py"]
     pr --> pp["services/preprocessing.py"]
@@ -757,6 +898,8 @@ flowchart TD
     pr --> ex["services/explainer.py"]
     mm --> tm["services/transformer_model.py<br/>DistilBERT wrapper (optional)"]
     mm --> lm["services/lstm_model.py<br/>BiLSTM wrapper (optional)"]
+    r3 --> cc["services/claims/<br/>extract, retrieve, cache, nli, verify<br/>(optional, PyTorch)"]
+    ccfg["services/claims/config.py<br/>CLAIM_* settings"] --> cc
     cfg["app/config.py<br/>.env: DATABASE_URL, CORS_ORIGINS, LOG_LEVEL"] --> main
     cfg --> dbm
     tr["train/common.py, external.py"] --> pp
@@ -764,6 +907,7 @@ flowchart TD
 
 - **Startup.** The FastAPI lifespan loads every model once (`model_manager.load_models`). A model that fails to load is recorded and skipped; `/health` lists it, and only requests for that model fail. Then `migrate_db()` runs `alembic upgrade head`.
 - **Optional neural models.** PyTorch is imported only when the BiLSTM or DistilBERT is loaded (`model_manager.OPTIONAL_MODELS`, `load_optional_model`). If PyTorch or a model's weights (`ml_models/bilstm/`, `ml_models/distilbert/`) are missing, `/health` reports why, `/predict` with that model returns 503, and Compare runs the models that are loaded. `LstmClassifier` (`services/lstm_model.py`) and `TransformerClassifier` (`services/transformer_model.py`) have the same `predict_proba` interface as a scikit-learn pipeline, so prediction, comparison and evaluation code treat all six models alike; each declares an `input_kind`, from which the predictor gives it the lightly cleaned text and lets it explain itself. They run on the GPU when CUDA is available and on the CPU otherwise.
+- **Optional claim check.** At startup `claims/__init__.py` loads the NLI model and the sentence embedder if `CLAIM_CHECK_ENABLED` is on, and otherwise records why the check is unavailable (switched off, PyTorch missing, models not downloaded). `/health` reports it as `claim_check`, apart from the style models, so the API, the Docker image and the CI smoke test work without it. `POST /verify-claims` runs it and saves the result to `claim_checks`; `GET /claim-checks` lists the saved checks, and `GET` and `DELETE /claim-checks/{id}` open or delete one.
 - **Sessions.** Each request gets a SQLAlchemy session from the `get_db()` dependency, which closes it afterwards and rolls back on error.
 - **Validation.** Pydantic schemas check text length, model names, paging limits and filter values before any code runs, and describe the responses for the OpenAPI documentation.
 - **Logging.** A middleware logs method, path, status code and duration of each request. Query strings and article text are never logged, since search terms and articles may be sensitive.
@@ -819,7 +963,9 @@ Confidence is the probability of the predicted class, `max(P(FAKE), 1 − P(FAKE
 | Text too short or long, unknown model, invalid filter | 422 | Pydantic schema |
 | No words left after cleaning | 422 | `EmptyTextError` mapped in the route |
 | Requested model not loaded | 503 | `ModelUnavailableError` mapped in the route |
-| Saved prediction not found | 404 | History routes |
+| Saved prediction or claim check not found | 404 | History and claim-check routes |
+| Claim check not installed or switched off | 503 | `ClaimCheckUnavailableError` mapped in `routes/claims.py` |
+| No evidence source could be reached for any claim | 504 | `EvidenceUnavailableError` mapped in `routes/claims.py`; a source that fails for some claims only adds a warning |
 | Any `SQLAlchemyError` | 503 | Exception handler in `main.py` |
 | Anything else | 500 with a generic message | Exception handler in `main.py` |
 
@@ -866,10 +1012,11 @@ flowchart TD
 | Backend API | pytest + FastAPI `TestClient`, temporary SQLite database | Every endpoint (success, validation errors, empty-after-cleaning), comparisons saved per model, history search, filters, sort, pagination, detail and delete, statistics and analytics against hand-computed numbers, CORS, OpenAPI documentation |
 | Machine learning | pytest | Saved models are fitted TF-IDF pipelines with valid probabilities; explanation weights reproduce each model's own decision score; evaluation metrics against a hand-computed example; deduplication and a stratified, reproducible split; dateline and boilerplate removal, with checks that the surrounding sentences survive; negations kept, including apostrophe-less forms; DistilBERT probabilities, explanation signs and API use (run only when it is installed); the BiLSTM's tokenisation and vocabulary, and on a tiny untrained network its probabilities, padding invariance, temperature, explanation filtering, saving and loading, and API use (run wherever PyTorch is installed); the statistics of §10 (bootstrap resampling, McNemar p-values, Holm correction, calibration error, title matching) against hand-computed values; the LIAR loader (both label mappings, removal of conflicting, repeated and training-data statements) and its metrics against scikit-learn, on small hand-made files; the hyperparameter search on tiny data (the validation split, candidates that differ only in the searched setting, the size limit, the choice) and that the training scripts use the values it chose |
 | Database and reliability | pytest | Migrations on fresh and pre-migration databases (upgrade and downgrade, rows kept); lost database connections give 503 and other errors 500 without leaking details; sessions are rolled back and closed; logs exclude query strings |
+| Claim check | pytest with stand-ins for the NLI model, the embedder and Wikipedia (`tests/claim_fakes.py`, mocked HTTP); no network | Claim extraction (kept and skipped sentences with their reasons, character offsets, reported speech, the limit of 8 claims); retrieval (search terms, passages and their ranking, rate-limit pacing, the retry after HTTP 429, timeouts, the cache and its stale fallback, fact-check results, an API key never shown in warnings); the decision rule (thresholds, the relevance gate, conflicts, fact-check ratings in the valid direction only, the time limit, failing sources, no overall verdict); `/verify-claims` and the saved checks (503, 504, 422); the evaluation and demo scripts on fake evidence; with the downloaded models (skipped without them), that "safe" and "not safe" get opposite stances against the same passage |
 | Frontend | Vitest + Testing Library (jsdom), API mocked | Navigation to every page; prediction workflow and error messages; Compare, History, Dashboard, Analytics, Explainability and Model performance pages; the claim check under a prediction and on its page (runs only when asked, progress, unavailable state, errors, saved checks); claim marks by character offset; dialog focus handling; notifications; formatters, chart table views, theme; a placeholder while a page's code downloads, and a reload notice when the download fails |
 | System | GitHub Actions + Docker Compose | On every push to master and every pull request: both test suites, lint and build, then the full stack is built and checked: all models load, a prediction is saved in PostgreSQL and the SPA is served |
 
-The suites contain 297 backend and 106 frontend tests; all pass. With every optional part installed, one backend test is skipped: it checks the 503 response for a model that is not installed, and none is missing. Without PyTorch, as in CI, five BiLSTM tests (they need PyTorch but no trained weights) and four DistilBERT tests are skipped, and five more need the downloaded claim-check models. Some tests are parametrised over the models that are loaded, so CI collects 296 tests and runs 282. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
+The suites contain 300 backend and 106 frontend tests; all pass. With every optional part installed, one backend test is skipped: it checks the 503 response for a model that is not installed, and none is missing. Without PyTorch, as in CI, five BiLSTM tests (they need PyTorch but no trained weights) and four DistilBERT tests are skipped, and five more need the downloaded claim-check models. Some tests are parametrised over the models that are loaded, so CI collects 299 tests and runs 285. The backend tests use the real trained models, so a retrained model that breaks the API contract or the explanation maths fails the tests.
 
 ## 16. Limitations
 
@@ -883,6 +1030,13 @@ The suites contain 297 backend and 106 frontend tests; all pass. With every opti
 - **Negation is kept, not understood.** The TF-IDF models now receive "not", but treat it as one more word with a class weight; none of the models reverses its verdict when a claim is negated (§11).
 - **No unseen-publisher test.** Neither dataset records the publisher of each article, so accuracy on publishers absent from training cannot be measured directly; the cross-dataset setups are the closest substitute.
 - **A small hyperparameter search.** The TF-IDF models' settings come from one validation split and a few values per setting (§10). Naive Bayes's best smoothing lies at the edge of its grid, the Random Forest was limited to 300 trees by its file size, and the vectorizer, the BiLSTM and DistilBERT were not tuned, so a wider search might score slightly higher.
+- **The claim check decides little on news.** Wikipedia covers well-known facts, not the particular events that news reports: 90.5% of the claims from 100 test articles got NOT ENOUGH EVIDENCE (§11), and that answer says nothing about an article either way.
+- **Today's Wikipedia.** The claim check reads live Wikipedia, which changes, so the same claim can get another verdict later; the evaluation caches its evidence to stay repeatable. The datasets' articles are from 2016–17 and are compared with today's pages, so a claim that was true when it was written can be contradicted by later events (§11). A fixed dump, as FEVER uses, would avoid both, but would not know recent events.
+- **NLI and retrieval errors.** The NLI model can misread a passage: it contradicted a claim about a fictional council member with a passage about another man of the same name, and a passage about how Iceland formed 62 million years ago was enough to support "Iceland is an island in the North Atlantic Ocean" ([defence demo](DEMO.md)); the [API reference](API.md#post-verify-claims) shows a wrong CONTRADICTED for a true claim about the Eiffel Tower, read from a passage on plans to dismantle it in 1909. The search terms are built from capitalised words, so a claim without names can find the wrong page or none.
+- **Rule-based claim extraction.** The extractor misses claims without a name, number or date, lets through some non-claims (a heading, a site footer), checks a compound sentence as one claim, and stops at 8 claims per article (50 of the 100 test articles had more).
+- **The claim check is not yet measured against labelled evidence.** Its thresholds are defaults, not tuned; it was not scored on a benchmark such as FEVER (§6); and its verdicts on news claims have not been checked by hand yet, so its accuracy on news is unknown. The sanity set shows only that it can decide simple claims about well-known facts.
+- **Slow first checks.** Without contact details in the User-Agent, Wikimedia answers 10 requests a minute, so a first check of an article with 8 claims takes over a minute and a half and can reach the time limit of 90 s (47 of the 100 test articles would); cached checks take 1–2 s on a GPU and several seconds on a CPU.
+- **Neural training is not bit-for-bit reproducible.** The training scripts of the BiLSTM and DistilBERT fix their random seeds but do not force PyTorch's deterministic GPU algorithms, so retraining can give slightly different weights and scores. Retraining the linear SVM with unchanged settings reproduced its predictions exactly (§11).
 - **Prototype security.** There is no authentication or rate limiting; the application is intended for local or trusted use.
 - **Analytics describe this app's usage**, not the prevalence of fake news.
 
@@ -896,7 +1050,10 @@ The suites contain 297 backend and 106 frontend tests; all pass. With every opti
 - **Publisher-aware evaluation.** Use a dataset with per-article publisher and date labels (for example NELA-GT) to test on publishers and periods not seen in training.
 - **More and newer data.** Add datasets from other years, topics and languages, and evaluate on sources not seen in training (for example, leave-one-source-out testing).
 - **A wider hyperparameter search**: cross-validation instead of one validation split, smaller Naive Bayes smoothing, the vectorizer's settings, and the training settings of the BiLSTM and DistilBERT.
-- **Claim-level checking.** Link articles to fact-checking databases, so the system can point to evidence rather than style.
+- **Measure the claim check against labelled evidence.** Score the NLI step on FEVER with its gold evidence and the whole pipeline on FEVER's claims, as a best case, with the small NLI model (which never saw FEVER) for comparison; finish the review by hand of the news verdicts.
+- **Tune the claim check** on a labelled split (FEVER's `paper_dev`): the three thresholds, and other decision rules, such as letting the best passage decide instead of letting any contradiction block a verdict.
+- **Better evidence.** Search terms from entity linking instead of capitalised words, splitting compound claims, preferring the page about the claim's subject, Wikipedia as it was on the article's date (page revisions), and published fact-checks with an API key.
+- **Evaluation results in the interface.** Show the LIAR scores and the claim-check evaluation on the Model performance page.
 - **Production hardening.** User accounts, rate limiting, PostgreSQL full-text search for history, and monitoring.
 
 ## 18. Implemented and planned features
@@ -906,7 +1063,8 @@ The suites contain 297 backend and 106 frontend tests; all pass. With every opti
 | Models | Logistic Regression, calibrated Linear SVM, Random Forest, calibrated Naive Bayes; temperature-scaled BiLSTM and fine-tuned, temperature-scaled DistilBERT (both optional, local) | The neural models in Docker; full-length input for long articles; GloVe vectors for the BiLSTM |
 | Evaluation | Accuracy, precision, recall, F1, ROC-AUC, Brier, confusion matrices, timing; per-dataset scores; cross-dataset experiment for all six models; bootstrap confidence intervals, McNemar tests with Holm correction, calibration error and reliability diagrams; scores without near-duplicates and title overlaps; scores on statements rated by PolitiFact (LIAR); a hyperparameter search for the TF-IDF models on a validation split | Tuning the vectorizer and the neural models; leave-one-source-out evaluation; the LIAR scores on the Model performance page |
 | Explainability | Per-prediction term contributions for every model (gradient × input for the BiLSTM and DistilBERT); highlighted text; global top terms for the TF-IDF models | Integrated gradients or occlusion for the neural models |
+| Claim check | Optional second signal: claim extraction, Wikipedia retrieval with pacing and a cache, NLI verdicts per claim with their evidence, saved checks; evaluated on author-written claims, the robustness articles, true/false article pairs, 100 test articles and 100 LIAR statements; a defence demo that runs from the cache | FEVER evaluation; tuned thresholds; review by hand of the news verdicts; results on the Model performance page |
 | Application | Predict, Compare, Explainability, Claim check, Dashboard, Analytics, History, Model performance and About pages; light and dark themes | – |
 | Data | PostgreSQL with Alembic migrations; history search, filters, pagination, deletion | Full-text search |
-| Quality | 297 backend and 106 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
+| Quality | 300 backend and 106 frontend tests, lint, GitHub Actions, Docker Compose smoke test | – |
 | Operations | Docker Compose; request logging; error handling | Authentication, rate limiting |
