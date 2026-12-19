@@ -343,8 +343,10 @@ function About() {
             because Wikipedia does not cover recent or local events. The inference model makes
             mistakes: for example, it read a passage about the Eiffel Tower&apos;s planned
             demolition as contradicting the year the tower was completed. Its thresholds were
-            chosen on labelled claims from FEVER, a fact-checking dataset built from Wikipedia;
-            how often its verdicts on news claims are right has not been measured yet.
+            chosen on labelled claims from FEVER, a fact-checking dataset built from Wikipedia,
+            except that a passage must stay closer to the claim than FEVER alone would suggest,
+            so that passages about other subjects do not decide claims Wikipedia does not cover.
+            How often its verdicts on news claims are right has not been measured yet.
           </p>
         </Section>
 
