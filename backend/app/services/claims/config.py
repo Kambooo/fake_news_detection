@@ -1,9 +1,9 @@
 """Settings of the claim check, from the environment (backend/.env) or defaults.
 
 Every number here can change a verdict, so each one is written down here and
-returned with every result (see verify.ClaimChecker.versions). The thresholds
-are defaults for now: they are to be tuned on a
-labelled tuning split, never on the test split.
+returned with every result (see verify.ClaimChecker.versions). The thresholds,
+the search and the number check's mode were chosen on FEVER paper_dev
+(train/eval_fever.py, ml_models/fever_eval.json), never on a test split.
 """
 
 import os

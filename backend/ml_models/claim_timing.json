@@ -1,5 +1,5 @@
 {
-  "created": "2026-12-16T06:49:26+00:00",
+  "created": "2026-12-17T16:15:55+00:00",
   "articles": [
     {
       "source": "ISOT True.csv (Reuters)",
@@ -36,24 +36,24 @@
     "device": "cuda",
     "nli_model": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli@6f5cf0a",
     "ms": [
-      90969.4,
-      104281.2,
-      96553.4
+      90931.7,
+      104264.2,
+      96304.9
     ],
-    "mean_ms": 97268.0,
-    "max_ms": 104281.2
+    "mean_ms": 97166.9,
+    "max_ms": 104264.2
   },
   "runs": [
     {
       "device": "cuda",
       "nli_model": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli@6f5cf0a",
       "ms": [
-        1336.1,
-        1629.3,
-        1161.1
+        1359.8,
+        1688.9,
+        1215.8
       ],
-      "mean_ms": 1375.5,
-      "max_ms": 1629.3,
+      "mean_ms": 1421.5,
+      "max_ms": 1688.9,
       "verdicts": [
         {
           "supported": 0,
@@ -76,12 +76,12 @@
       "device": "cuda",
       "nli_model": "cross-encoder/nli-deberta-v3-xsmall@a150876",
       "ms": [
-        916.9,
-        1060.5,
-        713.9
+        939.6,
+        1095.4,
+        808.4
       ],
-      "mean_ms": 897.1,
-      "max_ms": 1060.5,
+      "mean_ms": 947.8,
+      "max_ms": 1095.4,
       "verdicts": [
         {
           "supported": 0,
@@ -101,15 +101,43 @@
       ]
     },
     {
+      "device": "cuda",
+      "nli_model": "MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli@b3546ea",
+      "ms": [
+        2558.1,
+        2815.1,
+        2158.2
+      ],
+      "mean_ms": 2510.5,
+      "max_ms": 2815.1,
+      "verdicts": [
+        {
+          "supported": 0,
+          "contradicted": 0,
+          "not_enough_evidence": 8
+        },
+        {
+          "supported": 1,
+          "contradicted": 0,
+          "not_enough_evidence": 7
+        },
+        {
+          "supported": 0,
+          "contradicted": 1,
+          "not_enough_evidence": 7
+        }
+      ]
+    },
+    {
       "device": "cpu",
       "nli_model": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli@6f5cf0a",
       "ms": [
-        7869.7,
-        8189.7,
-        5906.4
+        7639.8,
+        8964.4,
+        6840.4
       ],
-      "mean_ms": 7321.9,
-      "max_ms": 8189.7,
+      "mean_ms": 7814.9,
+      "max_ms": 8964.4,
       "verdicts": [
         {
           "supported": 0,
@@ -132,12 +160,12 @@
       "device": "cpu",
       "nli_model": "cross-encoder/nli-deberta-v3-xsmall@a150876",
       "ms": [
-        4852.8,
-        5709.2,
-        3673.6
+        4897.8,
+        5458.5,
+        4008.9
       ],
-      "mean_ms": 4745.2,
-      "max_ms": 5709.2,
+      "mean_ms": 4788.4,
+      "max_ms": 5458.5,
       "verdicts": [
         {
           "supported": 0,
@@ -147,6 +175,34 @@
         {
           "supported": 0,
           "contradicted": 1,
+          "not_enough_evidence": 7
+        },
+        {
+          "supported": 0,
+          "contradicted": 1,
+          "not_enough_evidence": 7
+        }
+      ]
+    },
+    {
+      "device": "cpu",
+      "nli_model": "MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli@b3546ea",
+      "ms": [
+        18502.4,
+        20187.2,
+        15265.4
+      ],
+      "mean_ms": 17985.0,
+      "max_ms": 20187.2,
+      "verdicts": [
+        {
+          "supported": 0,
+          "contradicted": 0,
+          "not_enough_evidence": 8
+        },
+        {
+          "supported": 1,
+          "contradicted": 0,
           "not_enough_evidence": 7
         },
         {

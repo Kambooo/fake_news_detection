@@ -1,7 +1,7 @@
 """Time the claim check per article on the GPU and the CPU.
 
 Run from backend/ (needs requirements-dl.txt and python -m data.download_claim_models,
-with --xsmall to include the small NLI model):
+with --xsmall and --large to include the small and the large NLI model):
 
     python -m train.claim_timing        # -> ml_models/claim_timing.json
 
@@ -71,7 +71,8 @@ def main():
 
     articles = example_articles()
     devices = (["cuda"] if torch.cuda.is_available() else []) + ["cpu"]
-    nli_dirs = [d for d in (MODELS_DIR / "nli", MODELS_DIR / "nli_xsmall") if (d / "config.json").exists()]
+    nli_dirs = [MODELS_DIR / name for name in ("nli", "nli_xsmall", "nli_large")
+                if (MODELS_DIR / name / "config.json").exists()]
     report = {
         "created": datetime.now(UTC).isoformat(timespec="seconds"),
         "articles": [],

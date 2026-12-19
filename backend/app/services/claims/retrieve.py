@@ -5,10 +5,10 @@ Wikipedia (MediaWiki API), two or three requests per claim:
 1. **Query.** The claim's names (runs of capitalised words) and years; without
    names, its first content words. The search engine wants every word of the
    query in a page, so the raw sentence would usually find nothing. In the
-   "subject" search (config.SEARCH, the default), an all-capital word of
-   SHOUTED_MIN_LETTERS letters or more ("FINALLY") is not a name, and the
-   claim's subject is the name it opens with ("Mount Everest is...", "The
-   Berlin Wall fell...", "Canberra is...": see _subject).
+   "subject" search (config.SEARCH; "terms" is the default), an all-capital
+   word of SHOUTED_MIN_LETTERS letters or more ("FINALLY") is not a name,
+   and the claim's subject is the name it opens with ("Mount Everest
+   is...", "The Berlin Wall fell...", "Canberra is...": see _subject).
 2. **Search.** One request returns the top TOP_PAGES pages with their
    introductions (``generator=search`` with ``prop=extracts&exintro``). If
    the query finds nothing and has several terms, its first term alone is
