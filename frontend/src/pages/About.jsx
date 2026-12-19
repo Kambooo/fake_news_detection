@@ -342,8 +342,9 @@ function About() {
             Wikipedia. Most claims in news articles get &ldquo;not enough evidence&rdquo;,
             because Wikipedia does not cover recent or local events. The inference model makes
             mistakes: for example, it read a passage about the Eiffel Tower&apos;s planned
-            demolition as contradicting the year the tower was completed. Its thresholds have
-            not been evaluated on labelled claims yet.
+            demolition as contradicting the year the tower was completed. Its thresholds were
+            chosen on labelled claims from FEVER, a fact-checking dataset built from Wikipedia;
+            how often its verdicts on news claims are right has not been measured yet.
           </p>
         </Section>
 
