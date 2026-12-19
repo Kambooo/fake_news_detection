@@ -20,6 +20,15 @@ otherwise. The served defaults were chosen on dev afterwards (search terms,
 number check show), so the final settings are "1.1+search=terms,number_check=show".
 The thresholds are not in the key: every run records them in "versions".
 
+**Override.** The tune part chose a relevance threshold of 0.4; the served
+default is 0.5 (config.T_RELEVANCE), decided on 19 December 2026 because 0.4
+let through wrong verdicts on claims Wikipedia does not cover (the fictional
+town of the robustness articles). FEVER test had been scored with 0.4 by then
+and was replayed with 0.5 for that decision, so it is no longer untouched for
+this one setting. ``--part override`` replays the served dev and test runs
+with config's thresholds (offline: a threshold does not change what is
+retrieved) and stores the scores under "override".
+
 **Splits.** FEVER's shared-task development set is split in two halves,
 paper_dev and paper_test (9,999 claims each, a third per label). Every
 setting is chosen on a sample of paper_dev; paper_test is only scored with
@@ -622,6 +631,26 @@ def tune(records, grid=GRID, defaults=None, numbers="off"):
     return best, rows
 
 
+OVERRIDE_REASON = (
+    "Relevance 0.5 instead of the tuned 0.4, decided on 19 December 2026: at 0.4, 7 of 40 claims about "
+    "a fictional town got a verdict, all wrong (version 1.0: 1). FEVER test had already been scored "
+    "with 0.4 and was replayed with 0.5 before the decision, so test is not untouched for it."
+)
+
+
+def override(run, base, thresholds):
+    """A stored run re-decided with other thresholds (its number check kept),
+    and compared with the run as stored and with base (version 1.0)."""
+    replay = copy.deepcopy(run)
+    replay["versions"]["thresholds"] = vars(thresholds)
+    _, numbers = served_settings(run)
+    return {
+        "summary": summarize_pipeline(replay["records"], thresholds, numbers),
+        "vs_stored": compare(run, replay),
+        "vs_1.0": compare(base, replay),
+    }
+
+
 def pipeline_version():
     """"1.0" when the switches give back version 1.0 (VERSION_1_0), else the
     module version, followed by the switches that differ from FIRST_BUILT."""
@@ -638,7 +667,8 @@ def run_key(split, version=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--part", choices=("oracle", "pipeline", "analyze", "rescore", "compare", "tune"),
+    parser.add_argument("--part", choices=("oracle", "pipeline", "analyze", "rescore", "compare", "tune",
+                                           "override"),
                         required=True)
     parser.add_argument("--split", choices=("dev", "test"), default="dev")
     parser.add_argument("--limit", type=int, help="first N sampled claims only (trial; saves nothing)")
@@ -662,6 +692,18 @@ def main():
             print("Trial run (--limit): nothing saved.")
             return
         save_results({"pipeline": {run_key(args.split): result}})
+    elif args.part == "override":
+        report, thresholds = load_results(), Thresholds()
+        result = {"created": now(), "reason": OVERRIDE_REASON, "thresholds": vars(thresholds),
+                  "tuned": report["tuning"]["best"]}
+        for split in ("dev", "test"):
+            runs = report.get("pipeline", {})
+            if run_key(split) not in runs or f"{split}:1.0" not in runs:
+                raise SystemExit(f"No pipeline runs {run_key(split)!r} and {split}:1.0 in {RESULTS_PATH}.")
+            result[split] = {"run": run_key(split),
+                             **override(runs[run_key(split)], runs[f"{split}:1.0"], thresholds)}
+            print(split, json.dumps({k: v for k, v in result[split].items() if k != "summary"}))
+        save_results({"override": result})
     else:
         key = args.run or run_key(args.split)
         run = load_results().get("pipeline", {}).get(key)

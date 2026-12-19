@@ -132,6 +132,14 @@ def test_compare_gives_paired_differences():
     assert same["macro_f1"] == {"difference": 0.0, "ci": [0.0, 0.0]}
 
 
+def test_override_replays_a_run_with_other_thresholds():
+    result = ef.override(run(), run(), Thresholds(0.5, 0.7, 0.4))
+    # Relevance 0.4 lets the third passage wrongly support claim 3.
+    assert result["vs_stored"]["changed"] == {"better": 0, "worse": 1, "wrong to wrong": 0}
+    assert result["vs_1.0"] == {**result["vs_stored"], "created": result["vs_1.0"]["created"]}
+    assert result["summary"]["accuracy"] == round(1 / 3, 4)
+
+
 def test_tune_prefers_macro_f1_then_fewer_wrong_contradictions_then_the_defaults():
     grid = {"support": (0.5, 0.6), "contradict": (0.7,), "relevance": (0.4, 0.5)}
     best, rows = ef.tune(RECORDS, grid, Thresholds(0.5, 0.7, 0.5), numbers="decide")
@@ -176,8 +184,14 @@ def test_the_served_defaults_follow_the_rules_set_before_the_dev_results():
     tuning = report["tuning"]
     assert tuning["run"] == chosen
     best = tuning["best"]
-    assert (config.T_SUPPORT, config.T_CONTRADICT, config.T_RELEVANCE) == (
-        best["support"], best["contradict"], best["relevance"])
+    assert (config.T_SUPPORT, config.T_CONTRADICT) == (best["support"], best["contradict"])
+    # The relevance threshold was overridden after the tuning (config.py), and
+    # the override with its scores is recorded.
+    recorded = report["override"]
+    assert recorded["tuned"] == best
+    assert recorded["thresholds"] == {"support": config.T_SUPPORT, "contradict": config.T_CONTRADICT,
+                                      "relevance": config.T_RELEVANCE}
+    assert (best["relevance"], config.T_RELEVANCE) == (0.4, 0.5)
     assert config.NLI_DIR.name == "nli"  # the large model was not clearly better (plan)
 
 

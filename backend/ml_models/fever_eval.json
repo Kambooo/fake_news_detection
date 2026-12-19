@@ -181531,5 +181531,238 @@
         "wrong_contradicted": 16
       }
     ]
+  },
+  "override": {
+    "created": "2026-12-19T16:26:42+00:00",
+    "reason": "Relevance 0.5 instead of the tuned 0.4, decided on 19 December 2026: at 0.4, 7 of 40 claims about a fictional town got a verdict, all wrong (version 1.0: 1). FEVER test had already been scored with 0.4 and was replayed with 0.5 before the decision, so test is not untouched for it.",
+    "thresholds": {
+      "support": 0.8,
+      "contradict": 0.9,
+      "relevance": 0.5
+    },
+    "tuned": {
+      "support": 0.8,
+      "contradict": 0.9,
+      "relevance": 0.4,
+      "macro_f1": 0.6431,
+      "accuracy": 0.6367,
+      "wrong_contradicted": 28
+    },
+    "dev": {
+      "run": "dev:1.1+search=terms,number_check=show",
+      "summary": {
+        "n": 300,
+        "accuracy": 0.63,
+        "macro_f1": 0.638,
+        "per_class": {
+          "SUPPORTED": {
+            "precision": 0.8101,
+            "recall": 0.64,
+            "f1": 0.7151,
+            "n": 100
+          },
+          "CONTRADICTED": {
+            "precision": 0.7215,
+            "recall": 0.57,
+            "f1": 0.6369,
+            "n": 100
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "precision": 0.4789,
+            "recall": 0.68,
+            "f1": 0.562,
+            "n": 100
+          }
+        },
+        "confusion": {
+          "SUPPORTED": {
+            "SUPPORTED": 64,
+            "CONTRADICTED": 3,
+            "NOT_ENOUGH_EVIDENCE": 33
+          },
+          "CONTRADICTED": {
+            "SUPPORTED": 2,
+            "CONTRADICTED": 57,
+            "NOT_ENOUGH_EVIDENCE": 41
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "SUPPORTED": 13,
+            "CONTRADICTED": 19,
+            "NOT_ENOUGH_EVIDENCE": 68
+          }
+        },
+        "accuracy_ci": [
+          0.5767,
+          0.6867
+        ],
+        "macro_f1_ci": [
+          0.5875,
+          0.6933
+        ],
+        "retrieval": {
+          "claims_with_gold_pages": 200,
+          "gold_page_found": 0.7,
+          "gold_page_in_evidence": 0.685
+        },
+        "wrong_contradicted": 22,
+        "searches_per_claim": 1.007
+      },
+      "vs_stored": {
+        "created": "2026-12-19T16:26:43+00:00",
+        "claims": 300,
+        "number_check": "as served",
+        "accuracy": {
+          "difference": -0.0067,
+          "ci": [
+            -0.0333,
+            0.0201
+          ]
+        },
+        "macro_f1": {
+          "difference": -0.0049,
+          "ci": [
+            -0.03,
+            0.0215
+          ]
+        },
+        "changed": {
+          "better": 8,
+          "worse": 10,
+          "wrong to wrong": 2
+        }
+      },
+      "vs_1.0": {
+        "created": "2026-12-19T16:26:44+00:00",
+        "claims": 300,
+        "number_check": "as served",
+        "accuracy": {
+          "difference": 0.03,
+          "ci": [
+            0.0033,
+            0.0567
+          ]
+        },
+        "macro_f1": {
+          "difference": 0.0292,
+          "ci": [
+            0.0027,
+            0.0562
+          ]
+        },
+        "changed": {
+          "better": 14,
+          "worse": 5,
+          "wrong to wrong": 2
+        }
+      }
+    },
+    "test": {
+      "run": "test:1.1+search=terms,number_check=show",
+      "summary": {
+        "n": 300,
+        "accuracy": 0.5867,
+        "macro_f1": 0.5935,
+        "per_class": {
+          "SUPPORTED": {
+            "precision": 0.8254,
+            "recall": 0.52,
+            "f1": 0.638,
+            "n": 100
+          },
+          "CONTRADICTED": {
+            "precision": 0.6162,
+            "recall": 0.61,
+            "f1": 0.6131,
+            "n": 100
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "precision": 0.4565,
+            "recall": 0.63,
+            "f1": 0.5294,
+            "n": 100
+          }
+        },
+        "confusion": {
+          "SUPPORTED": {
+            "SUPPORTED": 52,
+            "CONTRADICTED": 12,
+            "NOT_ENOUGH_EVIDENCE": 36
+          },
+          "CONTRADICTED": {
+            "SUPPORTED": 0,
+            "CONTRADICTED": 61,
+            "NOT_ENOUGH_EVIDENCE": 39
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "SUPPORTED": 11,
+            "CONTRADICTED": 26,
+            "NOT_ENOUGH_EVIDENCE": 63
+          }
+        },
+        "accuracy_ci": [
+          0.5267,
+          0.64
+        ],
+        "macro_f1_ci": [
+          0.5341,
+          0.646
+        ],
+        "retrieval": {
+          "claims_with_gold_pages": 200,
+          "gold_page_found": 0.645,
+          "gold_page_in_evidence": 0.64
+        },
+        "wrong_contradicted": 38,
+        "searches_per_claim": 1.0
+      },
+      "vs_stored": {
+        "created": "2026-12-19T16:26:46+00:00",
+        "claims": 300,
+        "number_check": "as served",
+        "accuracy": {
+          "difference": -0.03,
+          "ci": [
+            -0.0533,
+            -0.0067
+          ]
+        },
+        "macro_f1": {
+          "difference": -0.0266,
+          "ci": [
+            -0.0487,
+            -0.0053
+          ]
+        },
+        "changed": {
+          "better": 3,
+          "worse": 12,
+          "wrong to wrong": 2
+        }
+      },
+      "vs_1.0": {
+        "created": "2026-12-19T16:26:47+00:00",
+        "claims": 300,
+        "number_check": "as served",
+        "accuracy": {
+          "difference": 0.0067,
+          "ci": [
+            -0.0267,
+            0.0433
+          ]
+        },
+        "macro_f1": {
+          "difference": 0.0088,
+          "ci": [
+            -0.025,
+            0.0442
+          ]
+        },
+        "changed": {
+          "better": 15,
+          "worse": 13,
+          "wrong to wrong": 5
+        }
+      }
+    }
   }
 }

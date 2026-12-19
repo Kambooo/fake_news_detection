@@ -1,9 +1,10 @@
 """Settings of the claim check, from the environment (backend/.env) or defaults.
 
 Every number here can change a verdict, so each one is written down here and
-returned with every result (see verify.ClaimChecker.versions). The thresholds,
-the search and the number check's mode were chosen on FEVER paper_dev
-(train/eval_fever.py, ml_models/fever_eval.json), never on a test split.
+returned with every result (see verify.ClaimChecker.versions). The support
+and contradiction thresholds, the search and the number check's mode were
+chosen on FEVER paper_dev (train/eval_fever.py, ml_models/fever_eval.json);
+the relevance threshold stays at version 1.0's 0.5 (see T_RELEVANCE).
 """
 
 import os
@@ -98,12 +99,13 @@ NLI_MAX_LENGTH = 512  # tokens of passage + claim
 NLI_BATCH_SIZE = 16
 
 # --- Decision rule (verify.py) ---
-# The three thresholds were chosen on 300 claims of FEVER paper_dev
+# T_SUPPORT and T_CONTRADICT were chosen on 300 claims of FEVER paper_dev
 # (train/eval_fever.py --part tune: the best macro-F1 over a grid, ties to
 # fewer wrong CONTRADICTED, then to version 1.0's 0.5, 0.7 and 0.5;
-# ml_models/fever_eval.json, "tuning"). On those claims macro-F1 rose from
-# 0.609 to 0.643, an optimistic figure because it was measured where it was
-# chosen; paper_test gives the honest one.
+# ml_models/fever_eval.json, "tuning"). The grid's relevance threshold, 0.4,
+# is overridden below. With 0.8, 0.9 and 0.5, dev macro-F1 is 0.638 (version
+# 1.0: 0.609; measured where it was chosen, so optimistic) and test 0.594
+# (version 1.0: 0.585; "override").
 T_SUPPORT = _float("CLAIM_T_SUPPORT", "0.8")
 # Stricter: a wrong "contradicted" is the more harmful mistake.
 T_CONTRADICT = _float("CLAIM_T_CONTRADICT", "0.9")
@@ -118,7 +120,13 @@ T_CONTRADICT = _float("CLAIM_T_CONTRADICT", "0.9")
 # contradictions. Passages from the right page about another event (0.61-0.74)
 # cannot be told apart this way; the conflict rule in verify.py turns them
 # into NOT_ENOUGH_EVIDENCE.
-T_RELEVANCE = _float("CLAIM_T_RELEVANCE", "0.4")
+# The FEVER grid chose 0.4 (dev macro-F1 0.643 against 0.638; test 0.620
+# against 0.594), but 0.4 let wrong verdicts through on claims that Wikipedia
+# does not cover: 7 of 40 claims about a fictional town got one (0.5: 1),
+# mostly on passages with a similarity of 0.44-0.50. A wrong verdict shown to
+# a user is the worse mistake, so 0.5 was kept (decided 19 December 2026,
+# after FEVER test had been replayed with both; fever_eval.json, "override").
+T_RELEVANCE = _float("CLAIM_T_RELEVANCE", "0.5")
 # The number check (module version 1.1, numbers.py): a passage about the
 # claim's subject that gives another value of the same quantity. "decide": a
 # relevant passage with such a value counts as contradicting evidence; "show":
