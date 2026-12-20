@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import API from "../api";
+import BothSignals from "../components/BothSignals";
 import {
   ClaimCheckProgress,
   ClaimCheckResult,
@@ -109,6 +110,9 @@ function Home() {
             {STYLE_SCORE_LABEL} is how strongly the wording resembles the articles from unreliable
             sites in the training data; above 50% (the line) the model says FAKE. The labels come
             from the publishing site, so it is not the chance that the claims are false.
+            {" "}A false claim written like a news agency report is still judged REAL:{" "}
+            <a href="#claims-title" className="text-accent hover:underline">check the claims</a> for
+            the facts.
           </p>
 
           <p className="mt-3 text-xs muted">
@@ -145,7 +149,8 @@ function Home() {
           {claims.loading && <ClaimCheckProgress elapsed={claims.elapsed} className="mt-4" />}
           {claims.error && <p className="notice mt-4 whitespace-pre-line">{claims.error}</p>}
           {claims.result && (
-            <div className="mt-6">
+            <div className="mt-6 space-y-6">
+              <BothSignals prediction={result.prediction} summary={claims.result.summary} />
               <ClaimCheckResult result={claims.result} />
             </div>
           )}

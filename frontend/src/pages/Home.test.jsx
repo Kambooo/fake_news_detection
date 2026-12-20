@@ -153,6 +153,23 @@ describe("Claim check after a prediction", () => {
     expect(within(panel).getByRole("button", { name: "Check claims again" })).toBeEnabled();
     // the writing-style verdict is unchanged
     expect(screen.getByText("Linear SVM (calibrated) says")).toBeInTheDocument();
+    // FAKE style and a contradicted claim, read together
+    const both = within(panel).getByRole("region", { name: "Reading both signals" });
+    expect(both).toHaveTextContent("Both signals raise doubts: unreliable-source style, and 1 claim contradicted");
+  });
+
+  it("points out a contradicted claim under a REAL style verdict", async () => {
+    vi.mocked(API.post).mockImplementation((url) =>
+      Promise.resolve({ data: url === "/predict" ? { ...PREDICTION, prediction: "REAL", fake_probability: 0.1 } : CLAIM_CHECK }),
+    );
+    renderWithProviders(<Home />);
+    await analyze();
+    const panel = await screen.findByRole("region", { name: "Claim check" });
+    expect(screen.getByRole("link", { name: "check the claims" })).toHaveAttribute("href", "#claims-title");
+    await userEvent.click(within(panel).getByRole("button", { name: "Check claims" }));
+
+    const both = await within(panel).findByRole("region", { name: "Reading both signals" });
+    expect(both).toHaveTextContent("Written like a reliable source, but Wikipedia contradicts 1 claim");
   });
 
   it("shows progress while the check runs", async () => {
