@@ -61,8 +61,18 @@ class ModelResult(BaseModel):
     processing_ms: float
 
 
+class TextProfile(BaseModel):
+    """Whether the input reads like a news article (services/text_profile.py).
+    The style models learned from news; on conversational text their verdict
+    mostly measures informality."""
+
+    kind: Literal["news", "conversational"]
+    signals: list[Literal["first_person", "chat_words", "lowercase_starts", "personal_relations"]]
+
+
 class PredictionResponse(ModelResult):
     explanation: Explanation | None = None
+    text_profile: TextProfile
 
 
 class FeatureWeight(BaseModel):
@@ -90,6 +100,7 @@ class CompareResponse(BaseModel):
     real_votes: int
     mean_fake_probability: float
     unavailable_models: list[str]
+    text_profile: TextProfile
 
 
 PREVIEW_LENGTH = 280

@@ -39,6 +39,7 @@ from app.services.model_manager import (
     read_significance,
     read_truth_eval,
 )
+from app.services import text_profile
 from app.services.predictor import EmptyTextError, compare_models, predict_news
 
 logger = logging.getLogger(__name__)
@@ -78,7 +79,7 @@ def predict(request: PredictionRequest, db: Session = Depends(get_db)):
         "predict model=%s verdict=%s confidence=%.3f ms=%.1f",
         result["model"], result["prediction"], result["confidence"], result["processing_ms"],
     )
-    return result
+    return {**result, "text_profile": text_profile.profile(request.text)}
 
 
 @router.post("/compare", response_model=CompareResponse, tags=["predictions"])
@@ -108,13 +109,14 @@ def compare(request: CompareRequest, db: Session = Depends(get_db)):
         "compare id=%s agreement=%s consensus=%s",
         comparison_id, result["agreement"], result["consensus"],
     )
-    return {"comparison_id": comparison_id, **result}
+    return {"comparison_id": comparison_id, **result, "text_profile": text_profile.profile(request.text)}
 
 
 @router.post("/explain", response_model=PredictionResponse, tags=["explainability"])
 def explain_article(request: ExplainRequest):
     """Classify and explain one article without saving it to history."""
-    return _run(predict_news, request.text, request.model, True, request.top_n)
+    result = _run(predict_news, request.text, request.model, True, request.top_n)
+    return {**result, "text_profile": text_profile.profile(request.text)}
 
 
 @router.get(

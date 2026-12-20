@@ -1,0 +1,59 @@
+{
+  "created": "2026-12-20T02:28:36+00:00",
+  "note": "Share of test-split news articles that services/text_profile.py calls conversational (its signals: first_person, personal_relations, chat_words, lowercase_starts; at least 2 needed). Input: transformer_text.",
+  "settings": {
+    "opening_words": 40,
+    "min_signals": 2,
+    "chat_words": 34
+  },
+  "test_sets": {
+    "isot": {
+      "FAKE": {
+        "articles": 3476,
+        "conversational": 26,
+        "share": 0.0075,
+        "signal_counts": {
+          "chat_words": 259,
+          "first_person": 191,
+          "lowercase_starts": 14,
+          "personal_relations": 6
+        }
+      },
+      "REAL": {
+        "articles": 4185,
+        "conversational": 1,
+        "share": 0.0002,
+        "signal_counts": {
+          "chat_words": 2,
+          "first_person": 30,
+          "lowercase_starts": 34,
+          "personal_relations": 1
+        }
+      }
+    },
+    "external": {
+      "FAKE": {
+        "articles": 2092,
+        "conversational": 30,
+        "share": 0.0143,
+        "signal_counts": {
+          "chat_words": 90,
+          "first_person": 201,
+          "lowercase_starts": 13,
+          "personal_relations": 11
+        }
+      },
+      "REAL": {
+        "articles": 2685,
+        "conversational": 9,
+        "share": 0.0034,
+        "signal_counts": {
+          "chat_words": 35,
+          "first_person": 124,
+          "lowercase_starts": 8,
+          "personal_relations": 6
+        }
+      }
+    }
+  }
+}
