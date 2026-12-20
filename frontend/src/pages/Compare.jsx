@@ -88,6 +88,8 @@ function Compare() {
 
           <TextProfileNotice profile={result.text_profile} className="mt-4" />
 
+          {/* Below lg (phones, tablets) the decorative track and the time column are hidden, so
+              the score fits next to the verdict without scrolling sideways. */}
           <div className="card mt-6 overflow-x-auto p-0">
             <table className="w-full text-sm">
               <thead className="table-head">
@@ -95,27 +97,30 @@ function Compare() {
                   <th className="p-3">Model</th>
                   <th className="p-3">Prediction</th>
                   <th className="p-3">
-                    {STYLE_SCORE_LABEL} <span className="font-normal">(line = 50% threshold)</span>
+                    {STYLE_SCORE_LABEL}{" "}
+                    <span className="hidden font-normal lg:inline">(line = 50% threshold)</span>
                   </th>
-                  <th className="p-3 text-right">Processing time</th>
+                  <th className="hidden p-3 text-right lg:table-cell">Processing time</th>
                 </tr>
               </thead>
               <tbody>
                 {result.results.map((r) => (
                   <tr key={r.model} className="border-t border-line">
-                    <td className="whitespace-nowrap p-3 font-semibold">{MODEL_LABELS[r.model] ?? r.model}</td>
+                    <td className="p-3 font-semibold lg:whitespace-nowrap">{MODEL_LABELS[r.model] ?? r.model}</td>
                     <td className="p-3">
                       <Verdict value={r.prediction} />
                     </td>
                     <td className="p-3">
                       <div className="flex items-center gap-3">
-                        <ProbabilityTrack value={r.fake_probability} />
+                        <ProbabilityTrack value={r.fake_probability} className="hidden h-5 min-w-40 lg:block" />
                         <span className="w-14 text-right tabular-nums muted">
                           {formatProbability(r.fake_probability)}
                         </span>
                       </div>
                     </td>
-                    <td className="p-3 text-right tabular-nums muted">{formatMs(r.processing_ms)}</td>
+                    <td className="hidden p-3 text-right tabular-nums muted lg:table-cell">
+                      {formatMs(r.processing_ms)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
