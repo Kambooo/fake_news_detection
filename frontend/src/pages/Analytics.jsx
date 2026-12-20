@@ -16,8 +16,9 @@ import { useAxisProps, verdictBars, verdictSeries } from "../components/chartUti
 import { isoDaysAgo, rangeParams } from "../dateRange";
 import { apiErrorMessage, byModelOrder, formatProbability, MODEL_LABELS } from "../format";
 
+// English month names, like the rest of the interface (the browser's language gave "25 нояб.").
 function formatDay(iso) {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
     month: "short",
     day: "numeric",
     timeZone: "UTC",
