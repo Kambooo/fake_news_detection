@@ -285,7 +285,7 @@ A pipeline run is stored as `<split>:<version>`: `1.0` with `CLAIM_SEARCH=terms 
 cd backend && python -m pytest                       # 448 tests; temporary SQLite DB, no PostgreSQL needed
 cd backend && python -m pytest tests/test_ml.py      # one file
 cd backend && python -m pytest -k history            # tests whose name contains "history"
-cd frontend && npm test                              # 122 tests, Vitest + Testing Library (jsdom)
+cd frontend && npm test                              # 123 tests, Vitest + Testing Library (jsdom)
 cd frontend && npx vitest run src/pages/History.test.jsx
 cd frontend && npm run lint
 ```
