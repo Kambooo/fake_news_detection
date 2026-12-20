@@ -1,4 +1,4 @@
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTheme } from "../theme/ThemeContext";
 import PageErrorBoundary from "./PageErrorBoundary";
@@ -134,6 +134,16 @@ function Layout() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
 
+  // Escape closes the menu drawer, like the modals.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
   return (
     <div className="min-h-screen md:flex">
       {/* Desktop sidebar */}
@@ -155,7 +165,8 @@ function Layout() {
             className="absolute inset-0 bg-black/40"
             onClick={() => setOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-64 bg-surface shadow-xl">
+          {/* w-72: room for the close button next to the title */}
+          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-surface shadow-xl">
             <button
               onClick={() => setOpen(false)}
               className="absolute right-3 top-5"

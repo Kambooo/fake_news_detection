@@ -46,4 +46,14 @@ describe("Layout", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Compare models" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("closes the mobile menu with Escape", async () => {
+    renderPages({ "/": <h1>Analyze an article</h1> });
+
+    await userEvent.click(screen.getByRole("button", { name: "Open menu" }));
+    expect(screen.getByRole("button", { name: "Close menu" })).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("button", { name: "Close menu" })).not.toBeInTheDocument();
+  });
 });
