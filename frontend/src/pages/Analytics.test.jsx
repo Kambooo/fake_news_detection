@@ -37,5 +37,7 @@ describe("Analytics page", () => {
     await screen.findByText("Predictions per day");
     await userEvent.click(screen.getAllByRole("button", { name: "Show table" })[0]);
     expect(screen.getByRole("columnheader", { name: "Date (UTC)" })).toBeInTheDocument();
+    // English month names whatever the browser's language
+    expect(screen.getByRole("cell", { name: "15 Dec" })).toBeInTheDocument();
   });
 });

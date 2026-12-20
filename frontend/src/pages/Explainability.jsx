@@ -98,11 +98,11 @@ function ArticleExplainer() {
               <p className="mb-2 text-xs muted">
                 {result.explanation.directional ? (
                   <>
-                    <span className="rounded bg-fake/25 px-1 underline decoration-fake decoration-2">
+                    <span className="rounded bg-fake/25 px-1 text-ink underline decoration-fake decoration-2">
                       solid underline
                     </span>{" "}
                     = towards FAKE,{" "}
-                    <span className="rounded bg-real/20 px-1 underline decoration-real decoration-dotted decoration-2">
+                    <span className="rounded bg-real/20 px-1 text-ink underline decoration-real decoration-dotted decoration-2">
                       dotted underline
                     </span>{" "}
                     = towards REAL. Stopwords were removed before classification, so they are never marked.
