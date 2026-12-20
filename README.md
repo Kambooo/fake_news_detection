@@ -268,6 +268,7 @@ python -m train.eval_fever --part compare --run dev:1.1 --base dev:1.0   # paire
 python -m train.eval_fever --part tune --run dev:1.0             # the threshold grid on the dev records
 python -m train.eval_fever --part override                        # the served dev and test runs replayed with the served thresholds
 python -m train.eval_fever --part sentences --split dev           # a contradiction only if one of the passage's sentences contradicts too (offline; not adopted)
+python -m train.eval_fever --part subject --split dev --match title_words   # a contradiction only from the claim's subject's page (offline; names and title_words, neither adopted)
 ```
 
 A pipeline run is stored as `<split>:<version>`: `1.0` with `CLAIM_SEARCH=terms CLAIM_CLEANUP=0 CLAIM_NUMBER_CHECK=off`, `1.1` with the switches as version 1.1 was first built (subject search, number check deciding), and `1.1+<switch>=<value>` otherwise; the served settings are `1.1+search=terms,number_check=show`. The thresholds are not in the key: the served relevance threshold, 0.5, overrides the 0.4 that the tune part chose, and the override part records both on dev and test.
@@ -281,10 +282,10 @@ A pipeline run is stored as `<split>:<version>`: `1.0` with `CLAIM_SEARCH=terms 
 ## Tests
 
 ```bash
-cd backend && python -m pytest                       # 436 tests; temporary SQLite DB, no PostgreSQL needed
+cd backend && python -m pytest                       # 448 tests; temporary SQLite DB, no PostgreSQL needed
 cd backend && python -m pytest tests/test_ml.py      # one file
 cd backend && python -m pytest -k history            # tests whose name contains "history"
-cd frontend && npm test                              # 116 tests, Vitest + Testing Library (jsdom)
+cd frontend && npm test                              # 122 tests, Vitest + Testing Library (jsdom)
 cd frontend && npx vitest run src/pages/History.test.jsx
 cd frontend && npm run lint
 ```
@@ -305,7 +306,7 @@ cd frontend && npm run lint
 | Backend | `tests/test_claims_api.py` | `/verify-claims` with fakes (result saved, listed, fetched, deleted), `503`, `504` and `422`, the `claim_check` key in `/health`, a number check that contradicts and says why, checks saved by version 1.0 read with its settings |
 | Backend | `tests/test_eval_claims.py` | The claim-check evaluation without network: the sanity set's 20 true/false pairs and 9 fixed test articles (key sentence extracted, expected verdict, the summary of correct, wrong and missed), real-fact articles that differ only in the extracted key claim, the summaries (misses and wrong verdicts apart, shares, the time limit), a balanced and reproducible review sample, the review sheet written and read back with either separator, its marks counted with Wilson intervals (checked against published values) and who marked it recorded, unknown marks rejected, sections kept when one is rewritten, the LIAR sample (balanced, reproducible, half-true left out) and its summary per statement, without the statements' text, and the refresh of the style scores that keeps the claim-check results |
 | Backend | `tests/test_claims_numbers.py` | The number check: lengths and temperatures converted and compared within their tolerances, years of the same past event, passages about another subject or naming something else before the value ignored, units not taken for names |
-| Backend | `tests/test_eval_fever.py` | The FEVER evaluation on tiny made-up files: titles and sentences detokenised, gold evidence of SUPPORTS and REFUTES claims only, a balanced fixed sample, the scores, stored verdicts replayed with and without the number check, the threshold search, other parts' results kept, run keys, a pipeline record, no tuning on test runs; the sentence gate (only contradicting passages split, titled sentences, the stored run unchanged, the news review's verdicts by mark, test only after dev adopts it, the stored decision following its rule) |
+| Backend | `tests/test_eval_fever.py` | The FEVER evaluation on tiny made-up files: titles and sentences detokenised, gold evidence of SUPPORTS and REFUTES claims only, a balanced fixed sample, the scores, stored verdicts replayed with and without the number check, the threshold search, other parts' results kept, run keys, a pipeline record, no tuning on test runs; the sentence gate (only contradicting passages split, titled sentences, the stored run unchanged, the news review's verdicts by mark, test only after dev adopts it, the stored decision following its rule); the subject gate (pages matched by names and by title words, related pages, the adoption rule, the news review by mark, test only after dev adopts it) |
 | Backend | `tests/test_diagnose_claims.py` | The claim-check diagnosis with a fake NLI model and a fake Wikipedia: the trace gives the served verdicts and records sentences, searches, pages, passages and NLI scores; the rule and threshold named for each verdict; the stage where a missed key claim fails and the what-ifs; version 1.1 reads the page a dateline hid; the results file without internal objects; saved checks read from the database |
 | Backend | `tests/test_demo.py` | The demo: its articles are valid input whose key claims the extractor keeps, it reuses evaluated cases and pairs a negation, and its results file holds both signals for every article (fake NLI model and evidence) |
 | Backend | `tests/test_tune.py` | The hyperparameter search on tiny data: the validation split is the neural scripts' 10% hold-out, a candidate differs from the training script's classifier only in the searched values, every candidate is scored and the lowest Brier score chosen, forests over the size limit are skipped; the training scripts use the values in `tuning.json` |
@@ -316,6 +317,7 @@ cd frontend && npm run lint
 | Frontend | `src/App.test.jsx` | Sidebar navigation to every page |
 | Frontend | `src/pages/*.test.jsx` | Predict workflow and error messages, Compare, History (filters, search, paging, detail dialog, confirmed delete), Dashboard, Analytics filters, Explainability, Model performance (confidence intervals, McNemar table, calibration, LIAR results against the always-FAKE baseline), P(unreliable-source style) on every page that shows it, the claim check under a prediction and on its page (runs only when asked, progress, unavailable state, errors, saved checks opened and deleted) |
 | Frontend | `src/components/*.test.jsx`, `src/toast/*.test.jsx` | Confirmation dialog (focus, Escape, focus trap), notifications, dot plot, highlighting, explanation, chart table view, theme, claim-check result (verdict counts, evidence, unsafe links not rendered, conflicts, warnings, the number check) |
+| Frontend | `src/signals.test.js` | Reading the style verdict and the claim check together: REAL with a contradicted claim, FAKE with supported claims, both doubtful, agreement limited to the supported claims, nothing decided |
 | Frontend | `src/format.test.js`, `src/claims.test.js` | Formatters (probabilities never shown as 0% or 100%, P(unreliable-source style) of a saved prediction, API error messages), claim marks by character offset (also after emoji), skipped-sentence reasons, safe links, durations, number checks in words |
 
 GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and the build on every push to master and every pull request, then builds the Docker Compose stack and checks that the models load, a prediction is saved to PostgreSQL and the frontend is served.
