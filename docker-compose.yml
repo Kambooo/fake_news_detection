@@ -1,7 +1,8 @@
 # PostgreSQL + FastAPI + React (nginx). Usage:
 #   docker compose up --build
 # then open http://localhost:5173 (API on http://localhost:8000).
-# Override the database password with POSTGRES_PASSWORD in a root .env file.
+# The database password defaults to "postgres", for local use only; elsewhere set
+# POSTGRES_PASSWORD in a root .env file before the first start (see README).
 
 services:
   db:

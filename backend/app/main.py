@@ -5,13 +5,17 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import CORS_ORIGINS, LOG_LEVEL
+from app.database import db
 from app.database.db import migrate_db
 from app.routes.analytics import router as analytics_router
+from app.routes.claims import router as claims_router
 from app.routes.prediction import router
-from app.services.model_manager import LOAD_ERRORS, MODELS, TRANSFORMER_MODELS, load_models
+from app.services import claims
+from app.services.model_manager import LOAD_ERRORS, MODELS, OPTIONAL_MODELS, load_models
 
 logging.basicConfig(
     level=LOG_LEVEL,
@@ -25,10 +29,16 @@ async def lifespan(app: FastAPI):
     load_models()
     logger.info("Models loaded: %s", sorted(MODELS) or "none")
     for name, error in LOAD_ERRORS.items():
-        if name in TRANSFORMER_MODELS:  # optional: needs PyTorch and trained weights
+        if name in OPTIONAL_MODELS:  # needs PyTorch and trained weights
             logger.info("Optional model %s not loaded: %s", name, error)
         else:
             logger.error("Model %s failed to load: %s", name, error)
+    claims.load()
+    claim_check = claims.status()
+    if claim_check["available"]:
+        logger.info("Claim check loaded: %s", claim_check["nli_model"])
+    else:  # optional, like DistilBERT
+        logger.info("Claim check not loaded: %s", claim_check["reason"])
     try:
         migrate_db()
         logger.info("Database schema is up to date")
@@ -43,8 +53,8 @@ app = FastAPI(
     title="Fake News Detector API",
     version="1.2",
     description=(
-        "Classifies news articles as FAKE or REAL with TF-IDF models (and "
-        "DistilBERT when installed), explains the prediction and stores history "
+        "Classifies news articles as FAKE or REAL with TF-IDF models (and a "
+        "BiLSTM and DistilBERT when installed), explains the prediction and stores history "
         "in PostgreSQL. Predictions are statistical signals learned from the "
         "training data, not fact checks."
     ),
@@ -95,6 +105,7 @@ async def unhandled_error_handler(request: Request, exc: Exception):
 
 app.include_router(router)
 app.include_router(analytics_router)
+app.include_router(claims_router)
 
 
 @app.get("/", tags=["system"])
@@ -102,9 +113,26 @@ def root():
     return {"status": "running"}
 
 
+def database_status():
+    """"ok" if the database answers a SELECT 1, else "unavailable"."""
+    try:
+        with db.engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        # The error type only: the message can contain the database URL.
+        logger.warning("Health check: database unavailable (%s)", type(exc).__name__)
+        return "unavailable"
+    return "ok"
+
+
 @app.get("/health", tags=["system"])
 def health():
+    # Always 200: the API itself is up (/explain needs no database), and a 503
+    # here would make Docker mark it unhealthy while PostgreSQL is down.
     return {
         "models_loaded": sorted(MODELS),
         "model_errors": LOAD_ERRORS,
+        # Under its own key: the claim check is not a classifier.
+        "claim_check": claims.status(),
+        "database": database_status(),
     }

@@ -67,7 +67,9 @@ def load_external(isot_raw):
         "real_articles": int((df["label"] == REAL_LABEL).sum()),
     })
     print("External set:", stats)
-    return df[["text", "transformer_text", "label"]], stats
+    # The title is not a model input; significance.py uses it to find test
+    # articles whose title also occurs in the training split.
+    return df[["title", "text", "transformer_text", "label"]], stats
 
 
 def isot_reference():

@@ -6,3 +6,13 @@ __pycache__/
 .pytest_cache/
 data/external/
 ml_models/distilbert/
+# BiLSTM weights (python -m train.train_lstm)
+ml_models/bilstm/
+# claim check: downloaded models and the retrieval cache
+ml_models/nli/
+ml_models/nli_xsmall/
+ml_models/nli_large/
+ml_models/embedder/
+data/cache/
+# per-article results kept by python -m train.significance --cache
+.cache/

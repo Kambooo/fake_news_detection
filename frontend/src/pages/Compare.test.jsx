@@ -56,6 +56,14 @@ describe("Compare page", () => {
     expect(rows).toHaveLength(3);
     expect(rows.map((row) => row.textContent.includes("FAKE"))).toEqual([true, true, false]);
     expect(screen.getAllByText("4.3 ms")).toHaveLength(3);
+    // one score per model, P(FAKE) under its own name: 30% for the REAL verdict, not its 70% confidence
+    expect(screen.getByRole("columnheader", { name: /P\(unreliable-source style\)/ })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Confidence" })).not.toBeInTheDocument();
+    expect(rows[2]).toHaveTextContent("30.0%");
+    expect(rows[2]).not.toHaveTextContent("70.0%");
+    // what the score means, and that DistilBERT does not use the TF-IDF features
+    expect(screen.getByText(/It is not the chance that the claims are false/)).toBeInTheDocument();
+    expect(screen.getByText(/BiLSTM and DistilBERT do not use these word features/)).toBeInTheDocument();
   });
 
   it("shows the backend's validation message", async () => {

@@ -51,7 +51,7 @@ def _linear_weights(clf):
 
 
 def _model_weights(pipeline):
-    if not hasattr(pipeline, "named_steps"):  # DistilBERT: no per-term weights
+    if not hasattr(pipeline, "named_steps"):  # BiLSTM, DistilBERT: no per-term weights
         return (None, None)
     key = id(pipeline)
     if key not in _weights_cache:

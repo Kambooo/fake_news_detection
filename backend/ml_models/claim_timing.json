@@ -1,0 +1,216 @@
+{
+  "created": "2026-12-17T16:15:55+00:00",
+  "articles": [
+    {
+      "source": "ISOT True.csv (Reuters)",
+      "title": "Senate proposal on encryption gives judges broad powers",
+      "characters": 3493,
+      "claims_checked": 8,
+      "warnings": []
+    },
+    {
+      "source": "ISOT Fake.csv",
+      "title": "#Hashtag Hell & The Fake Left",
+      "characters": 8002,
+      "claims_checked": 8,
+      "warnings": []
+    },
+    {
+      "source": "WELFake",
+      "title": "Exclusive: China's border city with North Korea eases tourism curbs - sources",
+      "characters": 3955,
+      "claims_checked": 8,
+      "warnings": []
+    }
+  ],
+  "settings": {
+    "max_claims": 8,
+    "top_passages": 5,
+    "top_pages": 3,
+    "passages_per_page": 40,
+    "wikipedia_interval_s": 6.5,
+    "user_agent_has_contact": false,
+    "gpu": "NVIDIA GeForce GTX 1660"
+  },
+  "first_pass": {
+    "device": "cuda",
+    "nli_model": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli@6f5cf0a",
+    "ms": [
+      90931.7,
+      104264.2,
+      96304.9
+    ],
+    "mean_ms": 97166.9,
+    "max_ms": 104264.2
+  },
+  "runs": [
+    {
+      "device": "cuda",
+      "nli_model": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli@6f5cf0a",
+      "ms": [
+        1359.8,
+        1688.9,
+        1215.8
+      ],
+      "mean_ms": 1421.5,
+      "max_ms": 1688.9,
+      "verdicts": [
+        {
+          "supported": 0,
+          "contradicted": 0,
+          "not_enough_evidence": 8
+        },
+        {
+          "supported": 1,
+          "contradicted": 0,
+          "not_enough_evidence": 7
+        },
+        {
+          "supported": 0,
+          "contradicted": 1,
+          "not_enough_evidence": 7
+        }
+      ]
+    },
+    {
+      "device": "cuda",
+      "nli_model": "cross-encoder/nli-deberta-v3-xsmall@a150876",
+      "ms": [
+        939.6,
+        1095.4,
+        808.4
+      ],
+      "mean_ms": 947.8,
+      "max_ms": 1095.4,
+      "verdicts": [
+        {
+          "supported": 0,
+          "contradicted": 1,
+          "not_enough_evidence": 7
+        },
+        {
+          "supported": 0,
+          "contradicted": 1,
+          "not_enough_evidence": 7
+        },
+        {
+          "supported": 0,
+          "contradicted": 1,
+          "not_enough_evidence": 7
+        }
+      ]
+    },
+    {
+      "device": "cuda",
+      "nli_model": "MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli@b3546ea",
+      "ms": [
+        2558.1,
+        2815.1,
+        2158.2
+      ],
+      "mean_ms": 2510.5,
+      "max_ms": 2815.1,
+      "verdicts": [
+        {
+          "supported": 0,
+          "contradicted": 0,
+          "not_enough_evidence": 8
+        },
+        {
+          "supported": 1,
+          "contradicted": 0,
+          "not_enough_evidence": 7
+        },
+        {
+          "supported": 0,
+          "contradicted": 1,
+          "not_enough_evidence": 7
+        }
+      ]
+    },
+    {
+      "device": "cpu",
+      "nli_model": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli@6f5cf0a",
+      "ms": [
+        7639.8,
+        8964.4,
+        6840.4
+      ],
+      "mean_ms": 7814.9,
+      "max_ms": 8964.4,
+      "verdicts": [
+        {
+          "supported": 0,
+          "contradicted": 0,
+          "not_enough_evidence": 8
+        },
+        {
+          "supported": 1,
+          "contradicted": 0,
+          "not_enough_evidence": 7
+        },
+        {
+          "supported": 0,
+          "contradicted": 1,
+          "not_enough_evidence": 7
+        }
+      ]
+    },
+    {
+      "device": "cpu",
+      "nli_model": "cross-encoder/nli-deberta-v3-xsmall@a150876",
+      "ms": [
+        4897.8,
+        5458.5,
+        4008.9
+      ],
+      "mean_ms": 4788.4,
+      "max_ms": 5458.5,
+      "verdicts": [
+        {
+          "supported": 0,
+          "contradicted": 1,
+          "not_enough_evidence": 7
+        },
+        {
+          "supported": 0,
+          "contradicted": 1,
+          "not_enough_evidence": 7
+        },
+        {
+          "supported": 0,
+          "contradicted": 1,
+          "not_enough_evidence": 7
+        }
+      ]
+    },
+    {
+      "device": "cpu",
+      "nli_model": "MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli@b3546ea",
+      "ms": [
+        18502.4,
+        20187.2,
+        15265.4
+      ],
+      "mean_ms": 17985.0,
+      "max_ms": 20187.2,
+      "verdicts": [
+        {
+          "supported": 0,
+          "contradicted": 0,
+          "not_enough_evidence": 8
+        },
+        {
+          "supported": 1,
+          "contradicted": 0,
+          "not_enough_evidence": 7
+        },
+        {
+          "supported": 0,
+          "contradicted": 1,
+          "not_enough_evidence": 7
+        }
+      ]
+    }
+  ]
+}

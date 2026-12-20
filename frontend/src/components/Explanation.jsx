@@ -6,20 +6,28 @@ const METHOD_NOTE = {
   importance_weighted:
     "Terms in this article the Random Forest relied on most (TF-IDF weight × feature importance). This model does not say which label a term points to.",
   gradient_x_input:
+    "Words that pushed the model towards each label (gradient × input, summed per word; an approximation).",
+};
+
+const GRADIENT_NOTE = {
+  bilstm:
+    "Words that pushed the BiLSTM towards each label (gradient × input, summed per word; an approximation). The BiLSTM reads only about the first 300 words of an article.",
+  distilbert:
     "Words that pushed DistilBERT towards each label (gradient × input, summed per word; an approximation). DistilBERT reads only about the first 200 words of an article.",
 };
 
-function Explanation({ explanation, title = "Why this result?" }) {
+function Explanation({ explanation, model, title = "Why this result?" }) {
   if (!explanation) return null;
 
   const { directional, terms, method } = explanation;
+  const note =
+    (method === "gradient_x_input" && GRADIENT_NOTE[model]) ||
+    (METHOD_NOTE[method] ?? METHOD_NOTE[directional ? "linear_contribution" : "importance_weighted"]);
 
   return (
     <div className="mt-6 border-t border-line pt-6">
       <h3 className="text-xl font-bold mb-1">{title}</h3>
-      <p className="mb-4 text-sm muted">
-        {METHOD_NOTE[method] ?? METHOD_NOTE[directional ? "linear_contribution" : "importance_weighted"]}
-      </p>
+      <p className="mb-4 text-sm muted">{note}</p>
 
       {terms.length === 0 ? (
         <p className="text-sm muted">

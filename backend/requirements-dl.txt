@@ -1,6 +1,7 @@
 # Optional: DistilBERT, the fifth model (python -m train.train_distilbert, and
-# serving it). The API runs without these packages and reports DistilBERT as
-# unavailable.
+# serving it), and the claim check (its NLI model and sentence embedder:
+# python -m data.download_claim_models). The API runs without these packages
+# and reports both as unavailable.
 #
 # For an NVIDIA GPU, install the CUDA build of PyTorch first, then this file:
 #   pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128

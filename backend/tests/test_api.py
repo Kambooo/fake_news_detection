@@ -1,14 +1,18 @@
+import json
+import re
+import tempfile
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
 from app.database.models import Prediction
 from tests.conftest import (
     CLASSICAL_MODELS,
-    DISTILBERT_AVAILABLE,
     FAKE_STYLE,
     REAL_STYLE,
     SERVED_MODELS,
+    UNAVAILABLE_MODELS,
 )
 
 MODELS = SERVED_MODELS
@@ -17,15 +21,28 @@ MODELS = SERVED_MODELS
 def test_health_reports_all_models(client):
     body = client.get("/health").json()
     assert body["models_loaded"] == sorted(MODELS)
-    expected_errors = set() if DISTILBERT_AVAILABLE else {"distilbert"}
-    assert set(body["model_errors"]) == expected_errors
+    assert set(body["model_errors"]) == set(UNAVAILABLE_MODELS)
+    assert body["database"] == "ok"
 
 
-@pytest.mark.skipif(DISTILBERT_AVAILABLE, reason="DistilBERT is installed and trained")
-def test_unavailable_optional_model_returns_503(client):
-    response = client.post("/predict", json={"text": REAL_STYLE, "model": "distilbert"})
+def test_health_reports_a_missing_database_without_failing(client, monkeypatch):
+    from sqlalchemy import create_engine
+
+    from app.database import db
+
+    # A directory cannot be opened as an SQLite file, so connecting fails.
+    monkeypatch.setattr(db, "engine", create_engine(f"sqlite:///{Path(tempfile.mkdtemp()).as_posix()}"))
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["database"] == "unavailable"
+    assert response.json()["models_loaded"] == sorted(MODELS)
+
+
+@pytest.mark.parametrize("model", UNAVAILABLE_MODELS)  # none when both are installed
+def test_unavailable_optional_model_returns_503(client, model):
+    response = client.post("/predict", json={"text": REAL_STYLE, "model": model})
     assert response.status_code == 503
-    assert "distilbert" in response.json()["detail"]
+    assert model in response.json()["detail"]
     assert client.get("/history").json()["total"] == 0
 
 
@@ -89,7 +106,7 @@ def test_compare_runs_every_model_and_saves_each_result(client):
     else:
         assert body["agreement"] == "majority"
     assert body["consensus"] == ("FAKE" if fake > real else "REAL" if real > fake else None)
-    assert body["unavailable_models"] == ([] if DISTILBERT_AVAILABLE else ["distilbert"])
+    assert body["unavailable_models"] == UNAVAILABLE_MODELS
     assert all(r["processing_ms"] > 0 for r in body["results"])
 
     saved = client.get("/history", params={"source": "compare"}).json()["items"]
@@ -291,15 +308,57 @@ def test_analytics_rejects_bad_filters(client, params):
 def test_models_endpoint_serves_metrics(client):
     body = client.get("/models").json()
     assert body["metrics_available"] is True
-    assert [m["key"] for m in body["models"]] == CLASSICAL_MODELS + ["distilbert"]
+    assert [m["key"] for m in body["models"]] == CLASSICAL_MODELS + ["bilstm", "distilbert"]
     for model in body["models"]:
         assert model["loaded"] is (model["key"] in MODELS)
         metrics = model["metrics"]
         if model["key"] in CLASSICAL_MODELS:
             assert metrics is not None
-        if metrics is not None:  # DistilBERT's appear once it has been trained
+        if metrics is not None:  # the neural models' appear once they have been trained
             assert 0 < metrics["accuracy"] <= 1
             assert len(metrics["confusion_matrix"]) == 2
+
+
+def test_models_endpoint_serves_significance(client, monkeypatch, tmp_path):
+    from app.services import model_manager
+
+    body = client.get("/models").json()
+    significance = model_manager.read_significance()
+    assert body["significance"] == significance
+    if significance is not None:  # python -m train.significance
+        assert set(CLASSICAL_MODELS) <= set(significance["models"])
+        saved = {m["key"]: m["metrics"] for m in body["models"]}
+        for key in significance["models"]:
+            # written from the same test sets as metrics.json: rerun it after retraining
+            for name in ("isot", "external", "combined"):
+                accuracy = significance["intervals"][key][name]["accuracy"]
+                assert accuracy["low"] <= accuracy["estimate"] <= accuracy["high"]
+                expected = saved[key] if name == "combined" else saved[key]["by_test_set"][name]
+                assert accuracy["estimate"] == pytest.approx(expected["accuracy"], abs=1e-6)
+
+    monkeypatch.setattr(model_manager, "SIGNIFICANCE_FILE", tmp_path / "missing.json")
+    assert client.get("/models").json()["significance"] is None
+
+
+def test_models_endpoint_serves_the_liar_results(client, monkeypatch, tmp_path):
+    from app.services import model_manager
+
+    body = client.get("/models").json()
+    truth = model_manager.read_truth_eval()
+    assert body["truth_eval"] == truth
+    if truth is not None:  # python -m train.truth_eval
+        # LIAR is for research use only: counts and scores, never statement texts
+        keys = set(re.findall(r'"([^"]+)":', json.dumps(truth)))
+        assert not keys & {"text", "statement", "statements_text", "examples", "id", "ids"}
+        saved = {m["key"]: m["metrics"] for m in body["models"]}
+        for key, result in truth["models"].items():
+            # scored with the served models: rerun it after retraining
+            assert result["trained_at"] == saved[key]["trained_at"], key
+            accuracy = result["five_labels"]["intervals"]["accuracy"]
+            assert accuracy["low"] <= result["five_labels"]["accuracy"] <= accuracy["high"]
+
+    monkeypatch.setattr(model_manager, "TRUTH_EVAL_FILE", tmp_path / "missing.json")
+    assert client.get("/models").json()["truth_eval"] is None
 
 
 # --- CORS -------------------------------------------------------------------

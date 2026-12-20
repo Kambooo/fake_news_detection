@@ -1,0 +1,733 @@
+{
+  "generated_at": "2026-12-17T03:23:29+00:00",
+  "note": "The served style models (nothing retrained) on LIAR statements rated by PolitiFact. The items are one-sentence statements, not articles, and the labels rate the claim, not the publisher.",
+  "dataset": {
+    "name": "LIAR (Wang, 2017), train + valid + test",
+    "source": "https://www.cs.ucsb.edu/~william/data/liar_dataset.zip",
+    "sha256": "611c1addad919743dde15822b87a60bfb760d8f85597f25289e34621800654c7",
+    "license": "research use only; the original sources keep the copyright (LIAR README)",
+    "raw_statements": 12836,
+    "empty_dropped": 0,
+    "conflicting_dropped": 18,
+    "duplicates_dropped": 27,
+    "in_training_data": {
+      "same_text": 0,
+      "inside_an_article": 35
+    },
+    "statements": 12756,
+    "by_rating": {
+      "true": 2053,
+      "mostly-true": 2453,
+      "half-true": 2623,
+      "barely-true": 2101,
+      "false": 2483,
+      "pants-fire": 1043
+    },
+    "shorter_than_20_characters": 18
+  },
+  "method": {
+    "positive_class": "FAKE",
+    "threshold": 0.5,
+    "bootstrap_resamples": 1000,
+    "seed": 42,
+    "overlap_check": "training splits of ISOT and WELFake (non-ISOT): same cleaned text, or the whole cleaned statement (at least 6 words) inside a cleaned training article"
+  },
+  "mappings": {
+    "five_labels": {
+      "FAKE": [
+        "barely-true",
+        "false",
+        "pants-fire"
+      ],
+      "REAL": [
+        "true",
+        "mostly-true"
+      ],
+      "left_out": [
+        "half-true"
+      ],
+      "statements": 10133,
+      "fake": 5627,
+      "real": 4506,
+      "baseline": {
+        "majority_class": "FAKE",
+        "majority_accuracy": 0.555314,
+        "always_fake_f1": 0.714086,
+        "base_rate_brier": 0.24694
+      }
+    },
+    "six_labels": {
+      "FAKE": [
+        "barely-true",
+        "false",
+        "pants-fire"
+      ],
+      "REAL": [
+        "true",
+        "mostly-true",
+        "half-true"
+      ],
+      "left_out": [],
+      "statements": 12756,
+      "fake": 5627,
+      "real": 7129,
+      "baseline": {
+        "majority_class": "REAL",
+        "majority_accuracy": 0.558874,
+        "always_fake_f1": 0.612196,
+        "base_rate_brier": 0.246534
+      }
+    }
+  },
+  "models": {
+    "logistic": {
+      "display_name": "Logistic Regression",
+      "trained_at": "2026-12-17T01:57:14+00:00",
+      "five_labels": {
+        "accuracy": 0.547617,
+        "precision": 0.556531,
+        "recall": 0.912387,
+        "f1": 0.691355,
+        "roc_auc": 0.533747,
+        "brier": 0.341333,
+        "share_predicted_real": 0.089608,
+        "confusion_matrix": [
+          [
+            415,
+            4091
+          ],
+          [
+            493,
+            5134
+          ]
+        ],
+        "intervals": {
+          "accuracy": {
+            "estimate": 0.547617,
+            "low": 0.537449,
+            "high": 0.557192
+          },
+          "f1": {
+            "estimate": 0.691355,
+            "low": 0.682359,
+            "high": 0.699592
+          },
+          "roc_auc": {
+            "estimate": 0.533747,
+            "low": 0.52367,
+            "high": 0.544937
+          }
+        }
+      },
+      "six_labels": {
+        "accuracy": 0.454061,
+        "precision": 0.442396,
+        "recall": 0.912387,
+        "f1": 0.595868,
+        "roc_auc": 0.532294,
+        "brier": 0.411223,
+        "share_predicted_real": 0.090232,
+        "confusion_matrix": [
+          [
+            658,
+            6471
+          ],
+          [
+            493,
+            5134
+          ]
+        ],
+        "intervals": {
+          "accuracy": {
+            "estimate": 0.454061,
+            "low": 0.445202,
+            "high": 0.463078
+          },
+          "f1": {
+            "estimate": 0.595868,
+            "low": 0.587128,
+            "high": 0.604844
+          },
+          "roc_auc": {
+            "estimate": 0.532294,
+            "low": 0.521188,
+            "high": 0.541734
+          }
+        }
+      },
+      "by_rating": {
+        "true": {
+          "statements": 2053,
+          "mean_p_fake": 0.806341,
+          "share_predicted_fake": 0.915246
+        },
+        "mostly-true": {
+          "statements": 2453,
+          "mean_p_fake": 0.797702,
+          "share_predicted_fake": 0.901753
+        },
+        "half-true": {
+          "statements": 2623,
+          "mean_p_fake": 0.802272,
+          "share_predicted_fake": 0.907358
+        },
+        "barely-true": {
+          "statements": 2101,
+          "mean_p_fake": 0.815258,
+          "share_predicted_fake": 0.906711
+        },
+        "false": {
+          "statements": 2483,
+          "mean_p_fake": 0.8115,
+          "share_predicted_fake": 0.910592
+        },
+        "pants-fire": {
+          "statements": 1043,
+          "mean_p_fake": 0.838705,
+          "share_predicted_fake": 0.928092
+        }
+      }
+    },
+    "svm": {
+      "display_name": "Linear SVM (calibrated)",
+      "trained_at": "2026-12-17T01:58:19+00:00",
+      "five_labels": {
+        "accuracy": 0.549788,
+        "precision": 0.557388,
+        "recall": 0.91914,
+        "f1": 0.693949,
+        "roc_auc": 0.535757,
+        "brier": 0.341176,
+        "share_predicted_real": 0.084279,
+        "confusion_matrix": [
+          [
+            399,
+            4107
+          ],
+          [
+            455,
+            5172
+          ]
+        ],
+        "intervals": {
+          "accuracy": {
+            "estimate": 0.549788,
+            "low": 0.539714,
+            "high": 0.559264
+          },
+          "f1": {
+            "estimate": 0.693949,
+            "low": 0.685301,
+            "high": 0.70209
+          },
+          "roc_auc": {
+            "estimate": 0.535757,
+            "low": 0.525575,
+            "high": 0.546957
+          }
+        }
+      },
+      "six_labels": {
+        "accuracy": 0.454531,
+        "precision": 0.442998,
+        "recall": 0.91914,
+        "f1": 0.59785,
+        "roc_auc": 0.533823,
+        "brier": 0.411287,
+        "share_predicted_real": 0.084744,
+        "confusion_matrix": [
+          [
+            626,
+            6503
+          ],
+          [
+            455,
+            5172
+          ]
+        ],
+        "intervals": {
+          "accuracy": {
+            "estimate": 0.454531,
+            "low": 0.446061,
+            "high": 0.464019
+          },
+          "f1": {
+            "estimate": 0.59785,
+            "low": 0.589074,
+            "high": 0.607068
+          },
+          "roc_auc": {
+            "estimate": 0.533823,
+            "low": 0.522932,
+            "high": 0.543594
+          }
+        }
+      },
+      "by_rating": {
+        "true": {
+          "statements": 2053,
+          "mean_p_fake": 0.807317,
+          "share_predicted_fake": 0.922065
+        },
+        "mostly-true": {
+          "statements": 2453,
+          "mean_p_fake": 0.796394,
+          "share_predicted_fake": 0.902568
+        },
+        "half-true": {
+          "statements": 2623,
+          "mean_p_fake": 0.80331,
+          "share_predicted_fake": 0.913458
+        },
+        "barely-true": {
+          "statements": 2101,
+          "mean_p_fake": 0.813759,
+          "share_predicted_fake": 0.909567
+        },
+        "false": {
+          "statements": 2483,
+          "mean_p_fake": 0.81252,
+          "share_predicted_fake": 0.921466
+        },
+        "pants-fire": {
+          "statements": 1043,
+          "mean_p_fake": 0.838845,
+          "share_predicted_fake": 0.932886
+        }
+      }
+    },
+    "random_forest": {
+      "display_name": "Random Forest",
+      "trained_at": "2026-12-17T02:03:00+00:00",
+      "five_labels": {
+        "accuracy": 0.553735,
+        "precision": 0.555422,
+        "recall": 0.984006,
+        "f1": 0.710054,
+        "roc_auc": 0.521676,
+        "brier": 0.333897,
+        "share_predicted_real": 0.016185,
+        "confusion_matrix": [
+          [
+            74,
+            4432
+          ],
+          [
+            90,
+            5537
+          ]
+        ],
+        "intervals": {
+          "accuracy": {
+            "estimate": 0.553735,
+            "low": 0.543568,
+            "high": 0.564295
+          },
+          "f1": {
+            "estimate": 0.710054,
+            "low": 0.701553,
+            "high": 0.718703
+          },
+          "roc_auc": {
+            "estimate": 0.521676,
+            "low": 0.510174,
+            "high": 0.532452
+          }
+        }
+      },
+      "six_labels": {
+        "accuracy": 0.442537,
+        "precision": 0.440914,
+        "recall": 0.984006,
+        "f1": 0.608963,
+        "roc_auc": 0.523006,
+        "brier": 0.407802,
+        "share_predicted_real": 0.015522,
+        "confusion_matrix": [
+          [
+            108,
+            7021
+          ],
+          [
+            90,
+            5537
+          ]
+        ],
+        "intervals": {
+          "accuracy": {
+            "estimate": 0.442537,
+            "low": 0.433755,
+            "high": 0.451319
+          },
+          "f1": {
+            "estimate": 0.608963,
+            "low": 0.600519,
+            "high": 0.617579
+          },
+          "roc_auc": {
+            "estimate": 0.523006,
+            "low": 0.512908,
+            "high": 0.532179
+          }
+        }
+      },
+      "by_rating": {
+        "true": {
+          "statements": 2053,
+          "mean_p_fake": 0.826206,
+          "share_predicted_fake": 0.983926
+        },
+        "mostly-true": {
+          "statements": 2453,
+          "mean_p_fake": 0.821517,
+          "share_predicted_fake": 0.983286
+        },
+        "half-true": {
+          "statements": 2623,
+          "mean_p_fake": 0.822808,
+          "share_predicted_fake": 0.987038
+        },
+        "barely-true": {
+          "statements": 2101,
+          "mean_p_fake": 0.828755,
+          "share_predicted_fake": 0.984293
+        },
+        "false": {
+          "statements": 2483,
+          "mean_p_fake": 0.832662,
+          "share_predicted_fake": 0.983085
+        },
+        "pants-fire": {
+          "statements": 1043,
+          "mean_p_fake": 0.837872,
+          "share_predicted_fake": 0.985618
+        }
+      }
+    },
+    "naive_bayes": {
+      "display_name": "Naive Bayes (calibrated)",
+      "trained_at": "2026-12-17T02:04:04+00:00",
+      "five_labels": {
+        "accuracy": 0.548209,
+        "precision": 0.568697,
+        "recall": 0.771637,
+        "f1": 0.654803,
+        "roc_auc": 0.548269,
+        "brier": 0.254983,
+        "share_predicted_real": 0.246521,
+        "confusion_matrix": [
+          [
+            1213,
+            3293
+          ],
+          [
+            1285,
+            4342
+          ]
+        ],
+        "intervals": {
+          "accuracy": {
+            "estimate": 0.548209,
+            "low": 0.538834,
+            "high": 0.558078
+          },
+          "f1": {
+            "estimate": 0.654803,
+            "low": 0.645749,
+            "high": 0.664232
+          },
+          "roc_auc": {
+            "estimate": 0.548269,
+            "low": 0.537146,
+            "high": 0.560477
+          }
+        }
+      },
+      "six_labels": {
+        "accuracy": 0.492161,
+        "precision": 0.455375,
+        "recall": 0.771637,
+        "f1": 0.572748,
+        "roc_auc": 0.547616,
+        "brier": 0.271877,
+        "share_predicted_real": 0.252509,
+        "confusion_matrix": [
+          [
+            1936,
+            5193
+          ],
+          [
+            1285,
+            4342
+          ]
+        ],
+        "intervals": {
+          "accuracy": {
+            "estimate": 0.492161,
+            "low": 0.483457,
+            "high": 0.500943
+          },
+          "f1": {
+            "estimate": 0.572748,
+            "low": 0.562857,
+            "high": 0.58195
+          },
+          "roc_auc": {
+            "estimate": 0.547616,
+            "low": 0.537338,
+            "high": 0.557678
+          }
+        }
+      },
+      "by_rating": {
+        "true": {
+          "statements": 2053,
+          "mean_p_fake": 0.568658,
+          "share_predicted_fake": 0.735509
+        },
+        "mostly-true": {
+          "statements": 2453,
+          "mean_p_fake": 0.562016,
+          "share_predicted_fake": 0.726865
+        },
+        "half-true": {
+          "statements": 2623,
+          "mean_p_fake": 0.565012,
+          "share_predicted_fake": 0.724361
+        },
+        "barely-true": {
+          "statements": 2101,
+          "mean_p_fake": 0.575123,
+          "share_predicted_fake": 0.752499
+        },
+        "false": {
+          "statements": 2483,
+          "mean_p_fake": 0.58095,
+          "share_predicted_fake": 0.765606
+        },
+        "pants-fire": {
+          "statements": 1043,
+          "mean_p_fake": 0.616113,
+          "share_predicted_fake": 0.824545
+        }
+      }
+    },
+    "bilstm": {
+      "display_name": "BiLSTM",
+      "trained_at": "2026-12-16T10:33:59+00:00",
+      "five_labels": {
+        "accuracy": 0.550972,
+        "precision": 0.571829,
+        "recall": 0.761862,
+        "f1": 0.653307,
+        "roc_auc": 0.555792,
+        "brier": 0.351076,
+        "share_predicted_real": 0.26014,
+        "confusion_matrix": [
+          [
+            1296,
+            3210
+          ],
+          [
+            1340,
+            4287
+          ]
+        ],
+        "intervals": {
+          "accuracy": {
+            "estimate": 0.550972,
+            "low": 0.541488,
+            "high": 0.560545
+          },
+          "f1": {
+            "estimate": 0.653307,
+            "low": 0.643866,
+            "high": 0.662681
+          },
+          "roc_auc": {
+            "estimate": 0.555792,
+            "low": 0.546063,
+            "high": 0.566773
+          }
+        }
+      },
+      "six_labels": {
+        "accuracy": 0.491377,
+        "precision": 0.454372,
+        "recall": 0.761862,
+        "f1": 0.569247,
+        "roc_auc": 0.547829,
+        "brier": 0.403387,
+        "share_predicted_real": 0.260348,
+        "confusion_matrix": [
+          [
+            1981,
+            5148
+          ],
+          [
+            1340,
+            4287
+          ]
+        ],
+        "intervals": {
+          "accuracy": {
+            "estimate": 0.491377,
+            "low": 0.482673,
+            "high": 0.499922
+          },
+          "f1": {
+            "estimate": 0.569247,
+            "low": 0.560223,
+            "high": 0.578468
+          },
+          "roc_auc": {
+            "estimate": 0.547829,
+            "low": 0.537816,
+            "high": 0.55741
+          }
+        }
+      },
+      "by_rating": {
+        "true": {
+          "statements": 2053,
+          "mean_p_fake": 0.687279,
+          "share_predicted_fake": 0.706771
+        },
+        "mostly-true": {
+          "statements": 2453,
+          "mean_p_fake": 0.690417,
+          "share_predicted_fake": 0.717081
+        },
+        "half-true": {
+          "statements": 2623,
+          "mean_p_fake": 0.70882,
+          "share_predicted_fake": 0.738849
+        },
+        "barely-true": {
+          "statements": 2101,
+          "mean_p_fake": 0.725787,
+          "share_predicted_fake": 0.749167
+        },
+        "false": {
+          "statements": 2483,
+          "mean_p_fake": 0.73225,
+          "share_predicted_fake": 0.759968
+        },
+        "pants-fire": {
+          "statements": 1043,
+          "mean_p_fake": 0.766293,
+          "share_predicted_fake": 0.791946
+        }
+      }
+    },
+    "distilbert": {
+      "display_name": "DistilBERT",
+      "trained_at": "2026-12-15T22:16:10+00:00",
+      "five_labels": {
+        "accuracy": 0.556104,
+        "precision": 0.582808,
+        "recall": 0.70606,
+        "f1": 0.638541,
+        "roc_auc": 0.561172,
+        "brier": 0.377316,
+        "share_predicted_real": 0.327248,
+        "confusion_matrix": [
+          [
+            1662,
+            2844
+          ],
+          [
+            1654,
+            3973
+          ]
+        ],
+        "intervals": {
+          "accuracy": {
+            "estimate": 0.556104,
+            "low": 0.546531,
+            "high": 0.565284
+          },
+          "f1": {
+            "estimate": 0.638541,
+            "low": 0.628261,
+            "high": 0.647972
+          },
+          "roc_auc": {
+            "estimate": 0.561172,
+            "low": 0.550479,
+            "high": 0.572819
+          }
+        }
+      },
+      "six_labels": {
+        "accuracy": 0.507369,
+        "precision": 0.461816,
+        "recall": 0.70606,
+        "f1": 0.558398,
+        "roc_auc": 0.549434,
+        "brier": 0.423799,
+        "share_predicted_real": 0.325572,
+        "confusion_matrix": [
+          [
+            2499,
+            4630
+          ],
+          [
+            1654,
+            3973
+          ]
+        ],
+        "intervals": {
+          "accuracy": {
+            "estimate": 0.507369,
+            "low": 0.498902,
+            "high": 0.515365
+          },
+          "f1": {
+            "estimate": 0.558398,
+            "low": 0.548968,
+            "high": 0.56755
+          },
+          "roc_auc": {
+            "estimate": 0.549434,
+            "low": 0.539119,
+            "high": 0.559089
+          }
+        }
+      },
+      "by_rating": {
+        "true": {
+          "statements": 2053,
+          "mean_p_fake": 0.602627,
+          "share_predicted_fake": 0.596688
+        },
+        "mostly-true": {
+          "statements": 2453,
+          "mean_p_fake": 0.653051,
+          "share_predicted_fake": 0.660008
+        },
+        "half-true": {
+          "statements": 2623,
+          "mean_p_fake": 0.672052,
+          "share_predicted_fake": 0.6809
+        },
+        "barely-true": {
+          "statements": 2101,
+          "mean_p_fake": 0.699567,
+          "share_predicted_fake": 0.702047
+        },
+        "false": {
+          "statements": 2483,
+          "mean_p_fake": 0.682528,
+          "share_predicted_fake": 0.687878
+        },
+        "pants-fire": {
+          "statements": 1043,
+          "mean_p_fake": 0.743959,
+          "share_predicted_fake": 0.75743
+        }
+      }
+    }
+  },
+  "unavailable": {}
+}

@@ -10,8 +10,12 @@ DISPLAY_NAME = "Random Forest"
 
 
 def build_classifier():
+    # 300 trees grown to full depth: the lowest validation Brier score in
+    # train/tune.py (ml_models/tuning.json); the untuned setting was 200 trees.
+    # 300 is the largest forest tried: 400 trees would make a saved file of
+    # about 57 MB, over the search's 50 MB limit.
     return RandomForestClassifier(
-        n_estimators=200,
+        n_estimators=300,
         n_jobs=-1,
         random_state=RANDOM_STATE,
     )

@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-ModelName = Literal["logistic", "svm", "random_forest", "naive_bayes", "distilbert"]
+ModelName = Literal["logistic", "svm", "random_forest", "naive_bayes", "bilstm", "distilbert"]
 Verdict = Literal["FAKE", "REAL"]
 Source = Literal["predict", "compare"]
 
@@ -42,7 +42,7 @@ class ExplainRequest(PredictionRequest):
 class ExplanationTerm(BaseModel):
     term: str
     weight: float
-    # FAKE/REAL for linear models and DistilBERT; None for Random Forest.
+    # FAKE/REAL for linear models, the BiLSTM and DistilBERT; None for Random Forest.
     direction: Literal["FAKE", "REAL"] | None
 
 

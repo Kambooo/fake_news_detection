@@ -1,0 +1,559 @@
+{
+  "models": {
+    "logistic": {
+      "display_name": "Logistic Regression",
+      "file": "logistic_regression.pkl",
+      "classifier": "LogisticRegression",
+      "training_data": [
+        "ISOT",
+        "WELFake (non-ISOT)"
+      ],
+      "train_size": 49748,
+      "test_size": 12438,
+      "training_seconds": 50.440527600003406,
+      "trained_at": "2026-12-15T21:23:08+00:00",
+      "sklearn_version": "1.10.0",
+      "accuracy": 0.9275607010773437,
+      "precision": 0.9209814180046906,
+      "recall": 0.9168462643678161,
+      "f1": 0.9189091890918909,
+      "roc_auc": 0.9798435173334002,
+      "brier": 0.057443049948935,
+      "confusion_matrix": [
+        [
+          6432,
+          438
+        ],
+        [
+          463,
+          5105
+        ]
+      ],
+      "per_class": {
+        "REAL": {
+          "precision": 0.9328498912255258,
+          "recall": 0.9362445414847161,
+          "f1": 0.9345441336723574,
+          "support": 6870
+        },
+        "FAKE": {
+          "precision": 0.9209814180046906,
+          "recall": 0.9168462643678161,
+          "f1": 0.9189091890918909,
+          "support": 5568
+        }
+      },
+      "inference_ms_per_article": 0.42651562148278777,
+      "by_test_set": {
+        "isot": {
+          "accuracy": 0.956010964626028,
+          "precision": 0.9921605518971465,
+          "recall": 0.9102416570771001,
+          "f1": 0.949437359339835,
+          "roc_auc": 0.9947898750675395,
+          "brier": 0.03892469329132491,
+          "confusion_matrix": [
+            [
+              4160,
+              25
+            ],
+            [
+              312,
+              3164
+            ]
+          ],
+          "size": 7661
+        },
+        "external": {
+          "accuracy": 0.8819342683692695,
+          "precision": 0.824553950722175,
+          "recall": 0.9278202676864244,
+          "f1": 0.873144399460189,
+          "roc_auc": 0.9596706082584716,
+          "brier": 0.08714142347917385,
+          "confusion_matrix": [
+            [
+              2272,
+              413
+            ],
+            [
+              151,
+              1941
+            ]
+          ],
+          "size": 4777
+        }
+      }
+    },
+    "svm": {
+      "display_name": "Linear SVM (calibrated)",
+      "file": "svm.pkl",
+      "classifier": "CalibratedClassifierCV",
+      "training_data": [
+        "ISOT",
+        "WELFake (non-ISOT)"
+      ],
+      "train_size": 49748,
+      "test_size": 12438,
+      "training_seconds": 52.47751289998996,
+      "trained_at": "2026-12-15T21:24:12+00:00",
+      "sklearn_version": "1.10.0",
+      "accuracy": 0.9362437690947097,
+      "precision": 0.9173221464778885,
+      "recall": 0.9425287356321839,
+      "f1": 0.9297546283993268,
+      "roc_auc": 0.9832307770332446,
+      "brier": 0.04729570810774034,
+      "confusion_matrix": [
+        [
+          6397,
+          473
+        ],
+        [
+          320,
+          5248
+        ]
+      ],
+      "per_class": {
+        "REAL": {
+          "precision": 0.9523596843829091,
+          "recall": 0.9311499272197962,
+          "f1": 0.9416353867667624,
+          "support": 6870
+        },
+        "FAKE": {
+          "precision": 0.9173221464778885,
+          "recall": 0.9425287356321839,
+          "f1": 0.9297546283993268,
+          "support": 5568
+        }
+      },
+      "inference_ms_per_article": 0.42710833735304654,
+      "by_test_set": {
+        "isot": {
+          "accuracy": 0.9621459339511813,
+          "precision": 0.9821428571428571,
+          "recall": 0.9335443037974683,
+          "f1": 0.9572271386430679,
+          "roc_auc": 0.9937924914037612,
+          "brier": 0.030083204851394506,
+          "confusion_matrix": [
+            [
+              4126,
+              59
+            ],
+            [
+              231,
+              3245
+            ]
+          ],
+          "size": 7661
+        },
+        "external": {
+          "accuracy": 0.8947037889889051,
+          "precision": 0.8287132809267688,
+          "recall": 0.9574569789674953,
+          "f1": 0.888445331559104,
+          "roc_auc": 0.968566784522754,
+          "brier": 0.07489985034070362,
+          "confusion_matrix": [
+            [
+              2271,
+              414
+            ],
+            [
+              89,
+              2003
+            ]
+          ],
+          "size": 4777
+        }
+      }
+    },
+    "random_forest": {
+      "display_name": "Random Forest",
+      "file": "random_forest.pkl",
+      "classifier": "RandomForestClassifier",
+      "training_data": [
+        "ISOT",
+        "WELFake (non-ISOT)"
+      ],
+      "train_size": 49748,
+      "test_size": 12438,
+      "training_seconds": 118.78219060000265,
+      "trained_at": "2026-12-15T21:26:27+00:00",
+      "sklearn_version": "1.10.0",
+      "accuracy": 0.8976523556841935,
+      "precision": 0.8929551692589204,
+      "recall": 0.8764367816091954,
+      "f1": 0.8846188706607451,
+      "roc_auc": 0.9645449172020611,
+      "brier": 0.09744033405692233,
+      "confusion_matrix": [
+        [
+          6285,
+          585
+        ],
+        [
+          688,
+          4880
+        ]
+      ],
+      "per_class": {
+        "REAL": {
+          "precision": 0.9013337157607916,
+          "recall": 0.9148471615720524,
+          "f1": 0.9080401647041826,
+          "support": 6870
+        },
+        "FAKE": {
+          "precision": 0.8929551692589204,
+          "recall": 0.8764367816091954,
+          "f1": 0.8846188706607451,
+          "support": 5568
+        }
+      },
+      "inference_ms_per_article": 0.49650221096633956,
+      "by_test_set": {
+        "isot": {
+          "accuracy": 0.9411304007309751,
+          "precision": 0.9902755267423015,
+          "recall": 0.8788837744533947,
+          "f1": 0.9312604785855815,
+          "roc_auc": 0.9932914279586391,
+          "brier": 0.07471161075577601,
+          "confusion_matrix": [
+            [
+              4155,
+              30
+            ],
+            [
+              421,
+              3055
+            ]
+          ],
+          "size": 7661
+        },
+        "external": {
+          "accuracy": 0.8279254762403182,
+          "precision": 0.7668067226890757,
+          "recall": 0.8723709369024857,
+          "f1": 0.8161896243291592,
+          "roc_auc": 0.919716059405165,
+          "brier": 0.1338909828344149,
+          "confusion_matrix": [
+            [
+              2130,
+              555
+            ],
+            [
+              267,
+              1825
+            ]
+          ],
+          "size": 4777
+        }
+      }
+    },
+    "naive_bayes": {
+      "display_name": "Naive Bayes (calibrated)",
+      "file": "naive_bayes.pkl",
+      "classifier": "CalibratedClassifierCV",
+      "training_data": [
+        "ISOT",
+        "WELFake (non-ISOT)"
+      ],
+      "train_size": 49748,
+      "test_size": 12438,
+      "training_seconds": 52.5097531999927,
+      "trained_at": "2026-12-15T21:27:37+00:00",
+      "sklearn_version": "1.10.0",
+      "accuracy": 0.8630808811706062,
+      "precision": 0.8061143671788373,
+      "recall": 0.9139727011494253,
+      "f1": 0.8566618971467048,
+      "roc_auc": 0.9313520857384264,
+      "brier": 0.10084104347558259,
+      "confusion_matrix": [
+        [
+          5646,
+          1224
+        ],
+        [
+          479,
+          5089
+        ]
+      ],
+      "per_class": {
+        "REAL": {
+          "precision": 0.921795918367347,
+          "recall": 0.8218340611353712,
+          "f1": 0.868949595998461,
+          "support": 6870
+        },
+        "FAKE": {
+          "precision": 0.8061143671788373,
+          "recall": 0.9139727011494253,
+          "f1": 0.8566618971467048,
+          "support": 5568
+        }
+      },
+      "inference_ms_per_article": 0.7459954253095584,
+      "by_test_set": {
+        "isot": {
+          "accuracy": 0.9472653700561284,
+          "precision": 0.9637681159420289,
+          "recall": 0.9182968929804373,
+          "f1": 0.9404832056570418,
+          "roc_auc": 0.988834513640557,
+          "brier": 0.04745897754184912,
+          "confusion_matrix": [
+            [
+              4065,
+              120
+            ],
+            [
+              284,
+              3192
+            ]
+          ],
+          "size": 7661
+        },
+        "external": {
+          "accuracy": 0.7280720117228386,
+          "precision": 0.6321226257914029,
+          "recall": 0.9067877629063098,
+          "f1": 0.7449440408403691,
+          "roc_auc": 0.8291280785897147,
+          "brier": 0.18645126058220435,
+          "confusion_matrix": [
+            [
+              1581,
+              1104
+            ],
+            [
+              195,
+              1897
+            ]
+          ],
+          "size": 4777
+        }
+      }
+    },
+    "distilbert": {
+      "display_name": "DistilBERT",
+      "file": "distilbert/",
+      "classifier": "distilbert/distilbert-base-uncased (fine-tuned, temperature-scaled)",
+      "training_data": [
+        "ISOT",
+        "WELFake (non-ISOT)"
+      ],
+      "train_size": 49748,
+      "fit_size": 44773,
+      "validation_size": 4975,
+      "test_size": 12438,
+      "training_seconds": 2478.0889247000014,
+      "trained_at": "2026-12-15T22:16:10+00:00",
+      "device": "NVIDIA GeForce GTX 1660",
+      "max_length": 256,
+      "epochs": 2,
+      "temperature": 1.6970183849334717,
+      "accuracy": 0.9856890175269336,
+      "precision": 0.988933236574746,
+      "recall": 0.9789870689655172,
+      "f1": 0.9839350180505415,
+      "roc_auc": 0.9988355951663904,
+      "brier": 0.01165944803506136,
+      "confusion_matrix": [
+        [
+          6809,
+          61
+        ],
+        [
+          117,
+          5451
+        ]
+      ],
+      "per_class": {
+        "REAL": {
+          "precision": 0.9831071325440369,
+          "recall": 0.9911208151382824,
+          "f1": 0.987097709481009,
+          "support": 6870
+        },
+        "FAKE": {
+          "precision": 0.988933236574746,
+          "recall": 0.9789870689655172,
+          "f1": 0.9839350180505415,
+          "support": 5568
+        }
+      },
+      "inference_ms_per_article": 12.319045714745366,
+      "by_test_set": {
+        "isot": {
+          "accuracy": 0.993603968150372,
+          "precision": 0.9973875181422351,
+          "recall": 0.9884925201380897,
+          "f1": 0.9929200982516977,
+          "roc_auc": 0.9995633481954429,
+          "brier": 0.005439870059490204,
+          "confusion_matrix": [
+            [
+              4176,
+              9
+            ],
+            [
+              40,
+              3436
+            ]
+          ],
+          "size": 7661
+        },
+        "external": {
+          "accuracy": 0.9729956039355244,
+          "precision": 0.9748427672955975,
+          "recall": 0.9631931166347992,
+          "f1": 0.968982928588603,
+          "roc_auc": 0.9967559310808933,
+          "brier": 0.021633950993418694,
+          "confusion_matrix": [
+            [
+              2633,
+              52
+            ],
+            [
+              77,
+              2015
+            ]
+          ],
+          "size": 4777
+        }
+      }
+    },
+    "bilstm": {
+      "display_name": "BiLSTM",
+      "file": "bilstm/",
+      "classifier": "BiLSTM (128-d trainable embeddings, 128 units per direction, max + mean pooling; temperature-scaled)",
+      "training_data": [
+        "ISOT",
+        "WELFake (non-ISOT)"
+      ],
+      "train_size": 49748,
+      "fit_size": 44773,
+      "validation_size": 4975,
+      "test_size": 12438,
+      "training_seconds": 221.0,
+      "trained_at": "2026-12-16T10:33:59+00:00",
+      "device": "NVIDIA GeForce GTX 1660",
+      "max_length": 300,
+      "epochs": 3,
+      "temperature": 1.2167093753814697,
+      "accuracy": 0.9232995658465991,
+      "precision": 0.922992299229923,
+      "recall": 0.9040948275862069,
+      "f1": 0.9134458356015243,
+      "roc_auc": 0.9786719625767539,
+      "brier": 0.0550982765853405,
+      "confusion_matrix": [
+        [
+          6450,
+          420
+        ],
+        [
+          534,
+          5034
+        ]
+      ],
+      "per_class": {
+        "REAL": {
+          "precision": 0.9235395189003437,
+          "recall": 0.9388646288209607,
+          "f1": 0.9311390212213079,
+          "support": 6870
+        },
+        "FAKE": {
+          "precision": 0.922992299229923,
+          "recall": 0.9040948275862069,
+          "f1": 0.9134458356015243,
+          "support": 5568
+        }
+      },
+      "inference_ms_per_article": 0.537529232996227,
+      "cpu_inference_ms_per_article": 1.914,
+      "cpu_ms_one_article": 19.733,
+      "cpu_timing": {
+        "articles": 1000,
+        "one_at_a_time": 200,
+        "threads": 6
+      },
+      "by_test_set": {
+        "isot": {
+          "accuracy": 0.9480485576295523,
+          "precision": 0.988261421319797,
+          "recall": 0.89614499424626,
+          "f1": 0.93995171997586,
+          "roc_auc": 0.9947929684761044,
+          "brier": 0.037487685680389404,
+          "confusion_matrix": [
+            [
+              4148,
+              37
+            ],
+            [
+              361,
+              3115
+            ]
+          ],
+          "size": 7661
+        },
+        "external": {
+          "accuracy": 0.8836089595980741,
+          "precision": 0.8336229365768897,
+          "recall": 0.9173040152963671,
+          "f1": 0.8734638142922166,
+          "roc_auc": 0.959667314697117,
+          "brier": 0.0833408460021019,
+          "confusion_matrix": [
+            [
+              2302,
+              383
+            ],
+            [
+              173,
+              1919
+            ]
+          ],
+          "size": 4777
+        }
+      }
+    }
+  },
+  "dataset": {
+    "isot": {
+      "raw_articles": 44898,
+      "empty_dropped": 732,
+      "conflicting_dropped": 0,
+      "duplicates_dropped": 5864,
+      "unique_articles": 38302,
+      "fake_articles": 17381,
+      "real_articles": 20921
+    },
+    "external": {
+      "name": "WELFake (Verma et al., 2021), articles not in ISOT",
+      "source": "https://doi.org/10.5281/zenodo.4561253",
+      "license": "CC BY 4.0",
+      "raw_articles": 72134,
+      "after_empty_removed": 71202,
+      "isot_overlap_removed": 44220,
+      "conflicting_dropped": 0,
+      "duplicates_dropped": 3098,
+      "unique_articles": 23884,
+      "fake_articles": 10461,
+      "real_articles": 13423
+    },
+    "test_size": 0.2,
+    "random_state": 42,
+    "stratified": true,
+    "positive_class": "FAKE"
+  }
+}

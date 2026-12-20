@@ -7,7 +7,14 @@ import ModelSelect from "../components/ModelSelect";
 import { SkeletonCard } from "../components/Skeleton";
 import TermList from "../components/TermList";
 import Verdict from "../components/Verdict";
-import { apiErrorMessage, formatMs, formatProbability, MODEL_LABELS } from "../format";
+import {
+  apiErrorMessage,
+  formatMs,
+  formatProbability,
+  MODEL_LABELS,
+  NEURAL_MODELS,
+  STYLE_SCORE_LABEL,
+} from "../format";
 
 const TOP_TERMS = 15;
 
@@ -19,7 +26,7 @@ const METHOD_TEXT = {
   naive_bayes:
     "For Naive Bayes the weight of a term is the difference between how strongly it is associated with FAKE and with REAL articles in training (log weights, averaged over 5 calibration models).",
   random_forest:
-    "The Random Forest has no per-term direction. Importance measures how much a term helped the 200 trees split the training articles, towards either label.",
+    "The Random Forest has no per-term direction. Importance measures how much a term helped the 300 trees split the training articles, towards either label.",
 };
 
 function ArticleExplainer() {
@@ -70,12 +77,17 @@ function ArticleExplainer() {
             <span className="text-sm muted">{MODEL_LABELS[result.model] ?? result.model} says</span>
             <Verdict value={result.prediction} size="lg" />
             <span className="text-sm">
-              Confidence <strong className="tabular-nums">{formatProbability(result.confidence)}</strong>
+              {STYLE_SCORE_LABEL}{" "}
+              <strong className="tabular-nums">{formatProbability(result.fake_probability)}</strong>
             </span>
             <span className="text-sm muted">{formatMs(result.processing_ms)}</span>
           </div>
 
-          <Explanation explanation={result.explanation} title="Words behind this verdict" />
+          <Explanation
+            explanation={result.explanation}
+            model={result.model}
+            title="Words behind this verdict"
+          />
 
           {result.explanation?.terms.length > 0 && (
             <div className="mt-6">
@@ -132,10 +144,10 @@ function GlobalFeatures() {
         different scales for different models, so compare the order of terms, not the numbers.
       </p>
 
-      <ModelSelect id="global-model" value={model} onChange={setModel} exclude={["distilbert"]} />
+      <ModelSelect id="global-model" value={model} onChange={setModel} exclude={NEURAL_MODELS} />
       <p className="mt-2 text-xs muted">
-        DistilBERT has no fixed weight per word (a word&apos;s effect depends on its context), so it
-        is explained per article only.
+        The BiLSTM and DistilBERT have no fixed weight per word (a word&apos;s effect depends on its
+        context), so they are explained per article only.
       </p>
       <p className="mt-3 text-sm">{METHOD_TEXT[model]}</p>
 

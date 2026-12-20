@@ -1,0 +1,194 @@
+{
+  "created": "2026-12-15T23:05:14+00:00",
+  "note": "Synthetic articles about a fictional town; not real news. One article per condition, so the results are illustrations.",
+  "models": [
+    "logistic",
+    "svm",
+    "random_forest",
+    "naive_bayes",
+    "distilbert"
+  ],
+  "cases": [
+    {
+      "id": "A1",
+      "group": "style",
+      "label": "Wire style",
+      "fake_probability": {
+        "logistic": 0.0573,
+        "svm": 0.0376,
+        "random_forest": 0.105,
+        "naive_bayes": 0.0914,
+        "distilbert": 0.0052
+      }
+    },
+    {
+      "id": "A2",
+      "group": "style",
+      "label": "Same facts, tabloid style",
+      "fake_probability": {
+        "logistic": 0.7058,
+        "svm": 0.9137,
+        "random_forest": 0.53,
+        "naive_bayes": 0.5424,
+        "distilbert": 0.1482
+      }
+    },
+    {
+      "id": "A3",
+      "group": "style",
+      "label": "Same facts, blog style",
+      "fake_probability": {
+        "logistic": 0.6018,
+        "svm": 0.8616,
+        "random_forest": 0.475,
+        "naive_bayes": 0.4122,
+        "distilbert": 0.0173
+      }
+    },
+    {
+      "id": "A4",
+      "group": "style",
+      "label": "Wire style + video footer",
+      "fake_probability": {
+        "logistic": 0.1895,
+        "svm": 0.3002,
+        "random_forest": 0.39,
+        "naive_bayes": 0.225,
+        "distilbert": 0.0053
+      }
+    },
+    {
+      "id": "B1",
+      "group": "claim",
+      "label": "Wire style, absurd claim",
+      "fake_probability": {
+        "logistic": 0.0625,
+        "svm": 0.0455,
+        "random_forest": 0.125,
+        "naive_bayes": 0.1108,
+        "distilbert": 0.0052
+      }
+    },
+    {
+      "id": "B2",
+      "group": "claim",
+      "label": "Wire style, opposite outcome",
+      "fake_probability": {
+        "logistic": 0.0613,
+        "svm": 0.0326,
+        "random_forest": 0.135,
+        "naive_bayes": 0.0995,
+        "distilbert": 0.0052
+      }
+    },
+    {
+      "id": "B3",
+      "group": "claim",
+      "label": "Vaccine is safe",
+      "fake_probability": {
+        "logistic": 0.0161,
+        "svm": 0.0004,
+        "random_forest": 0.1,
+        "naive_bayes": 0.1115,
+        "distilbert": 0.0064
+      }
+    },
+    {
+      "id": "B4",
+      "group": "claim",
+      "label": "Vaccine is not safe (B3 negated)",
+      "fake_probability": {
+        "logistic": 0.034,
+        "svm": 0.0013,
+        "random_forest": 0.08,
+        "naive_bayes": 0.1818,
+        "distilbert": 0.0064
+      }
+    },
+    {
+      "id": "C1",
+      "group": "wording",
+      "label": "Paraphrase 1 (= A1)",
+      "fake_probability": {
+        "logistic": 0.0573,
+        "svm": 0.0376,
+        "random_forest": 0.105,
+        "naive_bayes": 0.0914,
+        "distilbert": 0.0052
+      }
+    },
+    {
+      "id": "C2",
+      "group": "wording",
+      "label": "Paraphrase 2",
+      "fake_probability": {
+        "logistic": 0.0507,
+        "svm": 0.027,
+        "random_forest": 0.21,
+        "naive_bayes": 0.1107,
+        "distilbert": 0.0062
+      }
+    },
+    {
+      "id": "C3",
+      "group": "wording",
+      "label": "Paraphrase 3",
+      "fake_probability": {
+        "logistic": 0.4778,
+        "svm": 0.8116,
+        "random_forest": 0.29,
+        "naive_bayes": 0.2294,
+        "distilbert": 0.0074
+      }
+    },
+    {
+      "id": "C4",
+      "group": "wording",
+      "label": "Paraphrase 4",
+      "fake_probability": {
+        "logistic": 0.2187,
+        "svm": 0.4587,
+        "random_forest": 0.11,
+        "naive_bayes": 0.2731,
+        "distilbert": 0.006
+      }
+    }
+  ],
+  "texts": {
+    "A1": "NORTHBRIDGE - The Northbridge city council on Tuesday approved a $12 million budget for road repairs, voting 7 to 2 after a three-hour debate, officials said. Mayor Ellen Park said the money would pay for resurfacing 40 miles of streets over the next two years. \"These repairs are long overdue,\" Park told reporters after the vote. Council member David Ruiz, who voted against the plan, said the city should first audit its existing contracts. The budget takes effect on July 1, a city spokeswoman said in a statement.",
+    "A2": "WOW. You won't believe what the Northbridge city council just did!!! They approved a $12 MILLION budget for road repairs on Tuesday - and the vote was 7 to 2 after a three-hour debate. Mayor Ellen Park is spending the money on resurfacing 40 miles of streets over the next two years. \"These repairs are long overdue,\" Park claimed. But council member David Ruiz voted NO and wants the city to audit its existing contracts first. Sound familiar? The budget takes effect July 1. Share this if you think taxpayers deserve answers!",
+    "A3": "So here's what happened at city hall this week. The Northbridge council approved a $12 million road repair budget on Tuesday. It passed 7 to 2 after about three hours of back and forth. Mayor Ellen Park says the money will cover resurfacing 40 miles of streets over two years, and she called the repairs long overdue. David Ruiz, one of the two no votes, thinks the city should audit its existing contracts first. The budget kicks in on July 1.",
+    "A4": "NORTHBRIDGE - The Northbridge city council on Tuesday approved a $12 million budget for road repairs, voting 7 to 2 after a three-hour debate, officials said. Mayor Ellen Park said the money would pay for resurfacing 40 miles of streets over the next two years. \"These repairs are long overdue,\" Park told reporters after the vote. Council member David Ruiz, who voted against the plan, said the city should first audit its existing contracts. The budget takes effect on July 1, a city spokeswoman said in a statement. Watch the video below. You can see the whole thing here.",
+    "B1": "NORTHBRIDGE - The Northbridge city council on Tuesday approved a $12 million budget to build a wall that blocks radio signals from space, voting 7 to 2 after a three-hour debate, officials said. Mayor Ellen Park said the wall would stop satellites from reading residents' thoughts over the next two years. \"These protections are long overdue,\" Park told reporters after the vote. Council member David Ruiz, who voted against the plan, said the city should first audit its existing contracts. The budget takes effect on July 1, a city spokeswoman said in a statement.",
+    "B2": "NORTHBRIDGE - The Northbridge city council on Tuesday rejected a $12 million budget for road repairs, voting 2 to 7 after a three-hour debate, officials said. Mayor Ellen Park said the streets would not be resurfaced over the next two years. \"These repairs will have to wait,\" Park told reporters after the vote. Council member David Ruiz, who voted for the plan, said the city had already audited its existing contracts. The budget will not take effect on July 1, a city spokeswoman said in a statement.",
+    "B3": "NORTHBRIDGE - Health officials said on Wednesday that the new vaccine is safe and does cause the immune response it was designed for, according to a review of trial data. The regional health agency said the review covered 30,000 participants. \"The evidence is clear,\" the agency's director told reporters.",
+    "B4": "NORTHBRIDGE - Health officials said on Wednesday that the new vaccine is not safe and does not cause the immune response it was designed for, according to a review of trial data. The regional health agency said the review covered 30,000 participants. \"The evidence is clear,\" the agency's director told reporters.",
+    "C1": "NORTHBRIDGE - The Northbridge city council on Tuesday approved a $12 million budget for road repairs, voting 7 to 2 after a three-hour debate, officials said. Mayor Ellen Park said the money would pay for resurfacing 40 miles of streets over the next two years. \"These repairs are long overdue,\" Park told reporters after the vote. Council member David Ruiz, who voted against the plan, said the city should first audit its existing contracts. The budget takes effect on July 1, a city spokeswoman said in a statement.",
+    "C2": "NORTHBRIDGE - Lawmakers in Northbridge backed a $12 million plan to fix local roads on Tuesday, passing it by seven votes to two following three hours of discussion, according to city officials. The funds will cover repaving of 40 miles of roadway during the coming two years, Mayor Ellen Park said, adding that the work was \"long overdue\". Councilman David Ruiz opposed the measure and argued that existing contracts should be reviewed first. A spokeswoman said the spending begins July 1.",
+    "C3": "NORTHBRIDGE - A $12 million road-repair package won approval from the Northbridge city council on Tuesday. The 7-2 vote came after a debate lasting three hours. According to Mayor Ellen Park, 40 miles of streets will be resurfaced within two years; she described the repairs as long overdue. David Ruiz, a council member who cast one of the two dissenting votes, called for an audit of current contracts. The package will take effect July 1, the city said.",
+    "C4": "NORTHBRIDGE - Northbridge will spend $12 million fixing its roads after the city council voted 7-2 in favour on Tuesday at the end of a three-hour session, officials said. Mayor Ellen Park said 40 miles of road surface would be replaced over two years and that the repairs were overdue. Dissenting council member David Ruiz said the city's current contracts needed an audit before any new spending. The funding starts on July 1, according to a city statement."
+  },
+  "spread": {
+    "style": {
+      "logistic": 0.6485,
+      "svm": 0.8761,
+      "random_forest": 0.425,
+      "naive_bayes": 0.451,
+      "distilbert": 0.143
+    },
+    "wording": {
+      "logistic": 0.4271,
+      "svm": 0.7846,
+      "random_forest": 0.185,
+      "naive_bayes": 0.1817,
+      "distilbert": 0.0022
+    },
+    "negation": {
+      "logistic": 0.0179,
+      "svm": 0.0009,
+      "random_forest": 0.02,
+      "naive_bayes": 0.0703,
+      "distilbert": 0.0
+    }
+  }
+}

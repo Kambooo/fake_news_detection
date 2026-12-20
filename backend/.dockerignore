@@ -4,11 +4,16 @@ venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+.cache/
 data/
-models/
 tests/
 train/
-ml_models/lstm_model.h5
-ml_models/tfidf_vectorizer.pkl
 # DistilBERT weights: the image has no PyTorch, so they would only add ~270 MB
 ml_models/distilbert/
+# BiLSTM weights: no PyTorch in the image either
+ml_models/bilstm/
+# claim-check models: the image has no PyTorch either
+ml_models/nli/
+ml_models/nli_xsmall/
+ml_models/nli_large/
+ml_models/embedder/

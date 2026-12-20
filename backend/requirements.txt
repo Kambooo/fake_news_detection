@@ -14,4 +14,5 @@ numpy==2.5.5
 scikit-learn==1.10.0
 joblib==1.6.0
 nltk==3.10.4
-python-multipart==0.0.34
+# HTTP client of the claim check (Wikipedia, Google Fact Check Tools).
+httpx==0.29.0

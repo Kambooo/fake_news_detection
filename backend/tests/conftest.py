@@ -10,6 +10,9 @@ from pathlib import Path
 _DB_DIR = tempfile.mkdtemp(prefix="fnd-tests-")
 os.environ["DATABASE_URL"] = f"sqlite:///{Path(_DB_DIR, 'test.db').as_posix()}"
 os.environ["CORS_ORIGINS"] = "http://localhost:5173"
+# Never load the NLI model for the shared app; tests that need the claim
+# check install fakes (tests/claim_fakes.py).
+os.environ["CLAIM_CHECK_ENABLED"] = "0"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -17,14 +20,18 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.database.db import SessionLocal  # noqa: E402
 from app.database.models import Prediction  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services.lstm_model import LSTM_DIR, WEIGHTS_FILE  # noqa: E402
 from app.services.transformer_model import TRANSFORMER_DIR  # noqa: E402
 
 CLASSICAL_MODELS = ["logistic", "svm", "random_forest", "naive_bayes"]
-# DistilBERT is optional (PyTorch + fine-tuned weights); CI runs without it.
+# The neural models are optional (PyTorch + trained weights); CI runs without them.
+BILSTM_AVAILABLE = (LSTM_DIR / WEIGHTS_FILE).exists() and bool(importlib.util.find_spec("torch"))
 DISTILBERT_AVAILABLE = (TRANSFORMER_DIR / "config.json").exists() and all(
     importlib.util.find_spec(m) for m in ("torch", "transformers")
 )
-SERVED_MODELS = CLASSICAL_MODELS + (["distilbert"] if DISTILBERT_AVAILABLE else [])
+_OPTIONAL = {"bilstm": BILSTM_AVAILABLE, "distilbert": DISTILBERT_AVAILABLE}
+SERVED_MODELS = CLASSICAL_MODELS + [m for m, available in _OPTIONAL.items() if available]
+UNAVAILABLE_MODELS = [m for m, available in _OPTIONAL.items() if not available]
 
 # A real ISOT-style article: long enough and full of in-vocabulary words.
 REAL_STYLE = (

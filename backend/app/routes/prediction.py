@@ -36,6 +36,8 @@ from app.services.model_manager import (
     get_model,
     read_cross_dataset,
     read_metrics,
+    read_significance,
+    read_truth_eval,
 )
 from app.services.predictor import EmptyTextError, compare_models, predict_news
 
@@ -131,7 +133,11 @@ def model_features(model_name: ModelName, top_n: int = Query(20, ge=1, le=100)):
 
 @router.get("/models", tags=["models"])
 def list_models():
-    """Real test-set metrics from ml_models/metrics.json plus load status."""
+    """Real test-set metrics from ml_models/metrics.json plus load status,
+    the cross-dataset experiment, the bootstrap/McNemar/calibration
+    results (ml_models/significance.json) and the scores on LIAR's
+    fact-checked statements (ml_models/truth_eval.json); each is None until
+    it is run."""
     metrics = read_metrics()
     saved = (metrics or {}).get("models", {})
 
@@ -139,6 +145,8 @@ def list_models():
         "metrics_available": metrics is not None,
         "dataset": (metrics or {}).get("dataset"),
         "cross_dataset": read_cross_dataset(),
+        "significance": read_significance(),
+        "truth_eval": read_truth_eval(),
         "models": [
             {
                 "key": name,

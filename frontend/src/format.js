@@ -6,6 +6,23 @@ export function formatProbability(p) {
   return `${(p * 100).toFixed(1)}%`;
 }
 
+/**
+ * The style models' score is P(FAKE): how strongly the wording resembles the
+ * articles from unreliable sites in the training data. Named for what it
+ * measures, on every page that shows it.
+ */
+export const STYLE_SCORE_LABEL = "P(unreliable-source style)";
+
+/**
+ * P(FAKE) of a prediction. Saved predictions keep only `confidence`, the
+ * probability of the predicted class, so P(FAKE) follows from the verdict.
+ */
+export function styleProbability({ prediction, confidence, fake_probability: fakeProbability }) {
+  if (fakeProbability != null) return fakeProbability;
+  if (confidence == null) return null;
+  return prediction === "FAKE" ? confidence : 1 - confidence;
+}
+
 export function formatMetric(value, digits = 2) {
   if (value == null) return "–";
   return `${(value * 100).toFixed(digits)}%`;
@@ -16,8 +33,12 @@ export const MODEL_LABELS = {
   svm: "Linear SVM (calibrated)",
   random_forest: "Random Forest",
   naive_bayes: "Naive Bayes (calibrated)",
+  bilstm: "BiLSTM",
   distilbert: "DistilBERT",
 };
+
+/** The optional neural models: they need PyTorch and are explained per article only. */
+export const NEURAL_MODELS = ["bilstm", "distilbert"];
 
 export function apiErrorMessage(error, fallback) {
   const detail = error.response?.data?.detail;

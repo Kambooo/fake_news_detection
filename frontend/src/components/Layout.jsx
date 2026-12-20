@@ -1,12 +1,15 @@
-import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { Suspense, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTheme } from "../theme/ThemeContext";
+import PageErrorBoundary from "./PageErrorBoundary";
+import { Skeleton, SkeletonCard } from "./Skeleton";
 
 // 24x24 stroke icons (paths only); drawn by <Icon>.
 const ICONS = {
   analyze: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.35-4.35",
   compare: "M4 6h7M4 12h7M4 18h7M15 4v16M19 8l-4-4-4 4",
   explain: "M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z",
+  claims: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 15l2 2 4-4",
   dashboard: "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z",
   analytics: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   history: "M12 8v4l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
@@ -42,6 +45,7 @@ const NAV_GROUPS = [
       { to: "/", label: "Analyze article", icon: "analyze", end: true },
       { to: "/compare", label: "Compare models", icon: "compare" },
       { to: "/explainability", label: "Explainability", icon: "explain" },
+      { to: "/claims", label: "Claim check", icon: "claims" },
     ],
   },
   {
@@ -116,8 +120,19 @@ function Sidebar({ onNavigate }) {
   );
 }
 
+/** Shown while a page's code downloads (every page but Analyze loads on its first visit). */
+function PageLoading() {
+  return (
+    <div className="page">
+      <Skeleton className="mb-8 h-10 w-72 max-w-full" />
+      <SkeletonCard lines={6} />
+    </div>
+  );
+}
+
 function Layout() {
   const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
 
   return (
     <div className="min-h-screen md:flex">
@@ -154,7 +169,12 @@ function Layout() {
       )}
 
       <main className="min-w-0 flex-1">
-        <Outlet />
+        {/* Keyed by path, so a page that failed does not stay failed after navigating away. */}
+        <PageErrorBoundary key={pathname}>
+          <Suspense fallback={<PageLoading />}>
+            <Outlet />
+          </Suspense>
+        </PageErrorBoundary>
       </main>
     </div>
   );

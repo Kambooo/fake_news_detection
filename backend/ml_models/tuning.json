@@ -1,0 +1,479 @@
+{
+  "created": "2026-12-17T01:36:32+00:00",
+  "note": "Hyperparameter search for the TF-IDF models (python -m train.tune) on a validation set carved from the training split; the test split was not used. The chosen values go into the training scripts, and train_all retrains the served models with them on the whole training split.",
+  "sklearn_version": "1.10.0",
+  "criterion": "lowest Brier score on the validation set",
+  "validation": {
+    "share_of_training_split": 0.1,
+    "random_state": 42,
+    "stratified": true,
+    "same_articles_as": [
+      "train_lstm.py",
+      "train_distilbert.py"
+    ],
+    "training_split": 49748,
+    "fitting_part": 44773,
+    "validation": 4975,
+    "validation_fake": 2227,
+    "validation_real": 2748
+  },
+  "vectorizer": {
+    "max_features": 50000,
+    "ngram_range": [
+      1,
+      2
+    ],
+    "min_df": 2,
+    "sublinear_tf": true,
+    "terms": 50000,
+    "fit_seconds": 84.6
+  },
+  "size_limit_mb": 50,
+  "bytes_per_node": 10.71,
+  "models": {
+    "logistic": {
+      "display_name": "Logistic Regression",
+      "classifier": "LogisticRegression",
+      "grid": {
+        "alpha": [
+          4,
+          2,
+          1,
+          0.5,
+          0.25,
+          0.125,
+          0.0625,
+          0.03125
+        ]
+      },
+      "in_training_script": {
+        "alpha": 1.0
+      },
+      "chosen": {
+        "alpha": 0.125
+      },
+      "candidates": [
+        {
+          "params": {
+            "alpha": 4
+          },
+          "brier": 0.076787,
+          "log_loss": 0.279805,
+          "accuracy": 0.915779,
+          "f1": 0.905991,
+          "roc_auc": 0.972512,
+          "fit_seconds": 1.4,
+          "converged": true
+        },
+        {
+          "params": {
+            "alpha": 2
+          },
+          "brier": 0.064931,
+          "log_loss": 0.238353,
+          "accuracy": 0.926834,
+          "f1": 0.918714,
+          "roc_auc": 0.977348,
+          "fit_seconds": 1.6,
+          "converged": true
+        },
+        {
+          "params": {
+            "alpha": 1
+          },
+          "brier": 0.056537,
+          "log_loss": 0.206979,
+          "accuracy": 0.932864,
+          "f1": 0.925112,
+          "roc_auc": 0.981047,
+          "fit_seconds": 2.0,
+          "converged": true
+        },
+        {
+          "params": {
+            "alpha": 0.5
+          },
+          "brier": 0.050923,
+          "log_loss": 0.182429,
+          "accuracy": 0.935879,
+          "f1": 0.928555,
+          "roc_auc": 0.982908,
+          "fit_seconds": 2.6,
+          "converged": true
+        },
+        {
+          "params": {
+            "alpha": 0.25
+          },
+          "brier": 0.048252,
+          "log_loss": 0.169139,
+          "accuracy": 0.936281,
+          "f1": 0.929194,
+          "roc_auc": 0.983731,
+          "fit_seconds": 2.5,
+          "converged": true
+        },
+        {
+          "params": {
+            "alpha": 0.125
+          },
+          "brier": 0.04592,
+          "log_loss": 0.158633,
+          "accuracy": 0.935678,
+          "f1": 0.92854,
+          "roc_auc": 0.984814,
+          "fit_seconds": 3.1,
+          "converged": true
+        },
+        {
+          "params": {
+            "alpha": 0.0625
+          },
+          "brier": 0.046115,
+          "log_loss": 0.158483,
+          "accuracy": 0.939698,
+          "f1": 0.932916,
+          "roc_auc": 0.98426,
+          "fit_seconds": 2.2,
+          "converged": true
+        },
+        {
+          "params": {
+            "alpha": 0.03125
+          },
+          "brier": 0.047093,
+          "log_loss": 0.16229,
+          "accuracy": 0.937085,
+          "f1": 0.929773,
+          "roc_auc": 0.983985,
+          "fit_seconds": 1.7,
+          "converged": true
+        }
+      ]
+    },
+    "svm": {
+      "display_name": "Linear SVM (calibrated)",
+      "classifier": "CalibratedClassifierCV(LinearSVC)",
+      "grid": {
+        "estimator__C": [
+          0.03,
+          0.1,
+          0.3,
+          1,
+          3
+        ]
+      },
+      "in_training_script": {
+        "estimator__C": 1.0
+      },
+      "chosen": {
+        "estimator__C": 1
+      },
+      "candidates": [
+        {
+          "params": {
+            "estimator__C": 0.03
+          },
+          "brier": 0.061836,
+          "log_loss": 0.207722,
+          "accuracy": 0.91799,
+          "f1": 0.908847,
+          "roc_auc": 0.973233,
+          "fit_seconds": 3.8,
+          "converged": true
+        },
+        {
+          "params": {
+            "estimator__C": 0.1
+          },
+          "brier": 0.050936,
+          "log_loss": 0.17391,
+          "accuracy": 0.932462,
+          "f1": 0.924899,
+          "roc_auc": 0.981084,
+          "fit_seconds": 4.2,
+          "converged": true
+        },
+        {
+          "params": {
+            "estimator__C": 0.3
+          },
+          "brier": 0.045945,
+          "log_loss": 0.157627,
+          "accuracy": 0.937085,
+          "f1": 0.930118,
+          "roc_auc": 0.9844,
+          "fit_seconds": 5.1,
+          "converged": true
+        },
+        {
+          "params": {
+            "estimator__C": 1
+          },
+          "brier": 0.044902,
+          "log_loss": 0.154021,
+          "accuracy": 0.937889,
+          "f1": 0.931011,
+          "roc_auc": 0.985207,
+          "fit_seconds": 6.3,
+          "converged": true
+        },
+        {
+          "params": {
+            "estimator__C": 3
+          },
+          "brier": 0.04631,
+          "log_loss": 0.15873,
+          "accuracy": 0.936884,
+          "f1": 0.929848,
+          "roc_auc": 0.984428,
+          "fit_seconds": 11.8,
+          "converged": true
+        }
+      ]
+    },
+    "random_forest": {
+      "display_name": "Random Forest",
+      "classifier": "RandomForestClassifier(DecisionTreeClassifier)",
+      "grid": {
+        "n_estimators": [
+          100,
+          200,
+          300
+        ],
+        "max_depth": [
+          null,
+          100,
+          50
+        ]
+      },
+      "in_training_script": {
+        "n_estimators": 200,
+        "max_depth": null
+      },
+      "chosen": {
+        "n_estimators": 300,
+        "max_depth": null
+      },
+      "candidates": [
+        {
+          "params": {
+            "n_estimators": 100,
+            "max_depth": null
+          },
+          "brier": 0.097238,
+          "log_loss": 0.33948,
+          "accuracy": 0.894874,
+          "f1": 0.881754,
+          "roc_auc": 0.964076,
+          "fit_seconds": 65.5,
+          "converged": true,
+          "nodes": 1199514,
+          "estimated_file_mb": 14.3
+        },
+        {
+          "params": {
+            "n_estimators": 100,
+            "max_depth": 100
+          },
+          "brier": 0.097939,
+          "log_loss": 0.342487,
+          "accuracy": 0.892261,
+          "f1": 0.878292,
+          "roc_auc": 0.963083,
+          "fit_seconds": 62.6,
+          "converged": true,
+          "nodes": 1126252,
+          "estimated_file_mb": 13.4
+        },
+        {
+          "params": {
+            "n_estimators": 100,
+            "max_depth": 50
+          },
+          "brier": 0.104791,
+          "log_loss": 0.365149,
+          "accuracy": 0.892261,
+          "f1": 0.87917,
+          "roc_auc": 0.961774,
+          "fit_seconds": 46.1,
+          "converged": true,
+          "nodes": 798362,
+          "estimated_file_mb": 9.5
+        },
+        {
+          "params": {
+            "n_estimators": 200,
+            "max_depth": null
+          },
+          "brier": 0.096495,
+          "log_loss": 0.338612,
+          "accuracy": 0.899497,
+          "f1": 0.887082,
+          "roc_auc": 0.965941,
+          "fit_seconds": 100.4,
+          "converged": true,
+          "nodes": 2404824,
+          "estimated_file_mb": 28.6
+        },
+        {
+          "params": {
+            "n_estimators": 200,
+            "max_depth": 100
+          },
+          "brier": 0.096851,
+          "log_loss": 0.340779,
+          "accuracy": 0.897889,
+          "f1": 0.884755,
+          "roc_auc": 0.965436,
+          "fit_seconds": 53.7,
+          "converged": true,
+          "nodes": 2253762,
+          "estimated_file_mb": 26.8
+        },
+        {
+          "params": {
+            "n_estimators": 200,
+            "max_depth": 50
+          },
+          "brier": 0.104567,
+          "log_loss": 0.365436,
+          "accuracy": 0.895879,
+          "f1": 0.882964,
+          "roc_auc": 0.96318,
+          "fit_seconds": 37.2,
+          "converged": true,
+          "nodes": 1615488,
+          "estimated_file_mb": 19.2
+        },
+        {
+          "params": {
+            "n_estimators": 300,
+            "max_depth": null
+          },
+          "brier": 0.095857,
+          "log_loss": 0.337566,
+          "accuracy": 0.900101,
+          "f1": 0.887785,
+          "roc_auc": 0.967019,
+          "fit_seconds": 79.5,
+          "converged": true,
+          "nodes": 3609464,
+          "estimated_file_mb": 42.9
+        },
+        {
+          "params": {
+            "n_estimators": 300,
+            "max_depth": 100
+          },
+          "brier": 0.096591,
+          "log_loss": 0.340404,
+          "accuracy": 0.898693,
+          "f1": 0.885766,
+          "roc_auc": 0.965977,
+          "fit_seconds": 81.0,
+          "converged": true,
+          "nodes": 3384854,
+          "estimated_file_mb": 40.3
+        },
+        {
+          "params": {
+            "n_estimators": 300,
+            "max_depth": 50
+          },
+          "brier": 0.104552,
+          "log_loss": 0.36574,
+          "accuracy": 0.895276,
+          "f1": 0.882472,
+          "roc_auc": 0.963529,
+          "fit_seconds": 59.7,
+          "converged": true,
+          "nodes": 2429606,
+          "estimated_file_mb": 28.9
+        }
+      ]
+    },
+    "naive_bayes": {
+      "display_name": "Naive Bayes (calibrated)",
+      "classifier": "CalibratedClassifierCV(ComplementNB)",
+      "grid": {
+        "estimator__alpha": [
+          0.01,
+          0.03,
+          0.1,
+          0.3,
+          1
+        ]
+      },
+      "in_training_script": {
+        "estimator__alpha": 1.0
+      },
+      "chosen": {
+        "estimator__alpha": 0.01
+      },
+      "candidates": [
+        {
+          "params": {
+            "estimator__alpha": 0.01
+          },
+          "brier": 0.090103,
+          "log_loss": 0.292787,
+          "accuracy": 0.878593,
+          "f1": 0.865897,
+          "roc_auc": 0.946474,
+          "fit_seconds": 0.5,
+          "converged": true
+        },
+        {
+          "params": {
+            "estimator__alpha": 0.03
+          },
+          "brier": 0.090902,
+          "log_loss": 0.295159,
+          "accuracy": 0.877387,
+          "f1": 0.864745,
+          "roc_auc": 0.945621,
+          "fit_seconds": 0.5,
+          "converged": true
+        },
+        {
+          "params": {
+            "estimator__alpha": 0.1
+          },
+          "brier": 0.092261,
+          "log_loss": 0.299229,
+          "accuracy": 0.874975,
+          "f1": 0.861962,
+          "roc_auc": 0.944126,
+          "fit_seconds": 0.5,
+          "converged": true
+        },
+        {
+          "params": {
+            "estimator__alpha": 0.3
+          },
+          "brier": 0.094234,
+          "log_loss": 0.30519,
+          "accuracy": 0.870754,
+          "f1": 0.857206,
+          "roc_auc": 0.941871,
+          "fit_seconds": 0.5,
+          "converged": true
+        },
+        {
+          "params": {
+            "estimator__alpha": 1
+          },
+          "brier": 0.097029,
+          "log_loss": 0.313848,
+          "accuracy": 0.865528,
+          "f1": 0.851366,
+          "roc_auc": 0.938507,
+          "fit_seconds": 0.5,
+          "converged": true
+        }
+      ]
+    }
+  },
+  "seconds": 1861.0
+}

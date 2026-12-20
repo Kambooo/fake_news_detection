@@ -125,7 +125,7 @@ function Analytics() {
               note={data.summary.total ? `${((1 - data.summary.fake_share) * 100).toFixed(1)}% of predictions` : null}
             />
             <StatTile
-              label="Average confidence"
+              label="Average confidence in the verdict"
               value={data.summary.avg_confidence == null ? "–" : formatProbability(data.summary.avg_confidence)}
             />
           </div>
@@ -168,7 +168,7 @@ function Analytics() {
                   { key: "label", label: "Model" },
                   ...countColumns,
                   { key: "fake_share", label: "FAKE share", numeric: true, format: (v) => `${(v * 100).toFixed(1)}%` },
-                  { key: "avg_confidence", label: "Avg confidence", numeric: true, format: (v) => (v == null ? "–" : formatProbability(v)) },
+                  { key: "avg_confidence", label: "Avg confidence in the verdict", numeric: true, format: (v) => (v == null ? "–" : formatProbability(v)) },
                 ],
                 rows: perModel,
               }}
@@ -194,7 +194,7 @@ function Analytics() {
               legend={series}
               empty={data.summary.total === 0 && "No predictions in this period."}
               table={{
-                columns: [{ key: "band", label: "Confidence" }, ...countColumns],
+                columns: [{ key: "band", label: "Confidence in the verdict" }, ...countColumns],
                 rows: data.confidence_bands,
               }}
             >

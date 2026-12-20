@@ -1,0 +1,205 @@
+{
+  "created": "2026-12-15T23:19:11+00:00",
+  "isot_subject_by_label": {
+    "Government News": {
+      "real": 0,
+      "fake": 514
+    },
+    "News": {
+      "real": 0,
+      "fake": 9050
+    },
+    "US_News": {
+      "real": 0,
+      "fake": 783
+    },
+    "left-news": {
+      "real": 0,
+      "fake": 679
+    },
+    "politics": {
+      "real": 0,
+      "fake": 6355
+    },
+    "politicsNews": {
+      "real": 11212,
+      "fake": 0
+    },
+    "worldnews": {
+      "real": 9709,
+      "fake": 0
+    }
+  },
+  "isot_year_by_label": {
+    "2015": {
+      "real": 0,
+      "fake": 1596
+    },
+    "2016": {
+      "real": 4697,
+      "fake": 9189
+    },
+    "2017": {
+      "real": 16224,
+      "fake": 6560
+    },
+    "2018": {
+      "real": 0,
+      "fake": 35
+    },
+    "unknown": {
+      "real": 0,
+      "fake": 1
+    }
+  },
+  "probes": {
+    "isot": {
+      "articles": 38302,
+      "majority_baseline": 0.5462,
+      "stopwords_only": {
+        "mean": 0.9216,
+        "std": 0.0013
+      },
+      "surface_counts": {
+        "mean": 0.8323,
+        "std": 0.0042
+      }
+    },
+    "external": {
+      "articles": 23884,
+      "majority_baseline": 0.562,
+      "stopwords_only": {
+        "mean": 0.7927,
+        "std": 0.0083
+      },
+      "surface_counts": {
+        "mean": 0.747,
+        "std": 0.0057
+      }
+    },
+    "dataset_of_origin": {
+      "articles": 62186,
+      "majority_baseline": 0.6159,
+      "accuracy": {
+        "mean": 0.8656,
+        "std": 0.0018
+      }
+    }
+  },
+  "near_duplicates": {
+    "isot": {
+      "test_articles": 7661,
+      "cosine_ge_0.8": {
+        "articles": 187,
+        "share": 0.0244,
+        "accuracy_near": {
+          "logistic": 0.9893,
+          "svm": 1.0,
+          "random_forest": 0.9893,
+          "naive_bayes": 0.9893,
+          "distilbert": 0.9947
+        },
+        "accuracy_rest": {
+          "logistic": 0.9552,
+          "svm": 0.9612,
+          "random_forest": 0.9399,
+          "naive_bayes": 0.9462,
+          "distilbert": 0.9936
+        }
+      },
+      "cosine_ge_0.9": {
+        "articles": 81,
+        "share": 0.0106,
+        "accuracy_near": {
+          "logistic": 0.9753,
+          "svm": 1.0,
+          "random_forest": 0.9877,
+          "naive_bayes": 0.9877,
+          "distilbert": 1.0
+        },
+        "accuracy_rest": {
+          "logistic": 0.9558,
+          "svm": 0.9617,
+          "random_forest": 0.9406,
+          "naive_bayes": 0.9468,
+          "distilbert": 0.9935
+        }
+      },
+      "cosine_ge_0.95": {
+        "articles": 44,
+        "share": 0.0057,
+        "accuracy_near": {
+          "logistic": 0.9545,
+          "svm": 1.0,
+          "random_forest": 0.9773,
+          "naive_bayes": 0.9773,
+          "distilbert": 1.0
+        },
+        "accuracy_rest": {
+          "logistic": 0.956,
+          "svm": 0.9619,
+          "random_forest": 0.9409,
+          "naive_bayes": 0.9471,
+          "distilbert": 0.9936
+        }
+      }
+    },
+    "external": {
+      "test_articles": 4777,
+      "cosine_ge_0.8": {
+        "articles": 337,
+        "share": 0.0705,
+        "accuracy_near": {
+          "logistic": 0.9614,
+          "svm": 0.997,
+          "random_forest": 0.9822,
+          "naive_bayes": 0.9258,
+          "distilbert": 0.9733
+        },
+        "accuracy_rest": {
+          "logistic": 0.8759,
+          "svm": 0.8869,
+          "random_forest": 0.8162,
+          "naive_bayes": 0.7131,
+          "distilbert": 0.973
+        }
+      },
+      "cosine_ge_0.9": {
+        "articles": 255,
+        "share": 0.0534,
+        "accuracy_near": {
+          "logistic": 0.9569,
+          "svm": 0.9961,
+          "random_forest": 0.9961,
+          "naive_bayes": 0.9294,
+          "distilbert": 0.9647
+        },
+        "accuracy_rest": {
+          "logistic": 0.8777,
+          "svm": 0.889,
+          "random_forest": 0.8184,
+          "naive_bayes": 0.7167,
+          "distilbert": 0.9735
+        }
+      },
+      "cosine_ge_0.95": {
+        "articles": 211,
+        "share": 0.0442,
+        "accuracy_near": {
+          "logistic": 0.9526,
+          "svm": 0.9953,
+          "random_forest": 0.9953,
+          "naive_bayes": 0.9194,
+          "distilbert": 0.9668
+        },
+        "accuracy_rest": {
+          "logistic": 0.8787,
+          "svm": 0.8901,
+          "random_forest": 0.8202,
+          "naive_bayes": 0.7192,
+          "distilbert": 0.9733
+        }
+      }
+    }
+  }
+}

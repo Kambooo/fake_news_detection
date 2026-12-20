@@ -7,6 +7,15 @@
  * Design tokens. Chart colours follow the dataviz reference palette:
  * REAL = categorical slot 1 (blue), FAKE = slot 2 (orange), each with its
  * own validated dark-mode step. Keep in sync with src/theme/tokens.js.
+ *
+ * Claim-check verdicts get their own hues, so they are never read as the
+ * style verdicts: SUPPORTED = slot 3 (aqua), CONTRADICTED = slot 7 (violet),
+ * NOT_ENOUGH_EVIDENCE = neutral grey (the secondary ink). No red/green.
+ * Aqua and violet pass the palette validator as a pair in both modes (all
+ * pairs: CVD Delta E 27.0 light / 15.1 dark, normal vision 33.7 / 23.7); aqua
+ * is below 3:1 on the light surface, so the badges always carry an icon and
+ * a text label. Violet is close to the REAL blue (normal-vision Delta E 12.4
+ * light / 10.9 dark), which is why it marks CONTRADICTED, not SUPPORTED.
  */
 :root {
   color-scheme: light;
@@ -19,6 +28,9 @@
   --real: #257de0;
   --fake: #f47230;
   --accent: #2370cd;
+  --claim-supported: #00b894;
+  --claim-contradicted: #6a4ce2;
+  --claim-neutral: #666666;
 }
 
 .dark {
@@ -32,6 +44,9 @@
   --real: #338ced;
   --fake: #e76624;
   --accent: #338ced;
+  --claim-supported: #00a888;
+  --claim-contradicted: #9887ef;
+  --claim-neutral: #9c9c9c;
 }
 
 @theme inline {
@@ -44,12 +59,26 @@
   --color-real: var(--real);
   --color-fake: var(--fake);
   --color-accent: var(--accent);
+  --color-claim-supported: var(--claim-supported);
+  --color-claim-contradicted: var(--claim-contradicted);
+  --color-claim-neutral: var(--claim-neutral);
 }
 
 body {
   background: var(--page);
   color: var(--ink);
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Where scrollIntoView and #fragment jumps stop: below the sticky header on
+   phones (Layout.jsx; about 3rem tall below md), a little space on wider screens. */
+html {
+  scroll-padding-top: 4.5rem;
+}
+@media (width >= 48rem) {
+  html {
+    scroll-padding-top: 1.5rem;
+  }
 }
 
 @layer components {

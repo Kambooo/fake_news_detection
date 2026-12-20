@@ -28,7 +28,6 @@ Method:
 import argparse
 import json
 import math
-import random
 import time
 from datetime import datetime, timezone
 
@@ -48,7 +47,14 @@ from train.common import (
     evaluate,
     load_training_data,
     save_metrics,
-    split_dataset,
+)
+from train.neural import (
+    SETUP_NAMES,
+    SETUP_PARTS,
+    fit_temperature,
+    neural_splits,
+    save_cross_dataset,
+    seed_everything,
 )
 
 MODEL_KEY = "distilbert"
@@ -62,64 +68,6 @@ WEIGHT_DECAY = 0.01
 WARMUP_SHARE = 0.06
 VALIDATION_SHARE = 0.1
 
-SETUP_NAMES = {
-    "A": "Train on ISOT",
-    "B": "Train on ISOT + external",
-    "C": "Train on external only",
-}
-
-
-def _seed(seed):
-    import torch
-
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
-
-
-def _splits(data, limit=None):
-    """Per dataset: (train texts, train labels, test texts, test labels) of
-    transformer_text, using the TF-IDF models' split."""
-    out = {}
-    for name, df in data.items():
-        if df is None:
-            continue
-        X_train, X_test, y_train, y_test = split_dataset(df)
-        if limit:  # trial runs: a stratified subset
-            X_train, _, y_train, _ = train_test_split(
-                X_train, y_train, train_size=min(limit, len(X_train) - 2),
-                random_state=RANDOM_STATE, stratify=y_train)
-            X_test, _, y_test, _ = train_test_split(
-                X_test, y_test, train_size=min(limit // 4, len(X_test) - 2),
-                random_state=RANDOM_STATE, stratify=y_test)
-        texts = df["transformer_text"]
-        out[name] = (
-            texts.loc[X_train.index], y_train,
-            texts.loc[X_test.index], y_test,
-        )
-    return out
-
-
-def _fit_temperature(logits, labels):
-    """Temperature T minimising the validation log-loss of softmax(logits / T)."""
-    import torch
-
-    logits = torch.tensor(logits, dtype=torch.float32)
-    labels = torch.tensor(np.asarray(labels), dtype=torch.long)
-    log_t = torch.zeros(1, requires_grad=True)
-    optimizer = torch.optim.LBFGS([log_t], lr=0.1, max_iter=200)
-
-    def closure():
-        optimizer.zero_grad()
-        loss = torch.nn.functional.cross_entropy(logits / log_t.exp(), labels)
-        loss.backward()
-        return loss
-
-    optimizer.step(closure)
-    return float(log_t.detach().exp())
-
-
 def fine_tune(X_train, y_train, epochs=EPOCHS, max_length=MAX_LENGTH, fp16=False,
               log_every=200):
     """Fine-tune on X_train, calibrate on a held-out 10%. Returns
@@ -131,7 +79,7 @@ def fine_tune(X_train, y_train, epochs=EPOCHS, max_length=MAX_LENGTH, fp16=False
         get_linear_schedule_with_warmup,
     )
 
-    _seed(RANDOM_STATE)
+    seed_everything(RANDOM_STATE)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     X_fit, X_val, y_fit, y_val = train_test_split(
         X_train, y_train, test_size=VALIDATION_SHARE,
@@ -198,7 +146,7 @@ def fine_tune(X_train, y_train, epochs=EPOCHS, max_length=MAX_LENGTH, fp16=False
     train_seconds = time.perf_counter() - started
 
     classifier = TransformerClassifier(model, tokenizer, max_length=max_length)
-    classifier.temperature = _fit_temperature(classifier.logits(X_val), y_val)
+    classifier.temperature = fit_temperature(classifier.logits(X_val), y_val)
     print(f"Training took {train_seconds / 60:.1f} min; temperature {classifier.temperature:.3f}")
 
     info = {
@@ -209,31 +157,6 @@ def fine_tune(X_train, y_train, epochs=EPOCHS, max_length=MAX_LENGTH, fp16=False
         "device": torch.cuda.get_device_name(0) if device == "cuda" else "CPU",
     }
     return classifier, info
-
-
-def _round(metrics):
-    return {
-        k: (round(v, 6) if isinstance(v, float) else v)
-        for k, v in metrics.items()
-        if k in ("accuracy", "precision", "recall", "f1", "roc_auc", "brier",
-                 "confusion_matrix")
-    }
-
-
-def _save_cross_dataset(setup, train_size, train_seconds, scores):
-    from train.cross_dataset import RESULTS_PATH
-
-    results = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
-    entry = results["models"].setdefault(
-        MODEL_KEY, {"display_name": DISPLAY_NAME, "setups": {}})
-    entry["setups"][setup] = {
-        "train_size": int(train_size),
-        "training_seconds": round(train_seconds, 1),
-        "test": {name: _round(m) for name, m in scores.items()},
-    }
-    entry["setups"] = dict(sorted(entry["setups"].items()))
-    RESULTS_PATH.write_text(json.dumps(results, indent=2), encoding="utf-8")
-    print(f"Saved setup {setup} to {RESULTS_PATH}")
 
 
 def _save_model(classifier, info, max_length):
@@ -256,7 +179,7 @@ def _save_model(classifier, info, max_length):
 
 
 def run_setup(setup, splits, data, save, epochs, max_length, fp16=False):
-    parts = {"A": ["isot"], "B": ["isot", "external"], "C": ["external"]}[setup]
+    parts = SETUP_PARTS[setup]
     if any(p not in splits for p in parts):
         raise SystemExit("WELFake not found: run python -m data.download_welfake")
 
@@ -272,7 +195,7 @@ def run_setup(setup, splits, data, save, epochs, max_length, fp16=False):
     if not save:
         return
 
-    _save_cross_dataset(setup, len(X_train), info["training_seconds"], scores)
+    save_cross_dataset(MODEL_KEY, DISPLAY_NAME, setup, len(X_train), info["training_seconds"], scores)
     if setup != "B":
         return
 
@@ -316,7 +239,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     data = load_training_data()
-    splits = _splits(data, args.limit)
+    splits = neural_splits(data, args.limit)
     for setup in args.setups:
         run_setup(setup, splits, data, save=args.limit is None,
                   epochs=args.epochs, max_length=args.max_length, fp16=args.fp16)
