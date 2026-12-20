@@ -228,7 +228,7 @@ function Significance({ data, labels }) {
             onClick={() => setTestSet(key)}
             aria-pressed={testSet === key}
             className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-              testSet === key ? "bg-accent text-white" : "text-ink hover:bg-surface-2"
+              testSet === key ? "bg-accent-fill text-white" : "text-ink hover:bg-surface-2"
             }`}
           >
             {name}

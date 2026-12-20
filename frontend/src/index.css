@@ -27,7 +27,10 @@
   --line: #e7e7e7;
   --real: #257de0;
   --fake: #f47230;
-  --accent: #2370cd;
+  /* accent: links and accent text, at least 4.5:1 on surface-2 and its own 10-15% tints;
+     accent-fill: filled buttons and selected toggles with white text (at least 4.5:1) */
+  --accent: #2067bd;
+  --accent-fill: #2067bd;
   --claim-supported: #00b894;
   --claim-contradicted: #6a4ce2;
   --claim-neutral: #666666;
@@ -43,7 +46,8 @@
   --line: #303030;
   --real: #338ced;
   --fake: #e76624;
-  --accent: #338ced;
+  --accent: #4798ef;
+  --accent-fill: #2370cd;
   --claim-supported: #00a888;
   --claim-contradicted: #9887ef;
   --claim-neutral: #9c9c9c;
@@ -59,6 +63,7 @@
   --color-real: var(--real);
   --color-fake: var(--fake);
   --color-accent: var(--accent);
+  --color-accent-fill: var(--accent-fill);
   --color-claim-supported: var(--claim-supported);
   --color-claim-contradicted: var(--claim-contradicted);
   --color-claim-neutral: var(--claim-neutral);
@@ -101,7 +106,7 @@ html {
     @apply rounded-lg border border-line bg-surface px-3 py-2 text-ink focus:outline-none focus:ring-2 focus:ring-accent;
   }
   .btn-primary {
-    @apply rounded-xl bg-accent px-4 py-3 font-semibold text-white transition hover:opacity-90 disabled:opacity-60;
+    @apply rounded-xl bg-accent-fill px-4 py-3 font-semibold text-white transition hover:opacity-90 disabled:opacity-60;
   }
   .btn-secondary {
     @apply rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium text-ink transition hover:bg-surface-2;
