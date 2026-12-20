@@ -315,7 +315,7 @@ function History() {
               <tbody>
                 {data.items.map((item) => (
                   <tr key={item.id} className="border-t border-line hover:bg-surface-2">
-                    <td className="max-w-[18rem] p-3">
+                    <td className="w-full min-w-40 max-w-0 p-3">
                       <button
                         className="block w-full truncate text-left hover:text-accent"
                         title="Show full article"

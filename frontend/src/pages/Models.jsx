@@ -164,29 +164,29 @@ function Models() {
           </p>
 
           <div className="card mb-8 overflow-x-auto p-0">
-            <table className="w-full">
+            <table className="w-full text-sm">
               <thead className="table-head">
                 <tr>
-                  <th className="p-4 text-left">Model</th>
-                  <th className="p-4">Accuracy</th>
-                  <th className="p-4">Precision</th>
-                  <th className="p-4">Recall</th>
-                  <th className="p-4">F1 Score</th>
+                  <th className="px-2.5 py-3 text-left">Model</th>
+                  <th className="px-2.5 py-3">Accuracy</th>
+                  <th className="px-2.5 py-3">Precision</th>
+                  <th className="px-2.5 py-3">Recall</th>
+                  <th className="px-2.5 py-3">F1 Score</th>
                   {testSets.length > 1 &&
                     testSets.map(([name]) => (
-                      <th key={name} className="p-4">F1 {TEST_SET_LABELS[name]}</th>
+                      <th key={name} className="px-2.5 py-3">F1 {TEST_SET_LABELS[name]}</th>
                     ))}
-                  <th className="p-4">ROC-AUC</th>
-                  <th className="p-4" title="Mean squared error of the FAKE probability; lower means better-calibrated confidence">Brier score</th>
-                  <th className="p-4">Training time</th>
-                  <th className="p-4" title="Average over the whole test set, predicted in one batch">Inference / article</th>
-                  <th className="p-4">Status</th>
+                  <th className="px-2.5 py-3">ROC-AUC</th>
+                  <th className="px-2.5 py-3" title="Mean squared error of the FAKE probability; lower means better-calibrated confidence">Brier score</th>
+                  <th className="px-2.5 py-3">Training time</th>
+                  <th className="px-2.5 py-3" title="Average over the whole test set, predicted in one batch">Inference / article</th>
+                  <th className="px-2.5 py-3">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {data.models.map(({ key, loaded, load_error, metrics }) => (
                   <tr key={key} className="border-t border-line hover:bg-surface-2">
-                    <td className="p-4 font-semibold">
+                    <td className="px-2.5 py-3 font-semibold">
                       {metrics?.display_name ?? MODEL_LABELS[key] ?? key}
                       {key === best && (
                         <span className="ml-2 whitespace-nowrap rounded bg-accent/15 px-2 py-0.5 text-xs text-accent">
@@ -196,35 +196,35 @@ function Models() {
                     </td>
                     {metrics ? (
                       <>
-                        <td className="p-4 text-center">
+                        <td className="px-2.5 py-3 text-center">
                           {formatMetric(metrics.accuracy)}
                           <IntervalNote interval={intervals[key]?.combined?.accuracy} />
                         </td>
-                        <td className="p-4 text-center">{formatMetric(metrics.precision)}</td>
-                        <td className="p-4 text-center">{formatMetric(metrics.recall)}</td>
-                        <td className="p-4 text-center">
+                        <td className="px-2.5 py-3 text-center">{formatMetric(metrics.precision)}</td>
+                        <td className="px-2.5 py-3 text-center">{formatMetric(metrics.recall)}</td>
+                        <td className="px-2.5 py-3 text-center">
                           {formatMetric(metrics.f1)}
                           <IntervalNote interval={intervals[key]?.combined?.f1} />
                         </td>
                         {testSets.length > 1 &&
                           testSets.map(([name]) => (
-                            <td key={name} className="p-4 text-center muted">
+                            <td key={name} className="px-2.5 py-3 text-center muted">
                               {formatMetric(metrics.by_test_set?.[name]?.f1)}
                             </td>
                           ))}
-                        <td className="p-4 text-center">{metrics.roc_auc.toFixed(4)}</td>
-                        <td className="p-4 text-center">{metrics.brier?.toFixed(4) ?? "–"}</td>
-                        <td className="whitespace-nowrap p-4 text-center">{formatSeconds(metrics.training_seconds)}</td>
-                        <td className="whitespace-nowrap p-4 text-center">
+                        <td className="px-2.5 py-3 text-center">{metrics.roc_auc.toFixed(4)}</td>
+                        <td className="px-2.5 py-3 text-center">{metrics.brier?.toFixed(4) ?? "–"}</td>
+                        <td className="whitespace-nowrap px-2.5 py-3 text-center">{formatSeconds(metrics.training_seconds)}</td>
+                        <td className="whitespace-nowrap px-2.5 py-3 text-center">
                           {metrics.inference_ms_per_article.toFixed(3)} ms
                         </td>
                       </>
                     ) : (
-                      <td colSpan={8 + (testSets.length > 1 ? testSets.length : 0)} className="p-4 text-center muted">
+                      <td colSpan={8 + (testSets.length > 1 ? testSets.length : 0)} className="px-2.5 py-3 text-center muted">
                         No evaluation results for this model
                       </td>
                     )}
-                    <td className="p-4 text-center">
+                    <td className="px-2.5 py-3 text-center">
                       {loaded ? (
                         <span className="text-green-700 dark:text-green-400">loaded</span>
                       ) : (
