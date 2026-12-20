@@ -5,9 +5,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import CORS_ORIGINS, LOG_LEVEL
+from app.database import db
 from app.database.db import migrate_db
 from app.routes.analytics import router as analytics_router
 from app.routes.claims import router as claims_router
@@ -111,11 +113,26 @@ def root():
     return {"status": "running"}
 
 
+def database_status():
+    """"ok" if the database answers a SELECT 1, else "unavailable"."""
+    try:
+        with db.engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        # The error type only: the message can contain the database URL.
+        logger.warning("Health check: database unavailable (%s)", type(exc).__name__)
+        return "unavailable"
+    return "ok"
+
+
 @app.get("/health", tags=["system"])
 def health():
+    # Always 200: the API itself is up (/explain needs no database), and a 503
+    # here would make Docker mark it unhealthy while PostgreSQL is down.
     return {
         "models_loaded": sorted(MODELS),
         "model_errors": LOAD_ERRORS,
         # Under its own key: the claim check is not a classifier.
         "claim_check": claims.status(),
+        "database": database_status(),
     }

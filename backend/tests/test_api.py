@@ -1,4 +1,8 @@
+import json
+import re
+import tempfile
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
@@ -18,6 +22,20 @@ def test_health_reports_all_models(client):
     body = client.get("/health").json()
     assert body["models_loaded"] == sorted(MODELS)
     assert set(body["model_errors"]) == set(UNAVAILABLE_MODELS)
+    assert body["database"] == "ok"
+
+
+def test_health_reports_a_missing_database_without_failing(client, monkeypatch):
+    from sqlalchemy import create_engine
+
+    from app.database import db
+
+    # A directory cannot be opened as an SQLite file, so connecting fails.
+    monkeypatch.setattr(db, "engine", create_engine(f"sqlite:///{Path(tempfile.mkdtemp()).as_posix()}"))
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["database"] == "unavailable"
+    assert response.json()["models_loaded"] == sorted(MODELS)
 
 
 @pytest.mark.parametrize("model", UNAVAILABLE_MODELS)  # none when both are installed
@@ -320,6 +338,27 @@ def test_models_endpoint_serves_significance(client, monkeypatch, tmp_path):
 
     monkeypatch.setattr(model_manager, "SIGNIFICANCE_FILE", tmp_path / "missing.json")
     assert client.get("/models").json()["significance"] is None
+
+
+def test_models_endpoint_serves_the_liar_results(client, monkeypatch, tmp_path):
+    from app.services import model_manager
+
+    body = client.get("/models").json()
+    truth = model_manager.read_truth_eval()
+    assert body["truth_eval"] == truth
+    if truth is not None:  # python -m train.truth_eval
+        # LIAR is for research use only: counts and scores, never statement texts
+        keys = set(re.findall(r'"([^"]+)":', json.dumps(truth)))
+        assert not keys & {"text", "statement", "statements_text", "examples", "id", "ids"}
+        saved = {m["key"]: m["metrics"] for m in body["models"]}
+        for key, result in truth["models"].items():
+            # scored with the served models: rerun it after retraining
+            assert result["trained_at"] == saved[key]["trained_at"], key
+            accuracy = result["five_labels"]["intervals"]["accuracy"]
+            assert accuracy["low"] <= result["five_labels"]["accuracy"] <= accuracy["high"]
+
+    monkeypatch.setattr(model_manager, "TRUTH_EVAL_FILE", tmp_path / "missing.json")
+    assert client.get("/models").json()["truth_eval"] is None
 
 
 # --- CORS -------------------------------------------------------------------

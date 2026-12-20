@@ -100,6 +100,7 @@ def get_model(name):
 METRICS_FILE = MODELS_DIR / "metrics.json"
 CROSS_DATASET_FILE = MODELS_DIR / "cross_dataset.json"
 SIGNIFICANCE_FILE = MODELS_DIR / "significance.json"
+TRUTH_EVAL_FILE = MODELS_DIR / "truth_eval.json"
 
 
 def _read_json(path):
@@ -125,3 +126,9 @@ def read_cross_dataset():
 def read_significance():
     """Results of train/significance.py, or None if it has not been run."""
     return _read_json(SIGNIFICANCE_FILE)
+
+
+def read_truth_eval():
+    """Results of train/truth_eval.py (LIAR), or None if it has not been run.
+    It holds statement counts and scores, never statement texts."""
+    return _read_json(TRUTH_EVAL_FILE)
