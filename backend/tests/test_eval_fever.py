@@ -311,3 +311,83 @@ def test_the_stored_sentence_gate_decision_follows_its_rule():
     assert dev["adopted"] == (dev["fewer_wrong_contradicted"] >= ef.SENTENCE_GATE["min_fewer_wrong_contradicted"]
                               and dev["macro_f1_drop"] <= ef.SENTENCE_GATE["max_macro_f1_drop"])
     assert dev["adopted"] or "test" not in gate  # test only after dev adopts it
+
+
+
+# --- Subject gate ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("title", "claim", "names", "title_words"), [
+    ("Mount Everest", "Mount Everest is 6,120 metres tall.", True, True),
+    ("Pirates of the Caribbean", "Pirates of the Caribbean has only 1 version.", False, True),
+    ("Kim Jong Il", "Kim Jong-il was proclaimed Eternal Chairman.", False, True),
+    ("Walker (surname)", "Andrew Kevin Walker was born in 1864.", False, True),
+    ("Calcaneal spur", "Calcaneal spurs are only detected by audio techniques.", False, True),
+    ("Aaron L. Brody", "Nicholas Brody was born in 1963.", False, False),
+    ("Paris", "the economy grew 3.8 percent last year", None, False),
+])
+def test_a_page_is_on_the_claims_subject(title, claim, names, title_words):
+    assert ef.on_subject_page(title, claim, "names") is names
+    assert ef.on_subject_page(title, claim, "title_words") is title_words
+
+
+SUBJECT_RECORDS = [
+    # a true claim contradicted by a page about someone else: the gate removes it
+    {"id": 1, "label": "SUPPORTS", "claim": "Nicholas Brody was born in 1971.",
+     "evidence": [row("Aaron L. Brody was born in 1963.", 0.7, 0.01, 0.97, "Aaron L. Brody")]},
+    # a false claim contradicted by its subject's page: kept
+    {"id": 2, "label": "REFUTES", "claim": "Mount Everest is 6,120 metres tall.",
+     "evidence": [row(EVEREST, 0.7, 0.01, 0.97)]},
+]
+
+
+def test_the_subject_gate_keeps_contradictions_from_the_subjects_page():
+    result = ef.subject_gate({**run(), "records": SUBJECT_RECORDS}, Thresholds(0.8, 0.9, 0.5), "title_words")
+    assert [c["id"] for c in result["changes"]] == [1]
+    assert result["changes"][0]["passages"][0]["subject_page"] is False
+    assert result["fewer_wrong_contradicted"] == 1 and result["match"] == "title_words"
+    assert result["adopted"] is ef.subject_adopted(result)
+    assert SUBJECT_RECORDS[0]["evidence"][0]["contradiction"] == 0.97  # the stored run is not changed
+
+
+def test_subject_adoption_rule():
+    assert ef.subject_adopted({"macro_f1_drop": -0.012, "fewer_wrong_contradicted": 0})
+    assert not ef.subject_adopted({"macro_f1_drop": -0.012, "fewer_wrong_contradicted": -1})
+    assert ef.subject_adopted({"macro_f1_drop": 0.009, "fewer_wrong_contradicted": 5})
+    assert not ef.subject_adopted({"macro_f1_drop": 0.005, "fewer_wrong_contradicted": 4})
+
+
+def test_the_subject_review_context_counts_kept_contradictions_by_mark(tmp_path):
+    sheet = tmp_path / "review.csv"
+    sheet.write_text(
+        "review_id;checked;verdict;evidence_title;evidence_text;p_contradicts;mark\n"
+        "R1;Nicholas Brody was born in 1971.;CONTRADICTED;Aaron L. Brody;x;0.97;irrelevant\n"
+        "R2;Mount Everest is 6,120 metres tall.;CONTRADICTED;Mount Everest;x;0.97;correct\n",
+        encoding="utf-8")
+    context = ef.subject_review_context(sheet, "title_words")
+    assert context["by_mark"] == {"correct": {"verdicts": 1, "kept": 1}, "irrelevant": {"verdicts": 1, "kept": 0}}
+
+
+def test_the_subject_gate_is_scored_on_test_only_after_dev_adopts_it(monkeypatch, tmp_path):
+    path = tmp_path / "fever.json"
+    ef.save_results({"pipeline": {ef.run_key("test"): run()},
+                     "subject_gate": {"dev": {"adopted": False}, "dev:title_words": {"adopted": False}}}, path)
+    monkeypatch.setattr(ef, "RESULTS_PATH", path)
+    monkeypatch.setattr(ef, "load_results", lambda p=path: json.loads(path.read_text(encoding="utf-8")))
+    for match in ("names", "title_words"):
+        monkeypatch.setattr("sys.argv", ["eval_fever", "--part", "subject", "--split", "test", "--match", match])
+        with pytest.raises(SystemExit, match="only after dev adopts"):
+            ef.main()
+
+
+def test_the_stored_subject_gate_decisions_follow_their_rule():
+    gate = ef.load_results().get("subject_gate")
+    if gate is None:
+        pytest.skip("the subject part has not been run")
+    override = ef.load_results()["override"]["dev"]["summary"]
+    for entry in ("dev", "dev:title_words"):
+        dev = gate[entry]
+        assert (dev["served"]["macro_f1"], dev["served"]["wrong_contradicted"]) == (
+            override["macro_f1"], override["wrong_contradicted"])
+        assert dev["adopted"] == ef.subject_adopted(dev)
+    assert any(gate[e]["adopted"] for e in ("dev", "dev:title_words")) or not any(k.startswith("test") for k in gate)

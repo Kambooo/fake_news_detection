@@ -182197,5 +182197,1905 @@
         ]
       }
     }
+  },
+  "subject_gate": {
+    "rule": "A Wikipedia passage may contradict a claim only if its page title matches the claim's subject or one of its names (retrieve.title_match > 0, as the number check decides 'on the page'); a claim without names is unchanged. Support, thresholds and the number check as served.",
+    "adopt_if": "Against the served replay of the same dev run (config's thresholds): macro-F1 rises by at least 1 point and wrong CONTRADICTED does not rise, or wrong CONTRADICTED falls by at least 5 and macro-F1 falls by at most 1 point. Written before the first result; test is scored once, only if dev adopts it.",
+    "min_macro_f1_gain": 0.01,
+    "min_fewer_wrong_contradicted": 5,
+    "max_macro_f1_drop": 0.01,
+    "dev": {
+      "run_key": "dev:1.1+search=terms,number_check=show",
+      "created": "2026-12-20T02:50:17+00:00",
+      "thresholds": {
+        "support": 0.8,
+        "contradict": 0.9,
+        "relevance": 0.5
+      },
+      "number_check": "show",
+      "served": {
+        "n": 300,
+        "accuracy": 0.63,
+        "macro_f1": 0.638,
+        "per_class": {
+          "SUPPORTED": {
+            "precision": 0.8101,
+            "recall": 0.64,
+            "f1": 0.7151,
+            "n": 100
+          },
+          "CONTRADICTED": {
+            "precision": 0.7215,
+            "recall": 0.57,
+            "f1": 0.6369,
+            "n": 100
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "precision": 0.4789,
+            "recall": 0.68,
+            "f1": 0.562,
+            "n": 100
+          }
+        },
+        "confusion": {
+          "SUPPORTED": {
+            "SUPPORTED": 64,
+            "CONTRADICTED": 3,
+            "NOT_ENOUGH_EVIDENCE": 33
+          },
+          "CONTRADICTED": {
+            "SUPPORTED": 2,
+            "CONTRADICTED": 57,
+            "NOT_ENOUGH_EVIDENCE": 41
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "SUPPORTED": 13,
+            "CONTRADICTED": 19,
+            "NOT_ENOUGH_EVIDENCE": 68
+          }
+        },
+        "accuracy_ci": [
+          0.5767,
+          0.6867
+        ],
+        "macro_f1_ci": [
+          0.5875,
+          0.6933
+        ],
+        "retrieval": {
+          "claims_with_gold_pages": 200,
+          "gold_page_found": 0.7,
+          "gold_page_in_evidence": 0.685
+        },
+        "wrong_contradicted": 22,
+        "searches_per_claim": 1.007
+      },
+      "gated": {
+        "n": 300,
+        "accuracy": 0.61,
+        "macro_f1": 0.6143,
+        "per_class": {
+          "SUPPORTED": {
+            "precision": 0.7831,
+            "recall": 0.65,
+            "f1": 0.7104,
+            "n": 100
+          },
+          "CONTRADICTED": {
+            "precision": 0.7419,
+            "recall": 0.46,
+            "f1": 0.5679,
+            "n": 100
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "precision": 0.4645,
+            "recall": 0.72,
+            "f1": 0.5647,
+            "n": 100
+          }
+        },
+        "confusion": {
+          "SUPPORTED": {
+            "SUPPORTED": 65,
+            "CONTRADICTED": 2,
+            "NOT_ENOUGH_EVIDENCE": 33
+          },
+          "CONTRADICTED": {
+            "SUPPORTED": 4,
+            "CONTRADICTED": 46,
+            "NOT_ENOUGH_EVIDENCE": 50
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "SUPPORTED": 14,
+            "CONTRADICTED": 14,
+            "NOT_ENOUGH_EVIDENCE": 72
+          }
+        },
+        "accuracy_ci": [
+          0.5533,
+          0.6667
+        ],
+        "macro_f1_ci": [
+          0.5586,
+          0.6682
+        ],
+        "retrieval": {
+          "claims_with_gold_pages": 200,
+          "gold_page_found": 0.7,
+          "gold_page_in_evidence": 0.685
+        },
+        "wrong_contradicted": 16,
+        "searches_per_claim": 1.007
+      },
+      "vs_served": {
+        "accuracy": {
+          "difference": -0.02,
+          "ci": [
+            -0.0467,
+            0.0067
+          ]
+        },
+        "macro_f1": {
+          "difference": -0.0237,
+          "ci": [
+            -0.0512,
+            0.0024
+          ]
+        },
+        "changed": {
+          "better": 6,
+          "worse": 12,
+          "wrong to wrong": 3
+        }
+      },
+      "fewer_wrong_contradicted": 6,
+      "macro_f1_drop": 0.0237,
+      "changes": [
+        {
+          "id": 24063,
+          "label": "REFUTES",
+          "claim": "Pirates of the Caribbean has only 1 version in a single park.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Pirates of the Caribbean",
+              "similarity": 0.5561,
+              "contradiction": 0.9771,
+              "subject_page": false
+            },
+            {
+              "title": "Pirates of the Caribbean",
+              "similarity": 0.5421,
+              "contradiction": 0.9843,
+              "subject_page": false
+            },
+            {
+              "title": "Pirates of the Caribbean (film series)",
+              "similarity": 0.5207,
+              "contradiction": 0.2054,
+              "subject_page": false
+            },
+            {
+              "title": "Pirates of the Caribbean",
+              "similarity": 0.5082,
+              "contradiction": 0.0317,
+              "subject_page": false
+            },
+            {
+              "title": "Pirates of the Caribbean",
+              "similarity": 0.5043,
+              "contradiction": 0.993,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 44565,
+          "label": "SUPPORTS",
+          "claim": "Mary of Teck was queen mother.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Mary of Teck",
+              "similarity": 0.7352,
+              "contradiction": 0.015,
+              "subject_page": false
+            },
+            {
+              "title": "Princess Mary Adelaide of Cambridge",
+              "similarity": 0.7278,
+              "contradiction": 0.8593,
+              "subject_page": false
+            },
+            {
+              "title": "Princess Mary Adelaide of Cambridge",
+              "similarity": 0.6733,
+              "contradiction": 0.2705,
+              "subject_page": false
+            },
+            {
+              "title": "Mary of Teck",
+              "similarity": 0.6685,
+              "contradiction": 0.9503,
+              "subject_page": false
+            },
+            {
+              "title": "Mary of Teck",
+              "similarity": 0.6646,
+              "contradiction": 0.9663,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 58823,
+          "label": "REFUTES",
+          "claim": "Marvel vs. Capcom: Infinite retains the series' traditional character assists.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Marvel vs. Capcom: Infinite",
+              "similarity": 0.7034,
+              "contradiction": 0.0127,
+              "subject_page": false
+            },
+            {
+              "title": "Marvel vs. Capcom: Infinite",
+              "similarity": 0.7001,
+              "contradiction": 0.0018,
+              "subject_page": false
+            },
+            {
+              "title": "Marvel vs. Capcom: Infinite",
+              "similarity": 0.6903,
+              "contradiction": 0.9991,
+              "subject_page": false
+            },
+            {
+              "title": "Marvel vs. Capcom: Infinite",
+              "similarity": 0.6669,
+              "contradiction": 0.0051,
+              "subject_page": false
+            },
+            {
+              "title": "Marvel vs. Capcom: Infinite",
+              "similarity": 0.6477,
+              "contradiction": 0.9985,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 73623,
+          "label": "NOT ENOUGH INFO",
+          "claim": "Papua comprised all of Indonesia.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Indonesian Papuans",
+              "similarity": 0.6793,
+              "contradiction": 0.979,
+              "subject_page": false
+            },
+            {
+              "title": "Indonesian Papuans",
+              "similarity": 0.6709,
+              "contradiction": 0.9847,
+              "subject_page": false
+            },
+            {
+              "title": "Indonesian Papuans",
+              "similarity": 0.663,
+              "contradiction": 0.9824,
+              "subject_page": false
+            },
+            {
+              "title": "Indonesian Papuans",
+              "similarity": 0.6611,
+              "contradiction": 0.9963,
+              "subject_page": false
+            },
+            {
+              "title": "Indonesian Papuans",
+              "similarity": 0.6551,
+              "contradiction": 0.9958,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 77700,
+          "label": "REFUTES",
+          "claim": "Andrew Kevin Walker was born on August 14, 1864.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Walker (surname)",
+              "similarity": 0.5213,
+              "contradiction": 0.9977,
+              "subject_page": false
+            },
+            {
+              "title": "Walker (surname)",
+              "similarity": 0.5187,
+              "contradiction": 0.9984,
+              "subject_page": false
+            },
+            {
+              "title": "Walker (surname)",
+              "similarity": 0.5177,
+              "contradiction": 0.9984,
+              "subject_page": false
+            },
+            {
+              "title": "Walker (surname)",
+              "similarity": 0.512,
+              "contradiction": 0.9928,
+              "subject_page": false
+            },
+            {
+              "title": "Walker (surname)",
+              "similarity": 0.4992,
+              "contradiction": 0.9978,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 79553,
+          "label": "NOT ENOUGH INFO",
+          "claim": "Nicholas Brody was born in 1963.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Aaron L. Brody",
+              "similarity": 0.6741,
+              "contradiction": 0.9337,
+              "subject_page": false
+            },
+            {
+              "title": "Aaron L. Brody",
+              "similarity": 0.6286,
+              "contradiction": 0.1812,
+              "subject_page": false
+            },
+            {
+              "title": "Aaron L. Brody",
+              "similarity": 0.576,
+              "contradiction": 0.9997,
+              "subject_page": false
+            },
+            {
+              "title": "Aaron L. Brody",
+              "similarity": 0.5584,
+              "contradiction": 0.0011,
+              "subject_page": false
+            },
+            {
+              "title": "Aaron L. Brody",
+              "similarity": 0.5575,
+              "contradiction": 0.9994,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 115388,
+          "label": "REFUTES",
+          "claim": "Duff McKagan was born in 1974.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Duff (nickname)",
+              "similarity": 0.6147,
+              "contradiction": 0.9996,
+              "subject_page": false
+            },
+            {
+              "title": "Duff (nickname)",
+              "similarity": 0.474,
+              "contradiction": 0.9993,
+              "subject_page": false
+            },
+            {
+              "title": "Duff (nickname)",
+              "similarity": 0.3969,
+              "contradiction": 0.9985,
+              "subject_page": false
+            },
+            {
+              "title": "Duff (nickname)",
+              "similarity": 0.3627,
+              "contradiction": 0.4651,
+              "subject_page": false
+            },
+            {
+              "title": "Duff (nickname)",
+              "similarity": 0.2082,
+              "contradiction": 0.9993,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 121431,
+          "label": "REFUTES",
+          "claim": "No Country for Old Men is set somewhere other than the desert of 1980 West Texas.",
+          "served": "NOT_ENOUGH_EVIDENCE",
+          "gated": "SUPPORTED",
+          "passages": [
+            {
+              "title": "List of accolades received by No Country for Old Men",
+              "similarity": 0.6913,
+              "contradiction": 0.9941,
+              "subject_page": false
+            },
+            {
+              "title": "No Country for Old Men",
+              "similarity": 0.6551,
+              "contradiction": 0.9971,
+              "subject_page": false
+            },
+            {
+              "title": "No Country for Old Men (novel)",
+              "similarity": 0.6407,
+              "contradiction": 0.3099,
+              "subject_page": false
+            },
+            {
+              "title": "No Country for Old Men (novel)",
+              "similarity": 0.6086,
+              "contradiction": 0.0382,
+              "subject_page": false
+            },
+            {
+              "title": "No Country for Old Men",
+              "similarity": 0.5003,
+              "contradiction": 0.0148,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 129206,
+          "label": "NOT ENOUGH INFO",
+          "claim": "The United Nations Charter is the foundational declaration of war of the United Nations.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Chapter XVI of the United Nations Charter",
+              "similarity": 0.6793,
+              "contradiction": 0.9618,
+              "subject_page": false
+            },
+            {
+              "title": "Member states of the United Nations",
+              "similarity": 0.6484,
+              "contradiction": 0.9405,
+              "subject_page": false
+            },
+            {
+              "title": "Member states of the United Nations",
+              "similarity": 0.6154,
+              "contradiction": 0.9794,
+              "subject_page": false
+            },
+            {
+              "title": "Member states of the United Nations",
+              "similarity": 0.5973,
+              "contradiction": 0.6469,
+              "subject_page": false
+            },
+            {
+              "title": "Member states of the United Nations",
+              "similarity": 0.5935,
+              "contradiction": 0.9897,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 138170,
+          "label": "NOT ENOUGH INFO",
+          "claim": "Vin Diesel runs Riddick.",
+          "served": "NOT_ENOUGH_EVIDENCE",
+          "gated": "SUPPORTED",
+          "passages": [
+            {
+              "title": "Riddick (film)",
+              "similarity": 0.7819,
+              "contradiction": 0.2319,
+              "subject_page": true
+            },
+            {
+              "title": "Riddick (film)",
+              "similarity": 0.6973,
+              "contradiction": 0.0754,
+              "subject_page": true
+            },
+            {
+              "title": "The Chronicles of Riddick",
+              "similarity": 0.647,
+              "contradiction": 0.0146,
+              "subject_page": false
+            },
+            {
+              "title": "Riddick (film)",
+              "similarity": 0.6394,
+              "contradiction": 0.066,
+              "subject_page": true
+            },
+            {
+              "title": "The Chronicles of Riddick (franchise)",
+              "similarity": 0.6335,
+              "contradiction": 0.9784,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 171634,
+          "label": "REFUTES",
+          "claim": "Dave Gibbons is an Indian letterer.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "The Kinks",
+              "similarity": 0.5791,
+              "contradiction": 0.9917,
+              "subject_page": false
+            },
+            {
+              "title": "John Gibbons",
+              "similarity": 0.565,
+              "contradiction": 0.9743,
+              "subject_page": false
+            },
+            {
+              "title": "John Gibbons",
+              "similarity": 0.4874,
+              "contradiction": 0.9893,
+              "subject_page": false
+            },
+            {
+              "title": "The Kinks",
+              "similarity": 0.4766,
+              "contradiction": 0.9965,
+              "subject_page": false
+            },
+            {
+              "title": "The Kinks",
+              "similarity": 0.32,
+              "contradiction": 0.9959,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 185220,
+          "label": "REFUTES",
+          "claim": "Home for the Holidays stars the grandchild of Charlie Chaplin",
+          "served": "NOT_ENOUGH_EVIDENCE",
+          "gated": "SUPPORTED",
+          "passages": [
+            {
+              "title": "Geraldine Chaplin",
+              "similarity": 0.5579,
+              "contradiction": 0.0034,
+              "subject_page": false
+            },
+            {
+              "title": "Geraldine Chaplin",
+              "similarity": 0.5207,
+              "contradiction": 0.0009,
+              "subject_page": false
+            },
+            {
+              "title": "Geraldine Chaplin",
+              "similarity": 0.5158,
+              "contradiction": 0.0039,
+              "subject_page": false
+            },
+            {
+              "title": "Geraldine Chaplin",
+              "similarity": 0.5088,
+              "contradiction": 0.9299,
+              "subject_page": false
+            },
+            {
+              "title": "Geraldine Chaplin",
+              "similarity": 0.5079,
+              "contradiction": 0.0006,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 192921,
+          "label": "REFUTES",
+          "claim": "\"Love the Way You Lie\" failed to receive any Grammy nominations.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Love the Way You Lie",
+              "similarity": 0.6619,
+              "contradiction": 0.9986,
+              "subject_page": false
+            },
+            {
+              "title": "Love the Way You Lie",
+              "similarity": 0.646,
+              "contradiction": 0.9987,
+              "subject_page": false
+            },
+            {
+              "title": "Love the Way You Lie",
+              "similarity": 0.6392,
+              "contradiction": 0.0905,
+              "subject_page": false
+            },
+            {
+              "title": "Love the Way You Lie",
+              "similarity": 0.606,
+              "contradiction": 0.003,
+              "subject_page": false
+            },
+            {
+              "title": "Love the Way You Lie",
+              "similarity": 0.6053,
+              "contradiction": 0.0005,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 192966,
+          "label": "REFUTES",
+          "claim": "Roland Emmerich is an inactive campaigner.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Roland Emmerich's unrealized projects",
+              "similarity": 0.6384,
+              "contradiction": 0.9049,
+              "subject_page": false
+            },
+            {
+              "title": "Roland Emmerich",
+              "similarity": 0.5364,
+              "contradiction": 0.7529,
+              "subject_page": true
+            },
+            {
+              "title": "Roland Emmerich",
+              "similarity": 0.5124,
+              "contradiction": 0.6147,
+              "subject_page": true
+            },
+            {
+              "title": "Roland Emmerich",
+              "similarity": 0.492,
+              "contradiction": 0.9541,
+              "subject_page": true
+            },
+            {
+              "title": "Roland Emmerich",
+              "similarity": 0.478,
+              "contradiction": 0.9827,
+              "subject_page": true
+            }
+          ]
+        },
+        {
+          "id": 193419,
+          "label": "REFUTES",
+          "claim": "The Eighth Doctor has only ever aired on FX.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "The Day of the Doctor",
+              "similarity": 0.5002,
+              "contradiction": 0.9986,
+              "subject_page": false
+            },
+            {
+              "title": "The Day of the Doctor",
+              "similarity": 0.4623,
+              "contradiction": 0.9984,
+              "subject_page": false
+            },
+            {
+              "title": "The Day of the Doctor",
+              "similarity": 0.3623,
+              "contradiction": 0.9962,
+              "subject_page": false
+            },
+            {
+              "title": "The Day of the Doctor",
+              "similarity": 0.3207,
+              "contradiction": 0.9992,
+              "subject_page": false
+            },
+            {
+              "title": "The Day of the Doctor",
+              "similarity": 0.299,
+              "contradiction": 0.9939,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 194025,
+          "label": "SUPPORTS",
+          "claim": "Kim Jong-il was proclaimed Eternal Chairman of the National Defence Commission.",
+          "served": "NOT_ENOUGH_EVIDENCE",
+          "gated": "SUPPORTED",
+          "passages": [
+            {
+              "title": "Kim Jong Il",
+              "similarity": 0.855,
+              "contradiction": 0.0013,
+              "subject_page": false
+            },
+            {
+              "title": "Kim Jong Un",
+              "similarity": 0.6625,
+              "contradiction": 0.9984,
+              "subject_page": false
+            },
+            {
+              "title": "Kim Jong Un",
+              "similarity": 0.6091,
+              "contradiction": 0.4508,
+              "subject_page": false
+            },
+            {
+              "title": "Kim Jong Un",
+              "similarity": 0.6056,
+              "contradiction": 0.9952,
+              "subject_page": false
+            },
+            {
+              "title": "Kim Jong Il",
+              "similarity": 0.6034,
+              "contradiction": 0.9129,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 194361,
+          "label": "REFUTES",
+          "claim": "Happiness in Slavery is only an album.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Happiness in Slavery",
+              "similarity": 0.6829,
+              "contradiction": 0.9918,
+              "subject_page": false
+            },
+            {
+              "title": "Happiness in Slavery",
+              "similarity": 0.682,
+              "contradiction": 0.9988,
+              "subject_page": false
+            },
+            {
+              "title": "Happiness in Slavery",
+              "similarity": 0.6484,
+              "contradiction": 0.9893,
+              "subject_page": false
+            },
+            {
+              "title": "Happiness in Slavery",
+              "similarity": 0.6323,
+              "contradiction": 0.9967,
+              "subject_page": false
+            },
+            {
+              "title": "Happiness in Slavery",
+              "similarity": 0.6072,
+              "contradiction": 0.9963,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 201107,
+          "label": "NOT ENOUGH INFO",
+          "claim": "Marcus Bentley is a British-American actor.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Bentley (surname)",
+              "similarity": 0.8162,
+              "contradiction": 0.089,
+              "subject_page": false
+            },
+            {
+              "title": "Bentley (surname)",
+              "similarity": 0.7717,
+              "contradiction": 0.9317,
+              "subject_page": false
+            },
+            {
+              "title": "Bentley (surname)",
+              "similarity": 0.7071,
+              "contradiction": 0.9949,
+              "subject_page": false
+            },
+            {
+              "title": "Bentley (surname)",
+              "similarity": 0.7067,
+              "contradiction": 0.9837,
+              "subject_page": false
+            },
+            {
+              "title": "Bentley (surname)",
+              "similarity": 0.6526,
+              "contradiction": 0.9829,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 208440,
+          "label": "REFUTES",
+          "claim": "Excuse My French is only a single by an American rapper.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Excuse My French (album)",
+              "similarity": 0.634,
+              "contradiction": 0.9987,
+              "subject_page": false
+            },
+            {
+              "title": "Excuse My French (album)",
+              "similarity": 0.5746,
+              "contradiction": 0.9986,
+              "subject_page": false
+            },
+            {
+              "title": "Excuse My French (album)",
+              "similarity": 0.5442,
+              "contradiction": 0.9989,
+              "subject_page": false
+            },
+            {
+              "title": "Excuse My French (album)",
+              "similarity": 0.544,
+              "contradiction": 0.9986,
+              "subject_page": false
+            },
+            {
+              "title": "Excuse My French (album)",
+              "similarity": 0.5348,
+              "contradiction": 0.9934,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 213948,
+          "label": "REFUTES",
+          "claim": "Gray Matter Interactive Studios, Inc. was a computer game developer founded after 2000.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Gray Matter Studios",
+              "similarity": 0.8196,
+              "contradiction": 0.0092,
+              "subject_page": false
+            },
+            {
+              "title": "Gray Matter Studios",
+              "similarity": 0.6745,
+              "contradiction": 0.9988,
+              "subject_page": false
+            },
+            {
+              "title": "Gray Matter Studios",
+              "similarity": 0.5848,
+              "contradiction": 0.1414,
+              "subject_page": false
+            },
+            {
+              "title": "Gray Matter Studios",
+              "similarity": 0.5614,
+              "contradiction": 0.0223,
+              "subject_page": false
+            },
+            {
+              "title": "Activision",
+              "similarity": 0.4364,
+              "contradiction": 0.0014,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 216590,
+          "label": "NOT ENOUGH INFO",
+          "claim": "Calcaneal spurs are only detected by audio techniques.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Calcaneal spur",
+              "similarity": 0.6187,
+              "contradiction": 0.9995,
+              "subject_page": false
+            },
+            {
+              "title": "Calcaneal spur",
+              "similarity": 0.5135,
+              "contradiction": 0.9993,
+              "subject_page": false
+            },
+            {
+              "title": "Calcaneal spur",
+              "similarity": 0.5101,
+              "contradiction": 0.0271,
+              "subject_page": false
+            },
+            {
+              "title": "Calcaneal spur",
+              "similarity": 0.4676,
+              "contradiction": 0.0541,
+              "subject_page": false
+            },
+            {
+              "title": "Calcaneal spur",
+              "similarity": 0.4565,
+              "contradiction": 0.3422,
+              "subject_page": false
+            }
+          ]
+        }
+      ],
+      "split": "dev",
+      "adopted": false,
+      "news_review": {
+        "by_mark": {
+          "correct": {
+            "verdicts": 1,
+            "kept": 0
+          },
+          "irrelevant": {
+            "verdicts": 14,
+            "kept": 3
+          },
+          "wrong": {
+            "verdicts": 4,
+            "kept": 0
+          }
+        },
+        "verdicts": [
+          {
+            "review_id": "R01",
+            "mark": "irrelevant",
+            "evidence_title": "Timeline of the 2002 Atlantic hurricane season",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R02",
+            "mark": "irrelevant",
+            "evidence_title": "Prosecution of James Comey",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R03",
+            "mark": "irrelevant",
+            "evidence_title": "Foreign policy of the Obama administration",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R04",
+            "mark": "irrelevant",
+            "evidence_title": "Ben Carson",
+            "subject_page": true,
+            "kept": true
+          },
+          {
+            "review_id": "R07",
+            "mark": "wrong",
+            "evidence_title": "Benjamin Netanyahu",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R08",
+            "mark": "irrelevant",
+            "evidence_title": "Bill Clinton",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R10",
+            "mark": "irrelevant",
+            "evidence_title": "2008 Bucharest NATO summit",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R12",
+            "mark": "wrong",
+            "evidence_title": "Geert Wilders",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R14",
+            "mark": "irrelevant",
+            "evidence_title": "Carson Kelly",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R16",
+            "mark": "irrelevant",
+            "evidence_title": "Gaza Strip famine",
+            "subject_page": null,
+            "kept": true
+          },
+          {
+            "review_id": "R17",
+            "mark": "irrelevant",
+            "evidence_title": "Donald Trump",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R18",
+            "mark": "irrelevant",
+            "evidence_title": "Steele dossier",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R20",
+            "mark": "irrelevant",
+            "evidence_title": "Hillary Clinton as Secretary of State",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R21",
+            "mark": "irrelevant",
+            "evidence_title": "2018 United States Senate elections",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R22",
+            "mark": "irrelevant",
+            "evidence_title": "Chuck Schumer",
+            "subject_page": true,
+            "kept": true
+          },
+          {
+            "review_id": "R26",
+            "mark": "irrelevant",
+            "evidence_title": "Mark Rutte",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R27",
+            "mark": "wrong",
+            "evidence_title": "Ryan Zinke",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R28",
+            "mark": "wrong",
+            "evidence_title": "Anthony Weiner sexting scandals",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R34",
+            "mark": "correct",
+            "evidence_title": "2015 Curtis Culwell Center attack",
+            "subject_page": false,
+            "kept": false
+          }
+        ]
+      }
+    },
+    "title_words_rule": "Second variant, written after the first (match 'names') failed on dev and before its own result: a page is on the claim's subject if every content word of its title (qualifier in parentheses removed, hyphens split, stop words and a final 's' ignored) is in the claim. Same adoption rule; test only if one variant is adopted.",
+    "dev:title_words": {
+      "run_key": "dev:1.1+search=terms,number_check=show",
+      "created": "2026-12-20T02:51:12+00:00",
+      "thresholds": {
+        "support": 0.8,
+        "contradict": 0.9,
+        "relevance": 0.5
+      },
+      "number_check": "show",
+      "served": {
+        "n": 300,
+        "accuracy": 0.63,
+        "macro_f1": 0.638,
+        "per_class": {
+          "SUPPORTED": {
+            "precision": 0.8101,
+            "recall": 0.64,
+            "f1": 0.7151,
+            "n": 100
+          },
+          "CONTRADICTED": {
+            "precision": 0.7215,
+            "recall": 0.57,
+            "f1": 0.6369,
+            "n": 100
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "precision": 0.4789,
+            "recall": 0.68,
+            "f1": 0.562,
+            "n": 100
+          }
+        },
+        "confusion": {
+          "SUPPORTED": {
+            "SUPPORTED": 64,
+            "CONTRADICTED": 3,
+            "NOT_ENOUGH_EVIDENCE": 33
+          },
+          "CONTRADICTED": {
+            "SUPPORTED": 2,
+            "CONTRADICTED": 57,
+            "NOT_ENOUGH_EVIDENCE": 41
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "SUPPORTED": 13,
+            "CONTRADICTED": 19,
+            "NOT_ENOUGH_EVIDENCE": 68
+          }
+        },
+        "accuracy_ci": [
+          0.5767,
+          0.6867
+        ],
+        "macro_f1_ci": [
+          0.5875,
+          0.6933
+        ],
+        "retrieval": {
+          "claims_with_gold_pages": 200,
+          "gold_page_found": 0.7,
+          "gold_page_in_evidence": 0.685
+        },
+        "wrong_contradicted": 22,
+        "searches_per_claim": 1.007
+      },
+      "gated": {
+        "n": 300,
+        "accuracy": 0.6267,
+        "macro_f1": 0.6329,
+        "per_class": {
+          "SUPPORTED": {
+            "precision": 0.7927,
+            "recall": 0.65,
+            "f1": 0.7143,
+            "n": 100
+          },
+          "CONTRADICTED": {
+            "precision": 0.7429,
+            "recall": 0.52,
+            "f1": 0.6118,
+            "n": 100
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "precision": 0.4797,
+            "recall": 0.71,
+            "f1": 0.5726,
+            "n": 100
+          }
+        },
+        "confusion": {
+          "SUPPORTED": {
+            "SUPPORTED": 65,
+            "CONTRADICTED": 3,
+            "NOT_ENOUGH_EVIDENCE": 32
+          },
+          "CONTRADICTED": {
+            "SUPPORTED": 3,
+            "CONTRADICTED": 52,
+            "NOT_ENOUGH_EVIDENCE": 45
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "SUPPORTED": 14,
+            "CONTRADICTED": 15,
+            "NOT_ENOUGH_EVIDENCE": 71
+          }
+        },
+        "accuracy_ci": [
+          0.5767,
+          0.6833
+        ],
+        "macro_f1_ci": [
+          0.5818,
+          0.6888
+        ],
+        "retrieval": {
+          "claims_with_gold_pages": 200,
+          "gold_page_found": 0.7,
+          "gold_page_in_evidence": 0.685
+        },
+        "wrong_contradicted": 18,
+        "searches_per_claim": 1.007
+      },
+      "vs_served": {
+        "accuracy": {
+          "difference": -0.0033,
+          "ci": [
+            -0.0233,
+            0.0167
+          ]
+        },
+        "macro_f1": {
+          "difference": -0.0051,
+          "ci": [
+            -0.0244,
+            0.015
+          ]
+        },
+        "changed": {
+          "better": 5,
+          "worse": 6,
+          "wrong to wrong": 1
+        }
+      },
+      "fewer_wrong_contradicted": 4,
+      "macro_f1_drop": 0.0051,
+      "changes": [
+        {
+          "id": 73623,
+          "label": "NOT ENOUGH INFO",
+          "claim": "Papua comprised all of Indonesia.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Indonesian Papuans",
+              "similarity": 0.6793,
+              "contradiction": 0.979,
+              "subject_page": false
+            },
+            {
+              "title": "Indonesian Papuans",
+              "similarity": 0.6709,
+              "contradiction": 0.9847,
+              "subject_page": false
+            },
+            {
+              "title": "Indonesian Papuans",
+              "similarity": 0.663,
+              "contradiction": 0.9824,
+              "subject_page": false
+            },
+            {
+              "title": "Indonesian Papuans",
+              "similarity": 0.6611,
+              "contradiction": 0.9963,
+              "subject_page": false
+            },
+            {
+              "title": "Indonesian Papuans",
+              "similarity": 0.6551,
+              "contradiction": 0.9958,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 79553,
+          "label": "NOT ENOUGH INFO",
+          "claim": "Nicholas Brody was born in 1963.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Aaron L. Brody",
+              "similarity": 0.6741,
+              "contradiction": 0.9337,
+              "subject_page": false
+            },
+            {
+              "title": "Aaron L. Brody",
+              "similarity": 0.6286,
+              "contradiction": 0.1812,
+              "subject_page": false
+            },
+            {
+              "title": "Aaron L. Brody",
+              "similarity": 0.576,
+              "contradiction": 0.9997,
+              "subject_page": false
+            },
+            {
+              "title": "Aaron L. Brody",
+              "similarity": 0.5584,
+              "contradiction": 0.0011,
+              "subject_page": false
+            },
+            {
+              "title": "Aaron L. Brody",
+              "similarity": 0.5575,
+              "contradiction": 0.9994,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 94918,
+          "label": "REFUTES",
+          "claim": "Helmand Province is in Iraq.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Helmand province campaign",
+              "similarity": 0.6714,
+              "contradiction": 0.9991,
+              "subject_page": false
+            },
+            {
+              "title": "Helmand province campaign",
+              "similarity": 0.5857,
+              "contradiction": 0.999,
+              "subject_page": false
+            },
+            {
+              "title": "Helmand province campaign",
+              "similarity": 0.5648,
+              "contradiction": 0.0053,
+              "subject_page": false
+            },
+            {
+              "title": "Helmand province campaign",
+              "similarity": 0.5323,
+              "contradiction": 0.9976,
+              "subject_page": false
+            },
+            {
+              "title": "Helmand province campaign",
+              "similarity": 0.5232,
+              "contradiction": 0.0063,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 129206,
+          "label": "NOT ENOUGH INFO",
+          "claim": "The United Nations Charter is the foundational declaration of war of the United Nations.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Chapter XVI of the United Nations Charter",
+              "similarity": 0.6793,
+              "contradiction": 0.9618,
+              "subject_page": false
+            },
+            {
+              "title": "Member states of the United Nations",
+              "similarity": 0.6484,
+              "contradiction": 0.9405,
+              "subject_page": false
+            },
+            {
+              "title": "Member states of the United Nations",
+              "similarity": 0.6154,
+              "contradiction": 0.9794,
+              "subject_page": false
+            },
+            {
+              "title": "Member states of the United Nations",
+              "similarity": 0.5973,
+              "contradiction": 0.6469,
+              "subject_page": false
+            },
+            {
+              "title": "Member states of the United Nations",
+              "similarity": 0.5935,
+              "contradiction": 0.9897,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 138170,
+          "label": "NOT ENOUGH INFO",
+          "claim": "Vin Diesel runs Riddick.",
+          "served": "NOT_ENOUGH_EVIDENCE",
+          "gated": "SUPPORTED",
+          "passages": [
+            {
+              "title": "Riddick (film)",
+              "similarity": 0.7819,
+              "contradiction": 0.2319,
+              "subject_page": true
+            },
+            {
+              "title": "Riddick (film)",
+              "similarity": 0.6973,
+              "contradiction": 0.0754,
+              "subject_page": true
+            },
+            {
+              "title": "The Chronicles of Riddick",
+              "similarity": 0.647,
+              "contradiction": 0.0146,
+              "subject_page": false
+            },
+            {
+              "title": "Riddick (film)",
+              "similarity": 0.6394,
+              "contradiction": 0.066,
+              "subject_page": true
+            },
+            {
+              "title": "The Chronicles of Riddick (franchise)",
+              "similarity": 0.6335,
+              "contradiction": 0.9784,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 162899,
+          "label": "NOT ENOUGH INFO",
+          "claim": "Mani Ratnam is widely credited with revolutionizing the Tamil book industry.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Mani Ratnam filmography",
+              "similarity": 0.6302,
+              "contradiction": 0.9861,
+              "subject_page": false
+            },
+            {
+              "title": "Mani Ratnam",
+              "similarity": 0.6003,
+              "contradiction": 0.7813,
+              "subject_page": true
+            },
+            {
+              "title": "Mani Ratnam",
+              "similarity": 0.5908,
+              "contradiction": 0.0541,
+              "subject_page": true
+            },
+            {
+              "title": "Mani Ratnam filmography",
+              "similarity": 0.5687,
+              "contradiction": 0.0025,
+              "subject_page": false
+            },
+            {
+              "title": "Mani Ratnam filmography",
+              "similarity": 0.5554,
+              "contradiction": 0.2151,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 171634,
+          "label": "REFUTES",
+          "claim": "Dave Gibbons is an Indian letterer.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "The Kinks",
+              "similarity": 0.5791,
+              "contradiction": 0.9917,
+              "subject_page": false
+            },
+            {
+              "title": "John Gibbons",
+              "similarity": 0.565,
+              "contradiction": 0.9743,
+              "subject_page": false
+            },
+            {
+              "title": "John Gibbons",
+              "similarity": 0.4874,
+              "contradiction": 0.9893,
+              "subject_page": false
+            },
+            {
+              "title": "The Kinks",
+              "similarity": 0.4766,
+              "contradiction": 0.9965,
+              "subject_page": false
+            },
+            {
+              "title": "The Kinks",
+              "similarity": 0.32,
+              "contradiction": 0.9959,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 185220,
+          "label": "REFUTES",
+          "claim": "Home for the Holidays stars the grandchild of Charlie Chaplin",
+          "served": "NOT_ENOUGH_EVIDENCE",
+          "gated": "SUPPORTED",
+          "passages": [
+            {
+              "title": "Geraldine Chaplin",
+              "similarity": 0.5579,
+              "contradiction": 0.0034,
+              "subject_page": false
+            },
+            {
+              "title": "Geraldine Chaplin",
+              "similarity": 0.5207,
+              "contradiction": 0.0009,
+              "subject_page": false
+            },
+            {
+              "title": "Geraldine Chaplin",
+              "similarity": 0.5158,
+              "contradiction": 0.0039,
+              "subject_page": false
+            },
+            {
+              "title": "Geraldine Chaplin",
+              "similarity": 0.5088,
+              "contradiction": 0.9299,
+              "subject_page": false
+            },
+            {
+              "title": "Geraldine Chaplin",
+              "similarity": 0.5079,
+              "contradiction": 0.0006,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 192966,
+          "label": "REFUTES",
+          "claim": "Roland Emmerich is an inactive campaigner.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Roland Emmerich's unrealized projects",
+              "similarity": 0.6384,
+              "contradiction": 0.9049,
+              "subject_page": false
+            },
+            {
+              "title": "Roland Emmerich",
+              "similarity": 0.5364,
+              "contradiction": 0.7529,
+              "subject_page": true
+            },
+            {
+              "title": "Roland Emmerich",
+              "similarity": 0.5124,
+              "contradiction": 0.6147,
+              "subject_page": true
+            },
+            {
+              "title": "Roland Emmerich",
+              "similarity": 0.492,
+              "contradiction": 0.9541,
+              "subject_page": true
+            },
+            {
+              "title": "Roland Emmerich",
+              "similarity": 0.478,
+              "contradiction": 0.9827,
+              "subject_page": true
+            }
+          ]
+        },
+        {
+          "id": 193419,
+          "label": "REFUTES",
+          "claim": "The Eighth Doctor has only ever aired on FX.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "The Day of the Doctor",
+              "similarity": 0.5002,
+              "contradiction": 0.9986,
+              "subject_page": false
+            },
+            {
+              "title": "The Day of the Doctor",
+              "similarity": 0.4623,
+              "contradiction": 0.9984,
+              "subject_page": false
+            },
+            {
+              "title": "The Day of the Doctor",
+              "similarity": 0.3623,
+              "contradiction": 0.9962,
+              "subject_page": false
+            },
+            {
+              "title": "The Day of the Doctor",
+              "similarity": 0.3207,
+              "contradiction": 0.9992,
+              "subject_page": false
+            },
+            {
+              "title": "The Day of the Doctor",
+              "similarity": 0.299,
+              "contradiction": 0.9939,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 206169,
+          "label": "REFUTES",
+          "claim": "Palo Alto, California is 100 miles from the United States.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "East Palo Alto, California",
+              "similarity": 0.6026,
+              "contradiction": 0.996,
+              "subject_page": false
+            },
+            {
+              "title": "East Palo Alto, California",
+              "similarity": 0.5967,
+              "contradiction": 0.9976,
+              "subject_page": false
+            },
+            {
+              "title": "East Palo Alto, California",
+              "similarity": 0.5914,
+              "contradiction": 0.9981,
+              "subject_page": false
+            },
+            {
+              "title": "East Palo Alto, California",
+              "similarity": 0.5722,
+              "contradiction": 0.9965,
+              "subject_page": false
+            },
+            {
+              "title": "East Palo Alto, California",
+              "similarity": 0.5699,
+              "contradiction": 0.9799,
+              "subject_page": false
+            }
+          ]
+        },
+        {
+          "id": 226858,
+          "label": "SUPPORTS",
+          "claim": "Jenna Jameson worked as a stripper.",
+          "served": "NOT_ENOUGH_EVIDENCE",
+          "gated": "SUPPORTED",
+          "passages": [
+            {
+              "title": "Jenna Jameson",
+              "similarity": 0.6967,
+              "contradiction": 0.1372,
+              "subject_page": true
+            },
+            {
+              "title": "Jenna Jameson filmography",
+              "similarity": 0.6685,
+              "contradiction": 0.9411,
+              "subject_page": false
+            },
+            {
+              "title": "Jenna Jameson",
+              "similarity": 0.647,
+              "contradiction": 0.0096,
+              "subject_page": true
+            },
+            {
+              "title": "Jenna Jameson",
+              "similarity": 0.6264,
+              "contradiction": 0.3641,
+              "subject_page": true
+            },
+            {
+              "title": "Jenna Jameson",
+              "similarity": 0.6197,
+              "contradiction": 0.0011,
+              "subject_page": true
+            }
+          ]
+        }
+      ],
+      "split": "dev",
+      "match": "title_words",
+      "adopted": false,
+      "news_review": {
+        "by_mark": {
+          "correct": {
+            "verdicts": 1,
+            "kept": 0
+          },
+          "irrelevant": {
+            "verdicts": 14,
+            "kept": 3
+          },
+          "wrong": {
+            "verdicts": 4,
+            "kept": 1
+          }
+        },
+        "verdicts": [
+          {
+            "review_id": "R01",
+            "mark": "irrelevant",
+            "evidence_title": "Timeline of the 2002 Atlantic hurricane season",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R02",
+            "mark": "irrelevant",
+            "evidence_title": "Prosecution of James Comey",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R03",
+            "mark": "irrelevant",
+            "evidence_title": "Foreign policy of the Obama administration",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R04",
+            "mark": "irrelevant",
+            "evidence_title": "Ben Carson",
+            "subject_page": true,
+            "kept": true
+          },
+          {
+            "review_id": "R07",
+            "mark": "wrong",
+            "evidence_title": "Benjamin Netanyahu",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R08",
+            "mark": "irrelevant",
+            "evidence_title": "Bill Clinton",
+            "subject_page": true,
+            "kept": true
+          },
+          {
+            "review_id": "R10",
+            "mark": "irrelevant",
+            "evidence_title": "2008 Bucharest NATO summit",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R12",
+            "mark": "wrong",
+            "evidence_title": "Geert Wilders",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R14",
+            "mark": "irrelevant",
+            "evidence_title": "Carson Kelly",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R16",
+            "mark": "irrelevant",
+            "evidence_title": "Gaza Strip famine",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R17",
+            "mark": "irrelevant",
+            "evidence_title": "Donald Trump",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R18",
+            "mark": "irrelevant",
+            "evidence_title": "Steele dossier",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R20",
+            "mark": "irrelevant",
+            "evidence_title": "Hillary Clinton as Secretary of State",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R21",
+            "mark": "irrelevant",
+            "evidence_title": "2018 United States Senate elections",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R22",
+            "mark": "irrelevant",
+            "evidence_title": "Chuck Schumer",
+            "subject_page": true,
+            "kept": true
+          },
+          {
+            "review_id": "R26",
+            "mark": "irrelevant",
+            "evidence_title": "Mark Rutte",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R27",
+            "mark": "wrong",
+            "evidence_title": "Ryan Zinke",
+            "subject_page": true,
+            "kept": true
+          },
+          {
+            "review_id": "R28",
+            "mark": "wrong",
+            "evidence_title": "Anthony Weiner sexting scandals",
+            "subject_page": false,
+            "kept": false
+          },
+          {
+            "review_id": "R34",
+            "mark": "correct",
+            "evidence_title": "2015 Curtis Culwell Center attack",
+            "subject_page": false,
+            "kept": false
+          }
+        ]
+      }
+    }
   }
 }

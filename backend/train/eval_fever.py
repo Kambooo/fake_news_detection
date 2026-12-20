@@ -84,6 +84,14 @@ result, and test is scored only if dev adopts it. As context, not a choice,
 the dev part also scores the news review's CONTRADICTED verdicts sentence by
 sentence (news_review: which of them the gate would keep, by their mark).
 
+**Subject.** Most wrong CONTRADICTED verdicts on news rest on a passage about
+another person or event, and 8 true dev claims end as conflicts between a
+passage that supports them and one that contradicts them. The subject gate lets
+a Wikipedia passage contradict a claim only if its page is about one of the
+claim's names (retrieve.title_match, the number check's "on the page" test);
+claims without names are unchanged. Offline, rules in SUBJECT_GATE, written
+before the first result; test only if dev adopts it.
+
 **Tune.** A grid over T_SUPPORT, T_CONTRADICT and T_RELEVANCE on the dev
 records of one pipeline run, with that run's number check; the objective is
 macro-F1 over the three labels, ties broken towards fewer wrong CONTRADICTED
@@ -105,7 +113,7 @@ import numpy as np
 
 from app.config import BASE_DIR, MODELS_DIR
 from app.services.claims.extract import sentence_tokenizer
-from app.services.claims.retrieve import Evidence
+from app.services.claims.retrieve import Evidence, claim_subject, title_match
 from app.services.claims.verify import (
     CONTRADICTED,
     NOT_ENOUGH_EVIDENCE,
@@ -156,6 +164,24 @@ SENTENCE_GATE = {
                  "first result; test is scored once, only if dev adopts it."),
     "min_fewer_wrong_contradicted": 5,
     "max_macro_f1_drop": 0.01,
+}
+
+SUBJECT_GATE = {
+    "rule": ("A Wikipedia passage may contradict a claim only if its page title matches the claim's "
+             "subject or one of its names (retrieve.title_match > 0, as the number check decides 'on the "
+             "page'); a claim without names is unchanged. Support, thresholds and the number check as served."),
+    "adopt_if": ("Against the served replay of the same dev run (config's thresholds): macro-F1 rises by at "
+                 "least 1 point and wrong CONTRADICTED does not rise, or wrong CONTRADICTED falls by at least "
+                 "5 and macro-F1 falls by at most 1 point. Written before the first result; test is scored "
+                 "once, only if dev adopts it."),
+    "min_macro_f1_gain": 0.01,
+    "min_fewer_wrong_contradicted": 5,
+    "max_macro_f1_drop": 0.01,
+    "title_words_rule": ("Second variant, written after the first (match 'names') failed on dev and before "
+                         "its own result: a page is on the claim's subject if every content word of its "
+                         "title (qualifier in parentheses removed, hyphens split, stop words and a final "
+                         "'s' ignored) is in the claim. Same adoption rule; test only if one variant is "
+                         "adopted."),
 }
 
 _PTB = {"-LRB-": "(", "-RRB-": ")", "-LSB-": "[", "-RSB-": "]", "-LCB-": "{", "-RCB-": "}",
@@ -364,10 +390,10 @@ def load_results(path=RESULTS_PATH):
 def save_results(updates, path=RESULTS_PATH):
     """Write updates into the results file, re-read now so that another part's
     entries written meanwhile are kept; "oracle", "pipeline", "analysis" and
-    "comparisons" and "sentence_gate" are updated entry by entry."""
+    "comparisons" and the gates are updated entry by entry."""
     report = load_results(path)
     for key, value in updates.items():
-        if key in ("oracle", "pipeline", "analysis", "comparisons", "sentence_gate"):
+        if key in ("oracle", "pipeline", "analysis", "comparisons", "sentence_gate", "subject_gate"):
             report.setdefault(key, {}).update(value)
         else:
             report[key] = value
@@ -652,14 +678,9 @@ def verdict_changes(expected, first, second):
     }
 
 
-def sentence_gate(run, nli, thresholds):
-    """The sentence gate on one stored run, against its replay with thresholds
-    (the run's own number check); records the decision by SENTENCE_GATE."""
-    _, numbers = served_settings(run)
-    started = time.perf_counter()
-    scored, pairs = sentence_scores(run["records"], nli, thresholds.contradict)
-    seconds = time.perf_counter() - started
-    gated = gate_contradictions(scored)
+def gate_experiment(scored, gated, thresholds, numbers, gate_field):
+    """Served replay of scored against gated (the same records with a gate on
+    their contradictions): summaries, paired differences, changed verdicts."""
     expected = [VERDICT_OF[r["label"]] for r in scored]
     before = [redecide(r, thresholds, numbers) for r in scored]
     after = [redecide(r, thresholds, numbers) for r in gated]
@@ -668,26 +689,120 @@ def sentence_gate(run, nli, thresholds):
     changes = []
     for r, x, y in zip(scored, before, after):
         if x != y:
-            gate = [e for e in r["evidence"] if e["sentence_contradiction"] is not None]
+            gate = [e for e in r["evidence"] if e.get(gate_field) is not None]
             changes.append({
                 "id": r["id"], "label": r["label"], "claim": r["claim"], "served": x, "gated": y,
                 "passages": [{"title": e["title"], "similarity": e["similarity"],
-                              "contradiction": e["contradiction"],
-                              "sentence_contradiction": e["sentence_contradiction"]} for e in gate],
+                              "contradiction": e["contradiction"], gate_field: e[gate_field]}
+                             for e in gate],
             })
     fewer_wrong = served["wrong_contradicted"] - result["wrong_contradicted"]
-    drop = served["macro_f1"] - result["macro_f1"]
     return {
-        "created": now(), "split": run.get("split"), "thresholds": vars(thresholds), "number_check": numbers,
-        "nli_model": nli.name, "passages_scored": sum(
-            e["sentence_contradiction"] is not None for r in scored for e in r["evidence"]),
-        "sentence_pairs": pairs, "nli_seconds": round(seconds, 1),
+        "created": now(), "thresholds": vars(thresholds), "number_check": numbers,
         "served": served, "gated": result,
         "vs_served": verdict_changes(expected, before, after),
-        "fewer_wrong_contradicted": fewer_wrong, "macro_f1_drop": round(drop, 4),
-        "adopted": (fewer_wrong >= SENTENCE_GATE["min_fewer_wrong_contradicted"]
-                    and drop <= SENTENCE_GATE["max_macro_f1_drop"] + 1e-9),
+        "fewer_wrong_contradicted": fewer_wrong,
+        "macro_f1_drop": round(served["macro_f1"] - result["macro_f1"], 4),
         "changes": changes,
+    }
+
+
+def sentence_gate(run, nli, thresholds):
+    """The sentence gate on one stored run, against its replay with thresholds
+    (the run's own number check); records the decision by SENTENCE_GATE."""
+    _, numbers = served_settings(run)
+    started = time.perf_counter()
+    scored, pairs = sentence_scores(run["records"], nli, thresholds.contradict)
+    seconds = time.perf_counter() - started
+    result = gate_experiment(scored, gate_contradictions(scored), thresholds, numbers,
+                             "sentence_contradiction")
+    result.update(
+        split=run.get("split"), nli_model=nli.name, sentence_pairs=pairs, nli_seconds=round(seconds, 1),
+        passages_scored=sum(e["sentence_contradiction"] is not None for r in scored for e in r["evidence"]),
+        adopted=(result["fewer_wrong_contradicted"] >= SENTENCE_GATE["min_fewer_wrong_contradicted"]
+                 and result["macro_f1_drop"] <= SENTENCE_GATE["max_macro_f1_drop"] + 1e-9),
+    )
+    return result
+
+
+def _stems(text):
+    """Content words, hyphens split, possessive and final "s" removed."""
+    from app.services.claims.retrieve import STOP_WORDS, words
+
+    out = set()
+    for w in words(text.replace("-", " ")):
+        w = re.sub(r"'s$", "", w.lower())
+        if w not in STOP_WORDS:
+            out.add(w[:-1] if len(w) > 3 and w.endswith("s") else w)
+    return out
+
+
+def on_subject_page(title, claim, match="names"):
+    """Whether a page is about the claim's subject; None if it cannot be told
+    (the subject gate leaves the passage unchanged). match "names": the title
+    matches the claim's subject or one of its names (retrieve.title_match);
+    "title_words": every content word of the title is in the claim."""
+    if match == "title_words":
+        title_words = _stems(re.sub(r"\s*\([^)]*\)\s*$", "", title))
+        return title_words <= _stems(claim) if title_words else None
+    subject, names = claim_subject(claim)
+    candidates = [n for n in (subject, *names) if n]
+    if not candidates:
+        return None
+    return any(title_match(title, n) for n in candidates)
+
+
+def subject_gate_records(records, match="names"):
+    """A copy of records in which each evidence row has subject_page, and a
+    passage that is not on the claim's subject's page cannot contradict it."""
+    gated = copy.deepcopy(records)
+    for r in gated:
+        for e in r["evidence"]:
+            e["subject_page"] = on_subject_page(e.get("title", ""), r["claim"], match)
+            if e["subject_page"] is False:
+                e["contradiction"] = 0.0
+    return gated
+
+
+def subject_adopted(result):
+    gain = -result["macro_f1_drop"]
+    fewer = result["fewer_wrong_contradicted"]
+    return ((gain >= SUBJECT_GATE["min_macro_f1_gain"] - 1e-9 and fewer >= 0)
+            or (fewer >= SUBJECT_GATE["min_fewer_wrong_contradicted"]
+                and result["macro_f1_drop"] <= SUBJECT_GATE["max_macro_f1_drop"] + 1e-9))
+
+
+def subject_gate(run, thresholds, match="names"):
+    """The subject gate on one stored run, against its replay with thresholds."""
+    _, numbers = served_settings(run)
+    marked = copy.deepcopy(run["records"])
+    for r in marked:
+        for e in r["evidence"]:
+            e["subject_page"] = on_subject_page(e.get("title", ""), r["claim"], match)
+    result = gate_experiment(marked, subject_gate_records(run["records"], match), thresholds, numbers,
+                             "subject_page")
+    result.update(split=run.get("split"), match=match, adopted=subject_adopted(result))
+    return result
+
+
+def subject_review_context(path=None, match="names"):
+    """Context, not a choice: which of the news review's CONTRADICTED verdicts
+    the subject gate would keep, by their mark."""
+    import csv
+
+    path = path or REVIEW_SHEET
+    if not Path(path).exists():
+        return None
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = [r for r in csv.DictReader(f, delimiter=";") if r["verdict"] == CONTRADICTED]
+    out = [{"review_id": r["review_id"], "mark": r["mark"], "evidence_title": r["evidence_title"],
+            "subject_page": on_subject_page(r["evidence_title"], r["checked"], match),
+            "kept": on_subject_page(r["evidence_title"], r["checked"], match) is not False} for r in rows]
+    marks = sorted({r["mark"] for r in out})
+    return {
+        "by_mark": {m: {"verdicts": sum(r["mark"] == m for r in out),
+                        "kept": sum(r["mark"] == m and r["kept"] for r in out)} for m in marks},
+        "verdicts": out,
     }
 
 
@@ -809,7 +924,7 @@ def run_key(split, version=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--part", choices=("oracle", "pipeline", "analyze", "rescore", "compare", "tune",
-                                           "override", "sentences"),
+                                           "override", "sentences", "subject"),
                         required=True)
     parser.add_argument("--split", choices=("dev", "test"), default="dev")
     parser.add_argument("--limit", type=int, help="first N sampled claims only (trial; saves nothing)")
@@ -817,6 +932,8 @@ def main():
                                       "(default: --split with the current settings)")
     parser.add_argument("--nli", choices=tuple(NLI_MODELS), default="large", help="rescore: the NLI model")
     parser.add_argument("--base", help="compare: the stored run to compare --run with")
+    parser.add_argument("--match", choices=("names", "title_words"), default="names",
+                        help="subject: how a page is matched with the claim's subject")
     parser.add_argument("--numbers", choices=("off", "show", "decide"),
                         help="compare: replay both runs with this number check")
     args = parser.parse_args()
@@ -845,6 +962,26 @@ def main():
                              **override(runs[run_key(split)], runs[f"{split}:1.0"], thresholds)}
             print(split, json.dumps({k: v for k, v in result[split].items() if k != "summary"}))
         save_results({"override": result})
+    elif args.part == "subject":
+        report, key = load_results(), run_key(args.split)
+        run = report.get("pipeline", {}).get(key)
+        if run is None:
+            raise SystemExit(f"No pipeline run {key!r} in {RESULTS_PATH}.")
+        done = report.get("subject_gate", {})
+        entry = args.split if args.match == "names" else f"{args.split}:{args.match}"
+        dev_entry = "dev" if args.match == "names" else f"dev:{args.match}"
+        if args.split == "test" and not done.get(dev_entry, {}).get("adopted"):
+            raise SystemExit("Test is scored only after dev adopts the subject gate.")
+        if args.split == "test" and any(k.startswith("test") for k in done):
+            raise SystemExit("The subject gate was already scored on test; it is scored once.")
+        result = {"run_key": key, **subject_gate(run, Thresholds(), args.match)}
+        if args.split == "dev":
+            result["news_review"] = subject_review_context(match=args.match)
+            if result["news_review"]:
+                print("news review, CONTRADICTED kept by mark:", json.dumps(result["news_review"]["by_mark"]))
+        print(json.dumps({k: v for k, v in result.items()
+                          if k not in ("served", "gated", "changes", "news_review")}, indent=2))
+        save_results({"subject_gate": {**SUBJECT_GATE, entry: result}})
     elif args.part == "sentences":
         report, key = load_results(), run_key(args.split)
         run = report.get("pipeline", {}).get(key)
