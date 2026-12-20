@@ -225,3 +225,51 @@ def test_without_cleanup_findings_and_framing_stay(monkeypatch):
     for sentence in ("Researchers have found that the drug cut deaths by 20 percent in Germany.",
                      "Scientists FINALLY admit the truth: water boils at 100 degrees Celsius."):
         assert reported_content(sentence) == sentence
+
+
+# --- Conversational text (config.INFORMAL) ---
+
+@pytest.mark.parametrize(
+    ("sentence", "checked"),
+    [
+        ("Honestly I keep forgetting this stuff but my cousin reminded me last night that "
+         "Mount Everest is the highest mountain on Earth.",
+         "Mount Everest is the highest mountain on Earth."),
+        ("apparently the eiffel tower was completed in 1889 for the world's fair, i had no idea "
+         "it was that old!!", "The eiffel tower was completed in 1889 for the world's fair"),
+        ("Fun fact my roommate told me and I didn't believe her: Albert Einstein received the "
+         "Nobel Prize in Physics in 1921!", "Albert Einstein received the Nobel Prize in Physics in 1921!"),
+        ("the titanic sank in 1912 after striking an iceberg, and like 1500 people died, which "
+         "is so sad.", "The titanic sank in 1912 after striking an iceberg"),
+        ("the berlin wall fell in 1989 and he was actually there with a hammer!!",
+         "The berlin wall fell in 1989"),
+        ("I heard that Sydney is the capital of Australia lol", "Sydney is the capital of Australia"),
+        ("did you know that the Great Wall of China is visible from the Moon?",
+         None),  # still a question
+    ],
+)
+def test_informal_claims_leave_out_the_personal_frame(sentence, checked):
+    from app.services.claims.extract import judge_informal
+
+    assert judge_informal(sentence)[0] == checked
+
+
+def test_only_conversational_texts_are_extracted_informally():
+    chat = ("ok so my friend was telling me about her trip lol. my cousin told me that Mount "
+            "Everest is the highest mountain on Earth. anyway she loved it")
+    extraction = extract_claims(chat)
+    assert extraction.informal is True
+    assert [c.checked for c in extraction.claims] == ["Mount Everest is the highest mountain on Earth."]
+    assert extraction.claims[0].informal is True
+
+    news = extract_claims(ARTICLE)
+    assert news.informal is False and not any(c.informal for c in news.claims)
+
+
+def test_without_informal_a_chat_message_gives_no_claim(monkeypatch):
+    monkeypatch.setattr(config, "INFORMAL", False)
+    chat = ("ok so my friend was telling me about her trip lol. my cousin told me that Mount "
+            "Everest is the highest mountain on Earth. anyway she loved it")
+    extraction = extract_claims(chat)
+    assert extraction.informal is False
+    assert extraction.claims == []

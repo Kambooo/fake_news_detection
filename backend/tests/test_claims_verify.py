@@ -159,6 +159,7 @@ def test_check_counts_verdicts_and_has_no_overall_label():
     assert result["summary"] == {
         "supported": 1, "contradicted": 1, "not_enough_evidence": 1, "conflicts": 0,
         "claims_checked": 3, "not_checked": 0, "claims_found": 3, "sentences": 3, "skipped": {},
+        "informal": False,
     }
     assert result["warnings"] == []
     # A second signal only: no FAKE/REAL verdict and no combined score anywhere.

@@ -120,7 +120,7 @@ def _name_runs(tokens, shouting=False):
     return runs
 
 
-def query_terms(text, shouting=False):
+def query_terms(text, shouting=False, informal=False):
     """Search terms for a claim: names and years, else its first content words.
 
     Unlike in extract.signals, a capitalised first word counts as a name here:
@@ -128,10 +128,17 @@ def query_terms(text, shouting=False):
     common word that is only capitalised there ("Officials said...") costs
     little, because a search that finds nothing is repeated with the first term.
     With shouting, shouted words are not names (the "subject" search).
+    informal (a claim from a conversational text, config.INFORMAL): chat is
+    often written in lower case, so a claim whose only name is its capitalised
+    first word ("The berlin wall fell in 1989") is searched by its content
+    words and year, not by "The" or the year alone.
     """
     tokens = words(text)
     names = [" ".join(run) for _, run in _name_runs(tokens, shouting)]
     years = [w for w in tokens if len(w) == 4 and w.isdigit() and w[:2] in _YEAR_PREFIXES]
+    if informal and config.INFORMAL and all(n == tokens[0] for n in names):
+        content = [w for w in tokens if w.isalpha() and len(w) > 2 and w.lower() not in STOP_WORDS]
+        return content[:4] + years[:1]
     terms = list(dict.fromkeys(names))[:4] + list(dict.fromkeys(years))[:1]
     if not terms:
         terms = [w for w in tokens if w.isalpha() and len(w) > 2 and w.lower() not in STOP_WORDS][:4]
@@ -173,12 +180,12 @@ def claim_subject(text):
     return _subject(tokens, runs), tuple(dict.fromkeys(" ".join(run) for _, run in runs))
 
 
-def search_plan(text):
+def search_plan(text, informal=False):
     """What to search for a claim, as config.SEARCH says."""
     if config.SEARCH != "subject":
-        return SearchPlan(tuple(query_terms(text)))
+        return SearchPlan(tuple(query_terms(text, informal=informal)))
     subject, names = claim_subject(text)
-    return SearchPlan(tuple(query_terms(text, shouting=True)), subject, names, "subject")
+    return SearchPlan(tuple(query_terms(text, shouting=True, informal=informal)), subject, names, "subject")
 
 
 def _title_words(text):
@@ -429,9 +436,10 @@ class Retriever:
     def sources(self):
         return {"wikipedia": True, "factcheck": self.factcheck is not None}
 
-    def retrieve(self, text, deadline=None):
-        """Evidence for one claim. Raises BudgetExceeded when time is up."""
-        plan = search_plan(text)
+    def retrieve(self, text, deadline=None, informal=False):
+        """Evidence for one claim. Raises BudgetExceeded when time is up.
+        informal: the claim comes from a conversational text (query_terms)."""
+        plan = search_plan(text, informal)
         result = Retrieval(query=" ".join(plan.terms))
         asked = failed = 0
 

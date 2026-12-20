@@ -42,6 +42,7 @@ Rule-based, so every decision can be explained:
 import re
 from dataclasses import dataclass, field
 
+from app.services import text_profile
 from app.services.claims import config
 from app.services.preprocessing import (
     BOILERPLATE,
@@ -80,6 +81,7 @@ class Claim:
     end: int
     checked: str  # what is checked: the sentence, or the reported content Y
     signals: tuple[str, ...]  # name, number, date
+    informal: bool = False  # from a conversational text (config.INFORMAL)
 
 
 @dataclass
@@ -88,6 +90,7 @@ class Extraction:
     sentences: int  # sentences in the article
     candidates: int  # check-worthy sentences before the MAX_CLAIMS cut
     skipped: dict[str, int] = field(default_factory=dict)
+    informal: bool = False  # the text was conversational and config.INFORMAL on
 
 
 _BLOCK = re.compile(r"[^\n]+")
@@ -351,6 +354,109 @@ def _question(text):
     return text.rstrip(" \"”’'").endswith("?")
 
 
+# --- Conversational text (config.INFORMAL) ---
+# Only for texts that services/text_profile.py calls conversational, so news
+# articles are extracted exactly as before. A chat message wraps a claim in a
+# personal frame ("my cousin told me that Y", "I heard that Y"), opens with a
+# filler ("ok so", "apparently") and ends with a personal aside (", i had no
+# idea!!"). The frame is a report like "X said that Y", so Y is checked.
+
+_FILLER = re.compile(
+    r"^(?:(?:ok(?:ay)?|so|well|honestly|apparently|basically|anyway|ngl|tbh|lol|omg|wow|btw"
+    r"|fun\s+fact|seriously|literally|like|yeah|guys|hey)\b[\s,:.!-]*)+",
+    re.IGNORECASE,
+)
+_PERSONAL_REPORT = re.compile(
+    r"\b(?:my|our)\b[^.!?\"“”:]{0,60}?\b(?:told|tells|telling|reminded|reminds|says|said|explained"
+    r"|explains|swears|swore|mentioned)\b(?:\s+(?:me|us|everyone|everybody|people))?"
+    r"(?:\s+(?:today|yesterday|tonight|again|last\s+\w+|this\s+\w+))?(?:\s+that\b|\s*:)?\s+"
+    r"(?P<content>\S.*)$",
+    re.IGNORECASE | re.DOTALL,
+)
+_HEARD = re.compile(
+    r"\b(?:i|we)\s+(?:just\s+|recently\s+)?(?:heard|read|learned|learnt|saw|found\s+out)\b"
+    r"(?:\s+(?:somewhere|online|today|yesterday|recently))?\s+that\s+(?P<content>\S.*)$"
+    r"|\bdid\s+(?:you|u)\s+know\s+(?:that\s+)?(?P<asked>\S.*)$",
+    re.IGNORECASE | re.DOTALL,
+)
+# Where an aside may begin: a comma, a dash, or "and"/"but"/"which"/"so".
+_ASIDE = re.compile(r"\s*(?:,|\s[-–—]\s)\s*|\s+(?:and|but|which|so)\s+", re.IGNORECASE)
+# An aside is personal (and left out) if it speaks of the writer or the reader,
+# starts over with a pronoun, chats or only comments ("which is so sad").
+_PERSONAL_ASIDE = re.compile(
+    r"\b(?:i|me|my|you|your|we|us|our|he|she|they|it|him|her|them|this|that|lol|lmao|haha+"
+    r"|omg|like|crazy|insane|sad|cool|wow|anyway|right)\b|^which\b",
+    re.IGNORECASE,
+)
+_TRAILING_CHAT = re.compile(r"[\s,]*(?:\b(?:lol|lmao|haha+|omg|ngl|tbh)\b[\s!.?]*)+$", re.IGNORECASE)
+_LOWER_I = re.compile(r"\bi(?:['’](?:m|ve|d|ll))?\b")
+
+
+def _strip_personal_frame(sentence):
+    """Y of "...my X told me (that) Y", "I heard that Y", "did you know Y" or
+    "<personal words>: Y", without a leading filler; else the sentence
+    without the filler."""
+    text = _FILLER.sub("", sentence.strip())
+    head, colon, tail = text.partition(": ")
+    if colon and tail and (_PERSONAL_ASIDE.search(head) or _FIRST_PERSON.search(head)):
+        text = tail
+    else:
+        match = _PERSONAL_REPORT.search(text) or _HEARD.search(text)
+        if match:
+            text = match.group("content") if match.groupdict().get("content") else match.group("asked")
+    text = _TRAILING_CHAT.sub("", _FILLER.sub("", text.strip())).strip()
+    return text[:1].upper() + text[1:] if text else text
+
+
+def _without_personal_asides(text):
+    """text without the personal asides at its end: ", i had no idea!!",
+    "and he was there", ", which is so sad"."""
+    cuts = [m.start() for m in _ASIDE.finditer(text)]
+    end = len(text)
+    for cut in reversed(cuts):
+        aside = _ASIDE.sub(" ", text[cut:end], count=1).strip()
+        if not _PERSONAL_ASIDE.search(aside):
+            break
+        end = cut
+    return text[:end].strip().rstrip(",;:-–— ")
+
+
+def _rules(checked, informal=False):
+    """The skip reason for a checked text, or None if it passes. In chat, "i"
+    is written in lower case."""
+    if _question(checked):
+        return "question"
+    if _quote_only(checked):
+        return "quote"
+    if _OPINION.search(checked):
+        return "opinion"
+    if _first_person(checked) or (informal and _LOWER_I.search(checked)):
+        return "first_person"
+    if _PRONOUN_START.match(checked):
+        return "pronoun"
+    if len(words(checked)) < config.MIN_CONTENT_WORDS:
+        return "too_short"
+    if not signals(checked):
+        return "no_signal"
+    return None
+
+
+def judge_informal(sentence):
+    """judge() for a sentence of a conversational text: the personal frame,
+    fillers and a personal aside at the end are left out of the checked text,
+    which then passes the same rules."""
+    count = len(words(sentence))
+    if count < config.MIN_CLAIM_WORDS:
+        return None, "too_short"
+    if count > config.MAX_CLAIM_WORDS:
+        return None, "too_long"
+    checked = _without_personal_asides(_strip_personal_frame(sentence))
+    reason = _rules(checked, informal=True)
+    if reason:
+        return None, reason
+    return checked, signals(checked)
+
+
 def judge(sentence):
     """(checked text, signals) for a check-worthy sentence, else (None, reason)."""
     count = len(words(sentence))
@@ -384,11 +490,12 @@ def judge(sentence):
 def extract_claims(text, max_claims=None):
     """The check-worthy claims of an article, at most max_claims, in text order."""
     max_claims = config.MAX_CLAIMS if max_claims is None else max_claims
+    informal = config.INFORMAL and text_profile.profile(text)["kind"] == "conversational"
     spans = sentence_spans(text)
     candidates, skipped, seen = [], {}, set()
     for start, end in spans:
         sentence = text[start:end]
-        checked, found = judge(sentence)
+        checked, found = judge_informal(sentence) if informal else judge(sentence)
         if checked is None:
             skipped[found] = skipped.get(found, 0) + 1
             continue
@@ -397,7 +504,7 @@ def extract_claims(text, max_claims=None):
             skipped["repeated"] = skipped.get("repeated", 0) + 1
             continue
         seen.add(key)
-        candidates.append(Claim(sentence, start, end, checked, found))
+        candidates.append(Claim(sentence, start, end, checked, found, informal))
 
     ranked = sorted(candidates, key=lambda c: (-len(c.signals), c.start))[:max_claims]
     return Extraction(
@@ -405,4 +512,5 @@ def extract_claims(text, max_claims=None):
         sentences=len(spans),
         candidates=len(candidates),
         skipped=dict(sorted(skipped.items())),
+        informal=informal,
     )

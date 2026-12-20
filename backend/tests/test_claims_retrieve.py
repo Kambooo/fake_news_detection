@@ -66,6 +66,19 @@ def test_query_terms(claim, terms):
     assert query_terms(claim) == terms
 
 
+def test_informal_query_terms_do_not_search_a_lone_first_word():
+    # chat is often lower case: "The" is not the claim's subject
+    assert query_terms("The berlin wall fell in 1989", informal=True) == ["berlin", "wall", "fell", "1989"]
+    assert query_terms("The berlin wall fell in 1989") == ["1989"]
+    # names written as names are kept
+    assert query_terms("The Berlin Wall fell in 1989", informal=True) == ["Berlin Wall", "1989"]
+
+
+def test_informal_query_terms_follow_the_switch(monkeypatch):
+    monkeypatch.setattr(config, "INFORMAL", False)
+    assert query_terms("The berlin wall fell in 1989", informal=True) == ["1989"]
+
+
 @pytest.mark.parametrize("claim, terms, subject", [
     ("Mount Everest is 6,120 metres tall", ("Mount Everest",), "Mount Everest"),
     ("The Berlin Wall fell in 1975", ("Berlin Wall", "1975"), "The Berlin Wall"),

@@ -39,6 +39,14 @@ MAX_CLAIM_WORDS = 60  # longer "sentences" are usually several run together
 # attributions followed by a clause ("Y, X said, adding that...") and framing
 # before a colon ("BREAKING: Y") are left out of the claim checked.
 CLEANUP = _flag("CLAIM_CLEANUP", "1")
+# Conversational text (extract.judge_informal, retrieve.query_terms): when
+# services/text_profile.py calls the whole text conversational, a personal
+# frame ("my cousin told me that Y", "I heard that Y"), fillers ("ok so",
+# "apparently") and a personal aside at the end are left out of the claim, and
+# a claim without capitalised names is searched by its content words, not by
+# its year alone. News articles are not affected, so every evaluation result
+# of module version 1.1 holds (checked offline on all evaluation inputs).
+INFORMAL = _flag("CLAIM_INFORMAL", "1")
 
 # --- Evidence retrieval (retrieve.py) ---
 WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"

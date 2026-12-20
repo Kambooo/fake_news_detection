@@ -94,6 +94,7 @@ def test_verify_claims_returns_and_saves_the_result(client, db_session):
     assert body["versions"]["nli_model"] == "fake-nli"
     assert {k: body["versions"][k] for k in ("module", "search", "cleanup", "number_check")} == {
         "module": "1.1", "search": "terms", "cleanup": True, "number_check": "show"}
+    assert body["versions"]["informal"] is True and body["summary"]["informal"] is False
     assert "prediction" not in body and "FAKE" not in str(body)
 
     row = db_session.get(ClaimCheck, body["id"])

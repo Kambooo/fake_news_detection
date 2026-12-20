@@ -83,6 +83,10 @@ class ClaimSummary(BaseModel):
     sentences: int
     # Sentences skipped per reason (too_short, opinion, pronoun, ...).
     skipped: dict[str, int]
+    # The text was conversational (services/text_profile.py) and its claims
+    # were taken out of personal frames ("my friend told me that Y"); False
+    # for checks saved before this existed.
+    informal: bool = False
 
 
 class ClaimThresholds(BaseModel):
@@ -103,6 +107,9 @@ class ClaimCheckVersions(BaseModel):
     search: Literal["subject", "terms"] = "terms"
     cleanup: bool = False
     number_check: Literal["decide", "show", "off"] = "off"
+    # Handling of conversational text (claims/config.INFORMAL); checks saved
+    # before it existed had none.
+    informal: bool = False
 
 
 class ClaimCheckResponse(BaseModel):

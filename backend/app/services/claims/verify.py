@@ -256,13 +256,17 @@ class ClaimChecker:
             "top_passages": config.TOP_PASSAGES,
             "max_claims": self.max_claims,
             **switches(),
+            # not one of switches(): it changes nothing for news articles, so the
+            # FEVER run keys (eval_fever.pipeline_version) stay as they are
+            "informal": config.INFORMAL,
         }
 
-    def check_claim(self, text, deadline=None):
+    def check_claim(self, text, deadline=None, informal=False):
         """Retrieve, score and decide one claim, as check() does for each
         extracted claim: (retrieval, scored, verdict, conflict). Raises
         BudgetExceeded when the deadline (time.monotonic()) has passed."""
-        retrieval = self.retriever.retrieve(text, deadline)
+        retrieval = (self.retriever.retrieve(text, deadline, informal=True) if informal
+                     else self.retriever.retrieve(text, deadline))
         scored = score_evidence(self.nli, text, retrieval.evidence, self.thresholds)
         add_number_checks(text, scored)
         verdict, conflict = decide(scored)
@@ -279,7 +283,8 @@ class ClaimChecker:
 
         for index, claim in enumerate(extraction.claims):
             try:
-                retrieval, scored, verdict, conflict = self.check_claim(claim.checked, deadline)
+                retrieval, scored, verdict, conflict = self.check_claim(
+                    claim.checked, deadline, informal=claim.informal)
             except BudgetExceeded:
                 not_checked += 1
                 claims.append(_claim_json(
@@ -319,6 +324,8 @@ class ClaimChecker:
                 "claims_found": extraction.candidates,
                 "sentences": extraction.sentences,
                 "skipped": extraction.skipped,
+                # the text was conversational: claims taken out of personal frames
+                "informal": extraction.informal,
             },
             "sources": self.retriever.sources,
             "warnings": warnings,

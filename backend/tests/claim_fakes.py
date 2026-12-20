@@ -111,7 +111,7 @@ class FakeRetriever:
         self.budget_after = budget_after
         self.calls = 0
 
-    def retrieve(self, text, deadline=None):
+    def retrieve(self, text, deadline=None, informal=False):
         self.calls += 1
         if self.budget_after is not None and self.calls > self.budget_after:
             raise BudgetExceeded
