@@ -366,6 +366,7 @@ export const CLAIM_CHECK = {
     claims_found: 3,
     sentences: 4,
     skipped: { opinion: 1 },
+    informal: false,
   },
   sources: { wikipedia: true, factcheck: false },
   warnings: [],
@@ -380,6 +381,7 @@ export const CLAIM_CHECK = {
     search: "subject",
     cleanup: true,
     number_check: "decide",
+    informal: true,
   },
 };
 

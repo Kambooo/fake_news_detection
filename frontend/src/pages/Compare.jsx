@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import API from "../api";
 import ProbabilityTrack from "../components/ProbabilityTrack";
 import { Skeleton } from "../components/Skeleton";
+import TextProfileNotice from "../components/TextProfileNotice";
 import Verdict from "../components/Verdict";
 import { apiErrorMessage, formatMs, formatProbability, MODEL_LABELS, STYLE_SCORE_LABEL } from "../format";
 
@@ -84,6 +85,8 @@ function Compare() {
               Average {STYLE_SCORE_LABEL} across models: {formatProbability(result.mean_fake_probability)}
             </span>
           </div>
+
+          <TextProfileNotice profile={result.text_profile} className="mt-4" />
 
           <div className="card mt-6 overflow-x-auto p-0">
             <table className="w-full text-sm">

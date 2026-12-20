@@ -6,6 +6,7 @@ import HighlightedText from "../components/HighlightedText";
 import ModelSelect from "../components/ModelSelect";
 import { SkeletonCard } from "../components/Skeleton";
 import TermList from "../components/TermList";
+import TextProfileNotice from "../components/TextProfileNotice";
 import Verdict from "../components/Verdict";
 import {
   apiErrorMessage,
@@ -82,6 +83,8 @@ function ArticleExplainer() {
             </span>
             <span className="text-sm muted">{formatMs(result.processing_ms)}</span>
           </div>
+
+          <TextProfileNotice profile={result.text_profile} className="mt-4" />
 
           <Explanation
             explanation={result.explanation}

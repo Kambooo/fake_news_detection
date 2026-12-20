@@ -22,6 +22,7 @@ const PREDICTION = {
     directional: true,
     terms: [{ term: "shocking", weight: 0.4, direction: "FAKE" }],
   },
+  text_profile: { kind: "news", signals: [] },
 };
 
 async function analyze(model, text = ARTICLE) {
@@ -76,6 +77,27 @@ describe("Prediction workflow", () => {
 
     const style = await screen.findByRole("region", { name: "Writing style" });
     expect(within(style).getByText("P(unreliable-source style)").nextElementSibling).toHaveTextContent("20.0%");
+  });
+
+  it("says when the text reads like a personal message, not news", async () => {
+    vi.mocked(API.post).mockResolvedValue({
+      data: { ...PREDICTION, text_profile: { kind: "conversational", signals: ["first_person", "chat_words"] } },
+    });
+    renderWithProviders(<Home />);
+    await analyze();
+
+    const note = await screen.findByRole("note", { name: "Not a news article" });
+    expect(note).toHaveTextContent(/informal wording pushes them towards FAKE whether the text is true or not/);
+    expect(note).toHaveTextContent("Found: written in the first person; chat words");
+  });
+
+  it("shows no such note for a news article", async () => {
+    vi.mocked(API.post).mockResolvedValue({ data: PREDICTION });
+    renderWithProviders(<Home />);
+    await analyze();
+
+    await screen.findByRole("region", { name: "Writing style" });
+    expect(screen.queryByRole("note", { name: "Not a news article" })).not.toBeInTheDocument();
   });
 
   it("defaults to Logistic Regression", async () => {

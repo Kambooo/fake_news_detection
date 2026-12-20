@@ -11,6 +11,7 @@ import {
 import Explanation from "../components/Explanation";
 import ModelSelect from "../components/ModelSelect";
 import ProbabilityTrack from "../components/ProbabilityTrack";
+import TextProfileNotice from "../components/TextProfileNotice";
 import Verdict from "../components/Verdict";
 import { apiErrorMessage, formatMs, formatProbability, MODEL_LABELS, STYLE_SCORE_LABEL } from "../format";
 import { useClaimCheck } from "../useClaimCheck";
@@ -101,6 +102,8 @@ function Home() {
           </div>
 
           <ProbabilityTrack value={result.fake_probability} className="mt-4 h-5 w-full" />
+
+          <TextProfileNotice profile={result.text_profile} className="mt-4" />
 
           <p className="mt-3 text-sm muted">
             {STYLE_SCORE_LABEL} is how strongly the wording resembles the articles from unreliable

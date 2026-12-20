@@ -43,12 +43,14 @@ describe("Compare page", () => {
         real_votes: 1,
         mean_fake_probability: 0.6,
         unavailable_models: [],
+        text_profile: { kind: "news", signals: [] },
       },
     });
     render(<Compare />, { wrapper: MemoryRouter });
     await submit();
 
     expect(API.post).toHaveBeenCalledWith("/compare", { text: ARTICLE });
+    expect(screen.queryByRole("note", { name: "Not a news article" })).not.toBeInTheDocument();
     expect(await screen.findByText(/majority says FAKE \(2 of 3\)/)).toBeInTheDocument();
     expect(screen.getByText("Logistic Regression")).toBeInTheDocument();
     expect(screen.getByText("Random Forest")).toBeInTheDocument();
@@ -64,6 +66,26 @@ describe("Compare page", () => {
     // what the score means, and that DistilBERT does not use the TF-IDF features
     expect(screen.getByText(/It is not the chance that the claims are false/)).toBeInTheDocument();
     expect(screen.getByText(/BiLSTM and DistilBERT do not use these word features/)).toBeInTheDocument();
+  });
+
+  it("warns that the models judge a personal message by its informal style", async () => {
+    vi.mocked(API.post).mockResolvedValue({
+      data: {
+        results: [result("logistic", "FAKE", 0.9), result("svm", "FAKE", 0.95)],
+        agreement: "unanimous",
+        consensus: "FAKE",
+        fake_votes: 2,
+        real_votes: 0,
+        mean_fake_probability: 0.93,
+        unavailable_models: [],
+        text_profile: { kind: "conversational", signals: ["personal_relations", "lowercase_starts"] },
+      },
+    });
+    render(<Compare />, { wrapper: MemoryRouter });
+    await submit();
+
+    const note = await screen.findByRole("note", { name: "Not a news article" });
+    expect(note).toHaveTextContent("about friends or family; sentences starting in lower case");
   });
 
   it("shows the backend's validation message", async () => {

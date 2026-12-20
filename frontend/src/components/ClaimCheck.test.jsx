@@ -100,6 +100,18 @@ describe("ClaimCheckResult", () => {
     expect(screen.queryByText(/for that name alone/)).not.toBeInTheDocument();
   });
 
+  it("says when a personal message was read without its framing", () => {
+    const { rerender } = render(<ClaimCheckResult result={CLAIM_CHECK} />);
+    expect(screen.queryByText(/Read as a personal message/)).not.toBeInTheDocument();
+    rerender(<ClaimCheckResult result={{ ...CLAIM_CHECK, summary: { ...CLAIM_CHECK.summary, informal: true } }} />);
+    expect(screen.getByText(/Read as a personal message/)).toHaveTextContent("my cousin told me that");
+  });
+
+  it("asks to check contradicted verdicts most carefully", () => {
+    render(<ClaimCheckResult result={CLAIM_CHECK} />);
+    expect(screen.getByText(/often about a different event or detail/)).toBeInTheDocument();
+  });
+
   it("says when only some of the claims were checked", () => {
     render(<ClaimCheckResult result={{ ...CLAIM_CHECK, summary: { ...CLAIM_CHECK.summary, claims_found: 11 } }} />);
     expect(screen.getByText(/at most 8 are checked: those with the most names, numbers and dates/)).toBeInTheDocument();

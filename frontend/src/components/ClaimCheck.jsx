@@ -188,6 +188,13 @@ export function ClaimCheckResult({ result, text }) {
         </ul>
       )}
 
+      {result.summary.informal && (
+        <p className="text-sm muted">
+          Read as a personal message: each claim is what the message states, without the
+          framing around it (&ldquo;my cousin told me that &hellip;&rdquo;, &ldquo;lol&rdquo;).
+        </p>
+      )}
+
       {text && claims.length > 0 && <ClaimText text={text} claims={claims} />}
 
       {claims.length === 0 ? (
@@ -208,7 +215,9 @@ export function ClaimCheckResult({ result, text }) {
         Claims are checked against {against}. Recent or local news often has no evidence yet,
         so &ldquo;not enough evidence&rdquo; is common and does not mean the claim is false. A
         verdict points to evidence, it is not a fact-check: the model that compares claim and
-        evidence makes mistakes, so read the evidence before relying on it.
+        evidence makes mistakes, so read the evidence before relying on it. Check a
+        &ldquo;contradicted&rdquo; verdict most carefully: on real news the evidence is often
+        about a different event or detail rather than the claim itself.
       </p>
 
       <details className="text-sm">
