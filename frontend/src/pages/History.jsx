@@ -296,7 +296,9 @@ function History() {
         </div>
       ) : (
         <div className={`transition-opacity ${loading ? "opacity-60" : ""}`}>
-          <div className="card overflow-x-auto p-0">
+          {/* relative: keeps the absolutely positioned sr-only "Actions" header inside this
+              scroll container (otherwise it widens the page on phones) */}
+          <div className="card relative overflow-x-auto p-0">
             <table className="w-full text-sm">
               <thead className="table-head">
                 <tr>
