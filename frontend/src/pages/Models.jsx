@@ -5,6 +5,7 @@ import CrossDataset from "../components/CrossDataset";
 import ScoreDotPlot from "../components/ScoreDotPlot";
 import Significance from "../components/Significance";
 import { SkeletonCard } from "../components/Skeleton";
+import TruthEval from "../components/TruthEval";
 import { apiErrorMessage, formatMetric, formatSeconds, MODEL_LABELS, NEURAL_MODELS } from "../format";
 
 const TEST_SET_LABELS = { isot: "ISOT", external: "external" };
@@ -330,6 +331,11 @@ function Models() {
               data={data.cross_dataset}
               servedSetup={sample?.training_data.length > 1 ? "B" : "A"}
             />
+          </div>
+
+          <h2 className="text-2xl font-bold mb-4">Statements rated by fact-checkers</h2>
+          <div className="mb-8">
+            <TruthEval data={data.truth_eval} labels={labels} />
           </div>
 
           <h2 className="text-2xl font-bold mb-4">Datasets</h2>

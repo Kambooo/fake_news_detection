@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import API from "../api";
-import { MODELS } from "../test/fixtures";
+import { MODELS, TRUTH_EVAL } from "../test/fixtures";
 import { renderWithProviders } from "../test/render";
 import Models from "./Models";
 
@@ -126,6 +126,31 @@ describe("Models page", () => {
       "96.5% of 170",
       "0.018",
     ]);
+  });
+
+  it("shows the LIAR results against answering FAKE every time", async () => {
+    vi.mocked(API.get).mockResolvedValue({ data: { ...MODELS, truth_eval: TRUTH_EVAL } });
+    renderWithProviders(<Models />);
+    const heading = await screen.findByRole("heading", { name: "Statements rated by fact-checkers" });
+    const section = heading.nextElementSibling;
+
+    expect(section).toHaveTextContent("Answering FAKE every time is right 55.5% of the time");
+    expect(section).toHaveTextContent("the 95% accuracy interval of 1 of 2 models lies above that");
+    expect(section).toHaveTextContent("ROC-AUC interval of 1 of 2 models lies above 0.5");
+    expect(within(section).getByText("Always FAKE")).toBeInTheDocument();
+    expect(within(section).getByText("Chance")).toBeInTheDocument();
+
+    const [, ...rows] = within(section).getAllByRole("row");
+    expect(rows.map((r) => within(r).getAllByRole("cell").map((c) => c.textContent))).toEqual([
+      ["Logistic Regression", "80.0%", "81.0%", "82.0%", "83.0%", "84.0%", "85.0%"],
+      ["Linear SVM (calibrated)", "70.0%", "71.0%", "72.0%", "73.0%", "74.0%", "75.0%"],
+    ]);
+    expect(section).toHaveTextContent("Statements found in the training data were removed (2)");
+  });
+
+  it("explains how to create the LIAR results when they are missing", async () => {
+    renderWithProviders(<Models />);
+    expect(await screen.findByText(/No results on fact-checked statements yet/)).toBeInTheDocument();
   });
 
   it("explains how to create the statistics when they are missing", async () => {

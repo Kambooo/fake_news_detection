@@ -170,6 +170,45 @@ export const SIGNIFICANCE = {
   checks: { metrics_json: { compared: 6, max_abs_difference: 0, mismatches: [] } },
 };
 
+/** Shaped like ml_models/truth_eval.json (LIAR); the two models below. */
+const liarScores = (accuracy, low, high, auc, aucLow) => ({
+  accuracy,
+  roc_auc: auc,
+  intervals: {
+    accuracy: { estimate: accuracy, low, high },
+    roc_auc: { estimate: auc, low: aucLow, high: auc + 0.01 },
+  },
+});
+const byRating = (start) =>
+  Object.fromEntries(
+    ["true", "mostly-true", "half-true", "barely-true", "false", "pants-fire"].map((rating, i) => [
+      rating,
+      { statements: 10, mean_p_fake: start + i * 0.01, share_predicted_fake: 0.5 },
+    ]),
+  );
+export const TRUTH_EVAL = {
+  note: "The served style models on LIAR statements rated by PolitiFact.",
+  dataset: {
+    source: "https://www.cs.ucsb.edu/~william/data/liar_dataset.zip",
+    statements: 60,
+    in_training_data: { same_text: 0, inside_an_article: 2 },
+  },
+  mappings: {
+    five_labels: {
+      FAKE: ["barely-true", "false", "pants-fire"],
+      REAL: ["true", "mostly-true"],
+      left_out: ["half-true"],
+      statements: 50,
+      baseline: { majority_class: "FAKE", majority_accuracy: 0.555 },
+    },
+  },
+  // the order the script wrote them in, not the canonical one
+  models: {
+    svm: { display_name: "Linear SVM (calibrated)", five_labels: liarScores(0.6, 0.57, 0.63, 0.56, 0.54), by_rating: byRating(0.7) },
+    logistic: { display_name: "Logistic Regression", five_labels: liarScores(0.55, 0.53, 0.57, 0.5, 0.49), by_rating: byRating(0.8) },
+  },
+};
+
 export const MODELS = {
   metrics_available: true,
   dataset: {
@@ -180,6 +219,7 @@ export const MODELS = {
   },
   cross_dataset: null,
   significance: SIGNIFICANCE,
+  truth_eval: null,
   models: [
     { key: "logistic", loaded: true, load_error: null, metrics: metrics("Logistic Regression", 0.91) },
     { key: "svm", loaded: true, load_error: null, metrics: metrics("Linear SVM (calibrated)", 0.93) },
