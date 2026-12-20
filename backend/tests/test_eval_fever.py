@@ -229,3 +229,85 @@ def test_thresholds_are_never_tuned_on_test_runs(monkeypatch, tmp_path, args):
     monkeypatch.setattr("sys.argv", ["eval_fever", *args])
     with pytest.raises(SystemExit, match="dev runs only"):
         ef.main()
+
+
+# --- Sentence gate --------------------------------------------------------------------
+
+TOWER = "Eiffel Tower"
+BUILT = "The Eiffel Tower was completed in 1889."
+OPENED = "The tower opened to the public in 1889."
+DISMANTLING = "It was slated for dismantling in 1909."
+WRONG_YEAR = "The Eiffel Tower was completed in 1923."
+SENTENCE_NLI = FakeNli({
+    (f"{TOWER}: {DISMANTLING}", BUILT): (0.05, 0.75, 0.2),  # alone, the later year does not contradict
+    (f"{TOWER}: {OPENED}", WRONG_YEAR): (0.01, 0.02, 0.97),
+})
+GATE_RECORDS = [
+    # a true claim contradicted by a passage only as a whole: the gate removes it
+    {"id": 1, "label": "SUPPORTS", "claim": BUILT,
+     "evidence": [row(f"{OPENED} {DISMANTLING}", 0.8, 0.02, 0.95, TOWER)]},
+    # a false claim contradicted by one of the sentences: kept
+    {"id": 2, "label": "REFUTES", "claim": WRONG_YEAR,
+     "evidence": [row(f"{OPENED} {DISMANTLING}", 0.8, 0.01, 0.98, TOWER)]},
+    # no passage contradicts: nothing is scored
+    {"id": 3, "label": "NOT ENOUGH INFO", "claim": "Paris has 9 bridges.",
+     "evidence": [row("Paris has many bridges over the Seine.", 0.7, 0.3, 0.2, "Paris")]},
+]
+
+
+def test_passages_are_split_into_titled_sentences():
+    assert ef.passage_sentences(TOWER, f"{OPENED} {DISMANTLING}") == [f"{TOWER}: {OPENED}", f"{TOWER}: {DISMANTLING}"]
+
+
+def test_the_sentence_gate_keeps_only_contradictions_a_sentence_carries():
+    nli = FakeNli(SENTENCE_NLI.table)
+    gate_run = {**run(), "records": GATE_RECORDS}
+    result = ef.sentence_gate(gate_run, nli, Thresholds(0.8, 0.9, 0.5))
+    assert result["passages_scored"] == 2 and result["sentence_pairs"] == 4  # only contradicting passages
+    assert [c["id"] for c in result["changes"]] == [1]
+    change = result["changes"][0]
+    assert (change["served"], change["gated"]) == (CONTRADICTED, NOT_ENOUGH_EVIDENCE)
+    assert change["passages"][0]["sentence_contradiction"] == 0.2
+    assert result["served"]["wrong_contradicted"] == 1 and result["gated"]["wrong_contradicted"] == 0
+    assert result["fewer_wrong_contradicted"] == 1
+    assert result["vs_served"]["changed"] == {"better": 0, "worse": 0, "wrong to wrong": 1}
+    assert result["adopted"] is False  # fewer than 5 wrong CONTRADICTED removed
+    assert GATE_RECORDS[0]["evidence"][0]["contradiction"] == 0.95  # the stored run is not changed
+
+
+def test_the_news_review_context_counts_kept_contradictions_by_mark(tmp_path):
+    sheet = tmp_path / "review.csv"
+    sheet.write_text(
+        "review_id;checked;verdict;evidence_title;evidence_text;p_contradicts;mark\n"
+        f"R1;{BUILT};CONTRADICTED;{TOWER};{OPENED} {DISMANTLING};0.95;wrong\n"
+        f"R2;{WRONG_YEAR};CONTRADICTED;{TOWER};{OPENED};0.98;correct\n"
+        f"R3;{BUILT};SUPPORTED;{TOWER};{OPENED};0.01;correct\n",
+        encoding="utf-8")
+    context = ef.review_context(FakeNli(SENTENCE_NLI.table), 0.9, sheet)
+    assert context["by_mark"] == {"correct": {"verdicts": 1, "kept": 1}, "wrong": {"verdicts": 1, "kept": 0}}
+    assert ef.review_context(FakeNli(), 0.9, tmp_path / "missing.csv") is None
+
+
+def test_the_sentence_gate_is_scored_on_test_only_after_dev_adopts_it(monkeypatch, tmp_path):
+    path = tmp_path / "fever.json"
+    ef.save_results({"pipeline": {ef.run_key("test"): run()},
+                     "sentence_gate": {"dev": {"adopted": False}}}, path)
+    monkeypatch.setattr(ef, "RESULTS_PATH", path)
+    monkeypatch.setattr(ef, "load_results", lambda p=path: json.loads(path.read_text(encoding="utf-8")))
+    monkeypatch.setattr("sys.argv", ["eval_fever", "--part", "sentences", "--split", "test"])
+    with pytest.raises(SystemExit, match="only after dev adopts"):
+        ef.main()
+
+
+def test_the_stored_sentence_gate_decision_follows_its_rule():
+    gate = ef.load_results().get("sentence_gate")
+    if gate is None:
+        pytest.skip("the sentence part has not been run")
+    dev = gate["dev"]
+    override = ef.load_results()["override"]["dev"]["summary"]
+    # the served replay is the override's dev replay (config's thresholds)
+    assert (dev["served"]["macro_f1"], dev["served"]["wrong_contradicted"]) == (
+        override["macro_f1"], override["wrong_contradicted"])
+    assert dev["adopted"] == (dev["fewer_wrong_contradicted"] >= ef.SENTENCE_GATE["min_fewer_wrong_contradicted"]
+                              and dev["macro_f1_drop"] <= ef.SENTENCE_GATE["max_macro_f1_drop"])
+    assert dev["adopted"] or "test" not in gate  # test only after dev adopts it

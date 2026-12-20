@@ -72,6 +72,18 @@ differences in accuracy and macro-F1 with paired bootstrap intervals, and how
 many verdicts changed for the better or the worse. --numbers replays both runs
 with the same number check (off, show or decide); else each run's own.
 
+**Sentences.** The wrong CONTRADICTED verdicts on news and on the casual
+probe came from passages of three sentences of which one was about something
+else (the Eiffel Tower's planned dismantling). The sentence gate lets a passage
+contradict a claim only if one of its sentences does too: every stored passage
+whose P(contradiction) reaches T_CONTRADICT has its sentences scored alone, each
+as "<page title>: <sentence>" like the oracle's premises, and its contradiction
+becomes min(passage, best sentence). Offline, on a run's stored passages; the
+rule and the rule for adopting it (SENTENCE_GATE) were written before the first
+result, and test is scored only if dev adopts it. As context, not a choice,
+the dev part also scores the news review's CONTRADICTED verdicts sentence by
+sentence (news_review: which of them the gate would keep, by their mark).
+
 **Tune.** A grid over T_SUPPORT, T_CONTRADICT and T_RELEVANCE on the dev
 records of one pipeline run, with that run's number check; the objective is
 macro-F1 over the three labels, ties broken towards fewer wrong CONTRADICTED
@@ -92,6 +104,7 @@ from pathlib import Path
 import numpy as np
 
 from app.config import BASE_DIR, MODELS_DIR
+from app.services.claims.extract import sentence_tokenizer
 from app.services.claims.retrieve import Evidence
 from app.services.claims.verify import (
     CONTRADICTED,
@@ -132,6 +145,18 @@ NOTE = (
     "FEVER's training claims), so these are best-case figures, not performance on news. The pipeline "
     "reads today's Wikipedia, not FEVER's 2017 dump."
 )
+
+SENTENCE_GATE = {
+    "rule": ("A Wikipedia passage may contradict a claim only if one of its sentences, given as "
+             "'<page title>: <sentence>', also contradicts it with P >= T_CONTRADICT: its "
+             "P(contradiction) becomes min(passage, best sentence). Support, thresholds and the number "
+             "check as served."),
+    "adopt_if": ("Against the served replay of the same dev run (config's thresholds): wrong CONTRADICTED "
+                 "verdicts fall by at least 5 and macro-F1 falls by at most 1 point. Written before the "
+                 "first result; test is scored once, only if dev adopts it."),
+    "min_fewer_wrong_contradicted": 5,
+    "max_macro_f1_drop": 0.01,
+}
 
 _PTB = {"-LRB-": "(", "-RRB-": ")", "-LSB-": "[", "-RSB-": "]", "-LCB-": "{", "-RCB-": "}",
         "-COLON-": ":"}
@@ -339,10 +364,10 @@ def load_results(path=RESULTS_PATH):
 def save_results(updates, path=RESULTS_PATH):
     """Write updates into the results file, re-read now so that another part's
     entries written meanwhile are kept; "oracle", "pipeline", "analysis" and
-    "comparisons" are updated entry by entry."""
+    "comparisons" and "sentence_gate" are updated entry by entry."""
     report = load_results(path)
     for key, value in updates.items():
-        if key in ("oracle", "pipeline", "analysis", "comparisons"):
+        if key in ("oracle", "pipeline", "analysis", "comparisons", "sentence_gate"):
             report.setdefault(key, {}).update(value)
         else:
             report[key] = value
@@ -579,6 +604,122 @@ def rescore(run, model_key, device=None):
     }
 
 
+def passage_sentences(title, text):
+    """The sentences of a passage, each preceded by its page title."""
+    return [f"{title}: {text[s:e]}" for s, e in sentence_tokenizer().span_tokenize(text)]
+
+
+def sentence_scores(records, nli, threshold):
+    """A copy of records in which every evidence row whose P(contradiction)
+    reaches threshold has sentence_contradiction, the highest P(contradiction)
+    of its sentences alone (others: None); and the number of pairs scored."""
+    records = copy.deepcopy(records)
+    pairs, spans = [], []
+    for r in records:
+        for e in r["evidence"]:
+            e["sentence_contradiction"] = None
+            if e["contradiction"] >= threshold:
+                sentences = passage_sentences(e.get("title", ""), e["text"])
+                spans.append((e, len(pairs), len(pairs) + len(sentences)))
+                pairs += [(sentence, r["claim"]) for sentence in sentences]
+    scores = nli.score(pairs) if pairs else []
+    for e, start, end in spans:
+        e["sentence_contradiction"] = round(max((float(scores[k][2]) for k in range(start, end)),
+                                                default=0.0), 4)
+    return records, len(pairs)
+
+
+def gate_contradictions(records):
+    """records with each scored passage's P(contradiction) = min(passage, best sentence)."""
+    gated = copy.deepcopy(records)
+    for r in gated:
+        for e in r["evidence"]:
+            if e.get("sentence_contradiction") is not None:
+                e["contradiction"] = min(e["contradiction"], e["sentence_contradiction"])
+    return gated
+
+
+def verdict_changes(expected, first, second):
+    """Paired differences of second minus first and the verdicts that changed."""
+    changed = Counter()
+    for e, x, y in zip(expected, first, second):
+        if x != y:
+            changed["better" if y == e else "worse" if x == e else "wrong to wrong"] += 1
+    return {
+        "accuracy": paired_bootstrap(expected, first, second, accuracy),
+        "macro_f1": paired_bootstrap(expected, first, second, macro_f1),
+        "changed": {k: changed[k] for k in ("better", "worse", "wrong to wrong")},
+    }
+
+
+def sentence_gate(run, nli, thresholds):
+    """The sentence gate on one stored run, against its replay with thresholds
+    (the run's own number check); records the decision by SENTENCE_GATE."""
+    _, numbers = served_settings(run)
+    started = time.perf_counter()
+    scored, pairs = sentence_scores(run["records"], nli, thresholds.contradict)
+    seconds = time.perf_counter() - started
+    gated = gate_contradictions(scored)
+    expected = [VERDICT_OF[r["label"]] for r in scored]
+    before = [redecide(r, thresholds, numbers) for r in scored]
+    after = [redecide(r, thresholds, numbers) for r in gated]
+    served = summarize_pipeline(scored, thresholds, numbers)
+    result = summarize_pipeline(gated, thresholds, numbers)
+    changes = []
+    for r, x, y in zip(scored, before, after):
+        if x != y:
+            gate = [e for e in r["evidence"] if e["sentence_contradiction"] is not None]
+            changes.append({
+                "id": r["id"], "label": r["label"], "claim": r["claim"], "served": x, "gated": y,
+                "passages": [{"title": e["title"], "similarity": e["similarity"],
+                              "contradiction": e["contradiction"],
+                              "sentence_contradiction": e["sentence_contradiction"]} for e in gate],
+            })
+    fewer_wrong = served["wrong_contradicted"] - result["wrong_contradicted"]
+    drop = served["macro_f1"] - result["macro_f1"]
+    return {
+        "created": now(), "split": run.get("split"), "thresholds": vars(thresholds), "number_check": numbers,
+        "nli_model": nli.name, "passages_scored": sum(
+            e["sentence_contradiction"] is not None for r in scored for e in r["evidence"]),
+        "sentence_pairs": pairs, "nli_seconds": round(seconds, 1),
+        "served": served, "gated": result,
+        "vs_served": verdict_changes(expected, before, after),
+        "fewer_wrong_contradicted": fewer_wrong, "macro_f1_drop": round(drop, 4),
+        "adopted": (fewer_wrong >= SENTENCE_GATE["min_fewer_wrong_contradicted"]
+                    and drop <= SENTENCE_GATE["max_macro_f1_drop"] + 1e-9),
+        "changes": changes,
+    }
+
+
+REVIEW_SHEET = MODELS_DIR / "claim_check_review.csv"
+
+
+def review_context(nli, threshold, path=REVIEW_SHEET):
+    """Context, not a choice: which of the news review's CONTRADICTED verdicts
+    the sentence gate would keep, by their mark (the sheet keeps each deciding
+    passage in full)."""
+    import csv
+
+    if not Path(path).exists():
+        return None
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = [r for r in csv.DictReader(f, delimiter=";") if r["verdict"] == CONTRADICTED]
+    out = []
+    for r in rows:
+        sentences = passage_sentences(r["evidence_title"], r["evidence_text"])
+        scores = nli.score([(sentence, r["checked"]) for sentence in sentences]) if sentences else []
+        best = round(max((float(x[2]) for x in scores), default=0.0), 4)
+        out.append({"review_id": r["review_id"], "mark": r["mark"], "evidence_title": r["evidence_title"],
+                    "contradiction": float(r["p_contradicts"]), "sentence_contradiction": best,
+                    "kept": best >= threshold})
+    marks = sorted({r["mark"] for r in out})
+    return {
+        "by_mark": {m: {"verdicts": sum(r["mark"] == m for r in out),
+                        "kept": sum(r["mark"] == m and r["kept"] for r in out)} for m in marks},
+        "verdicts": out,
+    }
+
+
 def compare(base, run, numbers=None):
     """run minus base on the claims both scored: accuracy and macro-F1 with
     paired bootstrap intervals, and how many verdicts changed for the better or
@@ -668,7 +809,7 @@ def run_key(split, version=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--part", choices=("oracle", "pipeline", "analyze", "rescore", "compare", "tune",
-                                           "override"),
+                                           "override", "sentences"),
                         required=True)
     parser.add_argument("--split", choices=("dev", "test"), default="dev")
     parser.add_argument("--limit", type=int, help="first N sampled claims only (trial; saves nothing)")
@@ -704,6 +845,30 @@ def main():
                              **override(runs[run_key(split)], runs[f"{split}:1.0"], thresholds)}
             print(split, json.dumps({k: v for k, v in result[split].items() if k != "summary"}))
         save_results({"override": result})
+    elif args.part == "sentences":
+        report, key = load_results(), run_key(args.split)
+        run = report.get("pipeline", {}).get(key)
+        if run is None:
+            raise SystemExit(f"No pipeline run {key!r} in {RESULTS_PATH}.")
+        done = report.get("sentence_gate", {})
+        if args.split == "test" and not done.get("dev", {}).get("adopted"):
+            raise SystemExit("Test is scored only after dev adopts the sentence gate.")
+        if args.split == "test" and "test" in done:
+            raise SystemExit("The sentence gate was already scored on test; it is scored once.")
+        import torch
+
+        from app.services.claims.nli import NliModel
+
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        nli = NliModel.load(MODELS_DIR / NLI_MODELS["served"], device=device)
+        result = {"run_key": key, **sentence_gate(run, nli, Thresholds())}
+        if args.split == "dev":
+            result["news_review"] = review_context(nli, Thresholds().contradict)
+            if result["news_review"]:
+                print("news review, CONTRADICTED kept by mark:", json.dumps(result["news_review"]["by_mark"]))
+        print(json.dumps({k: v for k, v in result.items()
+                          if k not in ("served", "gated", "changes", "news_review")}, indent=2))
+        save_results({"sentence_gate": {**SENTENCE_GATE, args.split: result}})
     else:
         key = args.run or run_key(args.split)
         run = load_results().get("pipeline", {}).get(key)

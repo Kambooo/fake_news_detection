@@ -181764,5 +181764,438 @@
         }
       }
     }
+  },
+  "sentence_gate": {
+    "rule": "A Wikipedia passage may contradict a claim only if one of its sentences, given as '<page title>: <sentence>', also contradicts it with P >= T_CONTRADICT: its P(contradiction) becomes min(passage, best sentence). Support, thresholds and the number check as served.",
+    "adopt_if": "Against the served replay of the same dev run (config's thresholds): wrong CONTRADICTED verdicts fall by at least 5 and macro-F1 falls by at most 1 point. Written before the first result; test is scored once, only if dev adopts it.",
+    "min_fewer_wrong_contradicted": 5,
+    "max_macro_f1_drop": 0.01,
+    "dev": {
+      "run_key": "dev:1.1+search=terms,number_check=show",
+      "created": "2026-12-20T02:36:16+00:00",
+      "split": "dev",
+      "thresholds": {
+        "support": 0.8,
+        "contradict": 0.9,
+        "relevance": 0.5
+      },
+      "number_check": "show",
+      "nli_model": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli@6f5cf0a",
+      "passages_scored": 285,
+      "sentence_pairs": 651,
+      "nli_seconds": 6.1,
+      "served": {
+        "n": 300,
+        "accuracy": 0.63,
+        "macro_f1": 0.638,
+        "per_class": {
+          "SUPPORTED": {
+            "precision": 0.8101,
+            "recall": 0.64,
+            "f1": 0.7151,
+            "n": 100
+          },
+          "CONTRADICTED": {
+            "precision": 0.7215,
+            "recall": 0.57,
+            "f1": 0.6369,
+            "n": 100
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "precision": 0.4789,
+            "recall": 0.68,
+            "f1": 0.562,
+            "n": 100
+          }
+        },
+        "confusion": {
+          "SUPPORTED": {
+            "SUPPORTED": 64,
+            "CONTRADICTED": 3,
+            "NOT_ENOUGH_EVIDENCE": 33
+          },
+          "CONTRADICTED": {
+            "SUPPORTED": 2,
+            "CONTRADICTED": 57,
+            "NOT_ENOUGH_EVIDENCE": 41
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "SUPPORTED": 13,
+            "CONTRADICTED": 19,
+            "NOT_ENOUGH_EVIDENCE": 68
+          }
+        },
+        "accuracy_ci": [
+          0.5767,
+          0.6867
+        ],
+        "macro_f1_ci": [
+          0.5875,
+          0.6933
+        ],
+        "retrieval": {
+          "claims_with_gold_pages": 200,
+          "gold_page_found": 0.7,
+          "gold_page_in_evidence": 0.685
+        },
+        "wrong_contradicted": 22,
+        "searches_per_claim": 1.007
+      },
+      "gated": {
+        "n": 300,
+        "accuracy": 0.6333,
+        "macro_f1": 0.6402,
+        "per_class": {
+          "SUPPORTED": {
+            "precision": 0.7952,
+            "recall": 0.66,
+            "f1": 0.7213,
+            "n": 100
+          },
+          "CONTRADICTED": {
+            "precision": 0.7273,
+            "recall": 0.56,
+            "f1": 0.6328,
+            "n": 100
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "precision": 0.4857,
+            "recall": 0.68,
+            "f1": 0.5667,
+            "n": 100
+          }
+        },
+        "confusion": {
+          "SUPPORTED": {
+            "SUPPORTED": 66,
+            "CONTRADICTED": 3,
+            "NOT_ENOUGH_EVIDENCE": 31
+          },
+          "CONTRADICTED": {
+            "SUPPORTED": 3,
+            "CONTRADICTED": 56,
+            "NOT_ENOUGH_EVIDENCE": 41
+          },
+          "NOT_ENOUGH_EVIDENCE": {
+            "SUPPORTED": 14,
+            "CONTRADICTED": 18,
+            "NOT_ENOUGH_EVIDENCE": 68
+          }
+        },
+        "accuracy_ci": [
+          0.58,
+          0.69
+        ],
+        "macro_f1_ci": [
+          0.5896,
+          0.6944
+        ],
+        "retrieval": {
+          "claims_with_gold_pages": 200,
+          "gold_page_found": 0.7,
+          "gold_page_in_evidence": 0.685
+        },
+        "wrong_contradicted": 21,
+        "searches_per_claim": 1.007
+      },
+      "vs_served": {
+        "accuracy": {
+          "difference": 0.0033,
+          "ci": [
+            -0.01,
+            0.0167
+          ]
+        },
+        "macro_f1": {
+          "difference": 0.0022,
+          "ci": [
+            -0.0111,
+            0.0161
+          ]
+        },
+        "changed": {
+          "better": 3,
+          "worse": 2,
+          "wrong to wrong": 1
+        }
+      },
+      "fewer_wrong_contradicted": 1,
+      "macro_f1_drop": -0.0022,
+      "adopted": false,
+      "changes": [
+        {
+          "id": 36424,
+          "label": "SUPPORTS",
+          "claim": "Noah Cyrus is a younger sister of Miley Cyrus.",
+          "served": "NOT_ENOUGH_EVIDENCE",
+          "gated": "SUPPORTED",
+          "passages": [
+            {
+              "title": "Noah Cyrus",
+              "similarity": 0.6331,
+              "contradiction": 0.953,
+              "sentence_contradiction": 0.0005
+            }
+          ]
+        },
+        {
+          "id": 108546,
+          "label": "NOT ENOUGH INFO",
+          "claim": "Nestor Carbonell played Richard Alpert in Lost during his presidency.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Richard Alpert (Lost)",
+              "similarity": 0.6588,
+              "contradiction": 0.9948,
+              "sentence_contradiction": 0.0642
+            }
+          ]
+        },
+        {
+          "id": 138170,
+          "label": "NOT ENOUGH INFO",
+          "claim": "Vin Diesel runs Riddick.",
+          "served": "NOT_ENOUGH_EVIDENCE",
+          "gated": "SUPPORTED",
+          "passages": [
+            {
+              "title": "The Chronicles of Riddick (franchise)",
+              "similarity": 0.6335,
+              "contradiction": 0.9784,
+              "sentence_contradiction": 0.0491
+            }
+          ]
+        },
+        {
+          "id": 185220,
+          "label": "REFUTES",
+          "claim": "Home for the Holidays stars the grandchild of Charlie Chaplin",
+          "served": "NOT_ENOUGH_EVIDENCE",
+          "gated": "SUPPORTED",
+          "passages": [
+            {
+              "title": "Geraldine Chaplin",
+              "similarity": 0.5088,
+              "contradiction": 0.9299,
+              "sentence_contradiction": 0.0159
+            }
+          ]
+        },
+        {
+          "id": 192966,
+          "label": "REFUTES",
+          "claim": "Roland Emmerich is an inactive campaigner.",
+          "served": "CONTRADICTED",
+          "gated": "NOT_ENOUGH_EVIDENCE",
+          "passages": [
+            {
+              "title": "Roland Emmerich's unrealized projects",
+              "similarity": 0.6384,
+              "contradiction": 0.9049,
+              "sentence_contradiction": 0.8053
+            },
+            {
+              "title": "Roland Emmerich",
+              "similarity": 0.492,
+              "contradiction": 0.9541,
+              "sentence_contradiction": 0.9978
+            },
+            {
+              "title": "Roland Emmerich",
+              "similarity": 0.478,
+              "contradiction": 0.9827,
+              "sentence_contradiction": 0.998
+            }
+          ]
+        },
+        {
+          "id": 226858,
+          "label": "SUPPORTS",
+          "claim": "Jenna Jameson worked as a stripper.",
+          "served": "NOT_ENOUGH_EVIDENCE",
+          "gated": "SUPPORTED",
+          "passages": [
+            {
+              "title": "Jenna Jameson filmography",
+              "similarity": 0.6685,
+              "contradiction": 0.9411,
+              "sentence_contradiction": 0.7446
+            }
+          ]
+        }
+      ],
+      "news_review": {
+        "by_mark": {
+          "correct": {
+            "verdicts": 1,
+            "kept": 1
+          },
+          "irrelevant": {
+            "verdicts": 14,
+            "kept": 12
+          },
+          "wrong": {
+            "verdicts": 4,
+            "kept": 4
+          }
+        },
+        "verdicts": [
+          {
+            "review_id": "R01",
+            "mark": "irrelevant",
+            "evidence_title": "Timeline of the 2002 Atlantic hurricane season",
+            "contradiction": 0.994,
+            "sentence_contradiction": 0.9921,
+            "kept": true
+          },
+          {
+            "review_id": "R02",
+            "mark": "irrelevant",
+            "evidence_title": "Prosecution of James Comey",
+            "contradiction": 0.949,
+            "sentence_contradiction": 0.9982,
+            "kept": true
+          },
+          {
+            "review_id": "R03",
+            "mark": "irrelevant",
+            "evidence_title": "Foreign policy of the Obama administration",
+            "contradiction": 0.913,
+            "sentence_contradiction": 0.9561,
+            "kept": true
+          },
+          {
+            "review_id": "R04",
+            "mark": "irrelevant",
+            "evidence_title": "Ben Carson",
+            "contradiction": 0.921,
+            "sentence_contradiction": 0.9919,
+            "kept": true
+          },
+          {
+            "review_id": "R07",
+            "mark": "wrong",
+            "evidence_title": "Benjamin Netanyahu",
+            "contradiction": 1.0,
+            "sentence_contradiction": 0.9995,
+            "kept": true
+          },
+          {
+            "review_id": "R08",
+            "mark": "irrelevant",
+            "evidence_title": "Bill Clinton",
+            "contradiction": 0.983,
+            "sentence_contradiction": 0.9989,
+            "kept": true
+          },
+          {
+            "review_id": "R10",
+            "mark": "irrelevant",
+            "evidence_title": "2008 Bucharest NATO summit",
+            "contradiction": 0.959,
+            "sentence_contradiction": 0.995,
+            "kept": true
+          },
+          {
+            "review_id": "R12",
+            "mark": "wrong",
+            "evidence_title": "Geert Wilders",
+            "contradiction": 0.999,
+            "sentence_contradiction": 0.9983,
+            "kept": true
+          },
+          {
+            "review_id": "R14",
+            "mark": "irrelevant",
+            "evidence_title": "Carson Kelly",
+            "contradiction": 0.999,
+            "sentence_contradiction": 0.9994,
+            "kept": true
+          },
+          {
+            "review_id": "R16",
+            "mark": "irrelevant",
+            "evidence_title": "Gaza Strip famine",
+            "contradiction": 0.993,
+            "sentence_contradiction": 0.9935,
+            "kept": true
+          },
+          {
+            "review_id": "R17",
+            "mark": "irrelevant",
+            "evidence_title": "Donald Trump",
+            "contradiction": 0.905,
+            "sentence_contradiction": 0.388,
+            "kept": false
+          },
+          {
+            "review_id": "R18",
+            "mark": "irrelevant",
+            "evidence_title": "Steele dossier",
+            "contradiction": 0.997,
+            "sentence_contradiction": 0.9976,
+            "kept": true
+          },
+          {
+            "review_id": "R20",
+            "mark": "irrelevant",
+            "evidence_title": "Hillary Clinton as Secretary of State",
+            "contradiction": 0.975,
+            "sentence_contradiction": 0.3116,
+            "kept": false
+          },
+          {
+            "review_id": "R21",
+            "mark": "irrelevant",
+            "evidence_title": "2018 United States Senate elections",
+            "contradiction": 0.987,
+            "sentence_contradiction": 0.9808,
+            "kept": true
+          },
+          {
+            "review_id": "R22",
+            "mark": "irrelevant",
+            "evidence_title": "Chuck Schumer",
+            "contradiction": 0.927,
+            "sentence_contradiction": 0.9679,
+            "kept": true
+          },
+          {
+            "review_id": "R26",
+            "mark": "irrelevant",
+            "evidence_title": "Mark Rutte",
+            "contradiction": 0.996,
+            "sentence_contradiction": 0.9802,
+            "kept": true
+          },
+          {
+            "review_id": "R27",
+            "mark": "wrong",
+            "evidence_title": "Ryan Zinke",
+            "contradiction": 0.996,
+            "sentence_contradiction": 0.9981,
+            "kept": true
+          },
+          {
+            "review_id": "R28",
+            "mark": "wrong",
+            "evidence_title": "Anthony Weiner sexting scandals",
+            "contradiction": 0.983,
+            "sentence_contradiction": 0.9971,
+            "kept": true
+          },
+          {
+            "review_id": "R34",
+            "mark": "correct",
+            "evidence_title": "2015 Curtis Culwell Center attack",
+            "contradiction": 0.999,
+            "sentence_contradiction": 0.9985,
+            "kept": true
+          }
+        ]
+      }
+    }
   }
 }
