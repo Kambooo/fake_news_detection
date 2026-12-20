@@ -23,7 +23,7 @@ An optional **claim check** is a second, separate signal: it picks the factual c
 | Dashboard | Totals, models available, FAKE/REAL share, model usage, model F1 and the latest predictions, filterable by date range and model, with a refresh button |
 | Analytics | Daily FAKE/REAL counts, per-model breakdown and confidence bands, filterable by date range, model and source |
 | History | Search, verdict/model/source filters, date sort and pagination; full-article view and single or full deletion with confirmation |
-| Model performance | Test-set metrics (accuracy, precision, recall, F1, ROC-AUC, Brier score, confusion matrix, timing), comparison charts and the cross-dataset experiment |
+| Model performance | Test-set metrics (accuracy, precision, recall, F1, ROC-AUC, Brier score, confusion matrix, timing), comparison charts, the cross-dataset experiment and the scores on statements rated by PolitiFact (LIAR) |
 | About | Datasets, preprocessing, evaluation method, the claim check and limitations |
 
 Light and dark themes are available; chart colours are colour-blind safe.
@@ -158,7 +158,7 @@ The database tables are created and updated by Alembic migrations, which the API
 
 ### Checking the installation
 
-- http://127.0.0.1:8000/health lists the loaded models; the four TF-IDF models should be there. `model_errors` lists `bilstm` and `distilbert` unless they are installed (see below). `claim_check` says whether the optional claim check is available and, if not, why.
+- http://127.0.0.1:8000/health lists the loaded models; the four TF-IDF models should be there. `model_errors` lists `bilstm` and `distilbert` unless they are installed (see below). `claim_check` says whether the optional claim check is available and, if not, why, and `database` is `ok` when PostgreSQL answers.
 - Open http://localhost:5173, paste an article on the Analyze page and click **Analyze article**. The result should appear and the History page should list it.
 
 ## Development
@@ -278,17 +278,17 @@ A pipeline run is stored as `<split>:<version>`: `1.0` with `CLAIM_SEARCH=terms 
 ## Tests
 
 ```bash
-cd backend && python -m pytest                       # 399 tests; temporary SQLite DB, no PostgreSQL needed
+cd backend && python -m pytest                       # 401 tests; temporary SQLite DB, no PostgreSQL needed
 cd backend && python -m pytest tests/test_ml.py      # one file
 cd backend && python -m pytest -k history            # tests whose name contains "history"
-cd frontend && npm test                              # 109 tests, Vitest + Testing Library (jsdom)
+cd frontend && npm test                              # 111 tests, Vitest + Testing Library (jsdom)
 cd frontend && npx vitest run src/pages/History.test.jsx
 cd frontend && npm run lint
 ```
 
 | Suite | File | What it checks |
 |---|---|---|
-| Backend | `tests/test_api.py` | Every endpoint: predictions for each model, validation errors, comparisons saved per model, history search/filters/sort/pagination/detail/delete, statistics and analytics against hand-computed numbers, CORS |
+| Backend | `tests/test_api.py` | Every endpoint: predictions for each model, validation errors, comparisons saved per model, history search/filters/sort/pagination/detail/delete, statistics and analytics against hand-computed numbers, `/models` with the LIAR results (no statement texts, scored with the served models), `/health` with and without a database, CORS |
 | Backend | `tests/test_ml.py` | Saved models are fitted TF-IDF pipelines; probabilities are valid; explanation weights reproduce each model's own score; evaluation metrics against a hand-computed example; deduplication and stratified split |
 | Backend | `tests/test_preprocessing.py`, `test_explainer.py` | Dateline and boilerplate removal (markers go, surrounding sentences stay), negation handling, explanation directions, `/explain` and `/models/{model}/features` |
 | Backend | `tests/test_transformer.py` | DistilBERT probabilities, explanation terms and signs, `/predict` and `/explain` with it (skipped unless DistilBERT is installed) |
@@ -309,7 +309,7 @@ cd frontend && npm run lint
 | Backend | `tests/test_truth_eval.py` | LIAR on small hand-made files: quotes kept, unknown ratings rejected, both label mappings, empty, conflicting, repeated and training-data statements dropped (also word for word inside an article), the "Says" prefix; the evaluation's metrics against scikit-learn, the baseline, per-rating scores, and the neural models given the lightly cleaned text |
 | Backend | `tests/test_claims_models.py` | The downloaded models: label order read from the config, "safe" / "not safe" against one passage give opposite stances, the embedder ranks the relevant passage first (skipped unless the models are installed) |
 | Frontend | `src/App.test.jsx` | Sidebar navigation to every page |
-| Frontend | `src/pages/*.test.jsx` | Predict workflow and error messages, Compare, History (filters, search, paging, detail dialog, confirmed delete), Dashboard, Analytics filters, Explainability, Model performance (confidence intervals, McNemar table, calibration), P(unreliable-source style) on every page that shows it, the claim check under a prediction and on its page (runs only when asked, progress, unavailable state, errors, saved checks opened and deleted) |
+| Frontend | `src/pages/*.test.jsx` | Predict workflow and error messages, Compare, History (filters, search, paging, detail dialog, confirmed delete), Dashboard, Analytics filters, Explainability, Model performance (confidence intervals, McNemar table, calibration, LIAR results against the always-FAKE baseline), P(unreliable-source style) on every page that shows it, the claim check under a prediction and on its page (runs only when asked, progress, unavailable state, errors, saved checks opened and deleted) |
 | Frontend | `src/components/*.test.jsx`, `src/toast/*.test.jsx` | Confirmation dialog (focus, Escape, focus trap), notifications, dot plot, highlighting, explanation, chart table view, theme, claim-check result (verdict counts, evidence, unsafe links not rendered, conflicts, warnings, the number check) |
 | Frontend | `src/format.test.js`, `src/claims.test.js` | Formatters (probabilities never shown as 0% or 100%, P(unreliable-source style) of a saved prediction, API error messages), claim marks by character offset (also after emoji), skipped-sentence reasons, safe links, durations, number checks in words |
 
@@ -321,7 +321,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and 
 |---|---|---|
 | POST | `/predict` | `{text, model}` → prediction, probability, explanation; saved to history |
 | POST | `/compare` | `{text}` → every model's result, processing time and agreement; saved with `source=compare` |
-| GET | `/models` | Metrics, dataset statistics, cross-dataset results, confidence intervals and significance tests, load status |
+| GET | `/models` | Metrics, dataset statistics, cross-dataset results, confidence intervals and significance tests, results on LIAR's fact-checked statements, load status |
 | GET | `/models/{model}/features?top_n=` | The terms a TF-IDF model weights most overall (404 for `bilstm` and `distilbert`) |
 | POST | `/explain` | `{text, model, top_n}` → prediction with explanation; not saved |
 | GET | `/history?page=&page_size=&q=&prediction=&model=&source=&start=&end=&sort=` | Saved predictions: search, filters, date range, date sort, pagination |
@@ -333,7 +333,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs both test suites, the lint and 
 | POST | `/verify-claims` | `{text}` → a verdict per claim with its evidence (optional claim check; asks Wikipedia); saved to `claim_checks` |
 | GET | `/claim-checks?page=&page_size=` | Saved claim checks |
 | GET, DELETE | `/claim-checks/{id}` | One saved claim check; delete it |
-| GET | `/health` | Loaded models, load errors and the claim check's status |
+| GET | `/health` | Loaded models, load errors, the claim check's status and whether the database answers |
 
 Request and response examples: [docs/API.md](docs/API.md). `model` is one of `logistic`, `svm`, `random_forest`, `naive_bayes`, `bilstm`, `distilbert` (503 if it is not installed). Article text must be 20–50,000 characters.
 
