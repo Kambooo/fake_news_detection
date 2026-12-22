@@ -1,0 +1,1383 @@
+{
+  "created_at": "2026-12-20T02:27:23+00:00",
+  "note": "SYNTHETIC texts written for this project about well-known facts, each fact as a wire report and as a casual message, in a true and a false version. p_fake = P(unreliable-source style) per style model; claim_check = the key claim's verdict as served; claim_check_without_informal = with CLAIM_INFORMAL=0. outcome: right (SUPPORTED a true or CONTRADICTED a false claim), wrong, undecided (NOT_ENOUGH_EVIDENCE) or not_extracted (the key claim was not checked).",
+  "models": [
+    "logistic",
+    "svm",
+    "random_forest",
+    "naive_bayes",
+    "bilstm",
+    "distilbert"
+  ],
+  "settings": {
+    "device": "NVIDIA GeForce GTX 1660",
+    "wikipedia_interval_s": 6.5,
+    "user_agent_has_contact": false,
+    "factcheck": false,
+    "budget_s": 3600,
+    "cache": "data/cache",
+    "cache_max_age_days": 3650
+  },
+  "summary": {
+    "wire_true": {
+      "articles": 8,
+      "style_fake_verdicts": {
+        "logistic": 1,
+        "svm": 1,
+        "random_forest": 3,
+        "naive_bayes": 1,
+        "bilstm": 0,
+        "distilbert": 0
+      },
+      "style_mean_p_fake": {
+        "logistic": 0.133,
+        "svm": 0.114,
+        "random_forest": 0.339,
+        "naive_bayes": 0.333,
+        "bilstm": 0.018,
+        "distilbert": 0.011
+      },
+      "claim_check": {
+        "right": 5,
+        "wrong": 2,
+        "undecided": 1,
+        "not_extracted": 0
+      }
+    },
+    "wire_false": {
+      "articles": 8,
+      "style_fake_verdicts": {
+        "logistic": 1,
+        "svm": 1,
+        "random_forest": 3,
+        "naive_bayes": 1,
+        "bilstm": 0,
+        "distilbert": 0
+      },
+      "style_mean_p_fake": {
+        "logistic": 0.121,
+        "svm": 0.102,
+        "random_forest": 0.334,
+        "naive_bayes": 0.323,
+        "bilstm": 0.032,
+        "distilbert": 0.012
+      },
+      "claim_check": {
+        "right": 6,
+        "wrong": 0,
+        "undecided": 2,
+        "not_extracted": 0
+      }
+    },
+    "casual_true": {
+      "articles": 8,
+      "style_fake_verdicts": {
+        "logistic": 8,
+        "svm": 8,
+        "random_forest": 8,
+        "naive_bayes": 7,
+        "bilstm": 5,
+        "distilbert": 8
+      },
+      "style_mean_p_fake": {
+        "logistic": 0.951,
+        "svm": 0.94,
+        "random_forest": 0.824,
+        "naive_bayes": 0.733,
+        "bilstm": 0.648,
+        "distilbert": 0.993
+      },
+      "claim_check": {
+        "right": 6,
+        "wrong": 0,
+        "undecided": 2,
+        "not_extracted": 0
+      },
+      "claim_check_without_informal": {
+        "right": 0,
+        "wrong": 0,
+        "undecided": 4,
+        "not_extracted": 4
+      }
+    },
+    "casual_false": {
+      "articles": 8,
+      "style_fake_verdicts": {
+        "logistic": 8,
+        "svm": 8,
+        "random_forest": 8,
+        "naive_bayes": 8,
+        "bilstm": 6,
+        "distilbert": 8
+      },
+      "style_mean_p_fake": {
+        "logistic": 0.921,
+        "svm": 0.915,
+        "random_forest": 0.836,
+        "naive_bayes": 0.788,
+        "bilstm": 0.663,
+        "distilbert": 0.993
+      },
+      "claim_check": {
+        "right": 6,
+        "wrong": 0,
+        "undecided": 2,
+        "not_extracted": 0
+      },
+      "claim_check_without_informal": {
+        "right": 0,
+        "wrong": 0,
+        "undecided": 4,
+        "not_extracted": 4
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "eiffel/wire/true",
+      "fact": "eiffel",
+      "style": "wire",
+      "true": true,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.035,
+        "svm": 0.011,
+        "random_forest": 0.18,
+        "naive_bayes": 0.2027,
+        "bilstm": 0.0015,
+        "distilbert": 0.0067
+      },
+      "claim_check": {
+        "checked": "The Eiffel Tower was completed in 1889 for the World's Fair.",
+        "verdict": "CONTRADICTED",
+        "conflict": false,
+        "outcome": "wrong",
+        "evidence_title": "Eiffel Tower",
+        "similarity": 0.695,
+        "entailment": 0.0111,
+        "contradiction": 0.983,
+        "claims": 3,
+        "informal": false
+      },
+      "seconds": 1.0
+    },
+    {
+      "id": "eiffel/wire/false",
+      "fact": "eiffel",
+      "style": "wire",
+      "true": false,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.0167,
+        "svm": 0.0048,
+        "random_forest": 0.1733,
+        "naive_bayes": 0.1257,
+        "bilstm": 0.0013,
+        "distilbert": 0.0065
+      },
+      "claim_check": {
+        "checked": "The Eiffel Tower was completed in 1923 for the Olympic Games.",
+        "verdict": "NOT_ENOUGH_EVIDENCE",
+        "conflict": false,
+        "outcome": "undecided",
+        "evidence_title": "Tokyo Tower",
+        "similarity": 0.5366,
+        "entailment": 0.0009,
+        "contradiction": 0.0065,
+        "claims": 3,
+        "informal": false
+      },
+      "seconds": 0.5
+    },
+    {
+      "id": "eiffel/casual/true",
+      "fact": "eiffel",
+      "style": "casual",
+      "true": true,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "first_person",
+          "personal_relations",
+          "chat_words",
+          "lowercase_starts"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.9911,
+        "svm": 0.983,
+        "random_forest": 0.6933,
+        "naive_bayes": 0.8179,
+        "bilstm": 0.9766,
+        "distilbert": 0.9956
+      },
+      "claim_check": {
+        "checked": "The eiffel tower was completed in 1889 for the world's fair",
+        "verdict": "NOT_ENOUGH_EVIDENCE",
+        "conflict": false,
+        "outcome": "undecided",
+        "evidence_title": "Eiffel Tower",
+        "similarity": 0.7068,
+        "entailment": 0.018,
+        "contradiction": 0.0059,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": "apparently the eiffel tower was completed in 1889 for the world's fair, i had no idea it was that old!!",
+        "verdict": "NOT_ENOUGH_EVIDENCE",
+        "conflict": false,
+        "outcome": "undecided",
+        "evidence_title": "1889",
+        "similarity": 0.6818,
+        "entailment": 0.0061,
+        "contradiction": 0.0384,
+        "claims": 1,
+        "informal": false
+      },
+      "seconds": 0.4
+    },
+    {
+      "id": "eiffel/casual/false",
+      "fact": "eiffel",
+      "style": "casual",
+      "true": false,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "first_person",
+          "personal_relations",
+          "chat_words",
+          "lowercase_starts"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.9408,
+        "svm": 0.9212,
+        "random_forest": 0.67,
+        "naive_bayes": 0.7589,
+        "bilstm": 0.9415,
+        "distilbert": 0.9957
+      },
+      "claim_check": {
+        "checked": "The eiffel tower was completed in 1923 for the olympic games",
+        "verdict": "NOT_ENOUGH_EVIDENCE",
+        "conflict": false,
+        "outcome": "undecided",
+        "evidence_title": "Tokyo Tower",
+        "similarity": 0.5321,
+        "entailment": 0.001,
+        "contradiction": 0.0046,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": "apparently the eiffel tower was completed in 1923 for the olympic games, i had no idea!!",
+        "verdict": "NOT_ENOUGH_EVIDENCE",
+        "conflict": false,
+        "outcome": "undecided",
+        "evidence_title": "1923",
+        "similarity": 0.5959,
+        "entailment": 0.01,
+        "contradiction": 0.1417,
+        "claims": 1,
+        "informal": false
+      },
+      "seconds": 0.4
+    },
+    {
+      "id": "everest/wire/true",
+      "fact": "everest",
+      "style": "wire",
+      "true": true,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.0793,
+        "svm": 0.0955,
+        "random_forest": 0.1467,
+        "naive_bayes": 0.1815,
+        "bilstm": 0.0463,
+        "distilbert": 0.0045
+      },
+      "claim_check": {
+        "checked": "Mount Everest is the highest mountain on Earth.",
+        "verdict": "SUPPORTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "List of people who died climbing Mount Everest",
+        "similarity": 0.6886,
+        "entailment": 0.9951,
+        "contradiction": 0.0009,
+        "claims": 1,
+        "informal": false
+      },
+      "seconds": 0.2
+    },
+    {
+      "id": "everest/wire/false",
+      "fact": "everest",
+      "style": "wire",
+      "true": false,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.0597,
+        "svm": 0.069,
+        "random_forest": 0.15,
+        "naive_bayes": 0.1768,
+        "bilstm": 0.1659,
+        "distilbert": 0.0046
+      },
+      "claim_check": {
+        "checked": "K2 is the highest mountain on Earth.",
+        "verdict": "CONTRADICTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "K2-18b",
+        "similarity": 0.5178,
+        "entailment": 0.0001,
+        "contradiction": 0.9988,
+        "claims": 1,
+        "informal": false
+      },
+      "seconds": 0.2
+    },
+    {
+      "id": "everest/casual/true",
+      "fact": "everest",
+      "style": "casual",
+      "true": true,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "first_person",
+          "personal_relations",
+          "chat_words"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.9789,
+        "svm": 0.9697,
+        "random_forest": 0.9633,
+        "naive_bayes": 0.8379,
+        "bilstm": 0.9343,
+        "distilbert": 0.9945
+      },
+      "claim_check": {
+        "checked": "Mount Everest is the highest mountain on Earth.",
+        "verdict": "SUPPORTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "List of people who died climbing Mount Everest",
+        "similarity": 0.6886,
+        "entailment": 0.9951,
+        "contradiction": 0.0009,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": null,
+        "verdict": null,
+        "conflict": false,
+        "outcome": "not_extracted",
+        "evidence_title": null,
+        "similarity": null,
+        "entailment": null,
+        "contradiction": null,
+        "claims": 0,
+        "informal": false
+      },
+      "seconds": 0.2
+    },
+    {
+      "id": "everest/casual/false",
+      "fact": "everest",
+      "style": "casual",
+      "true": false,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "first_person",
+          "personal_relations",
+          "chat_words"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.975,
+        "svm": 0.9669,
+        "random_forest": 0.9633,
+        "naive_bayes": 0.8436,
+        "bilstm": 0.9381,
+        "distilbert": 0.9947
+      },
+      "claim_check": {
+        "checked": "K2 is the highest mountain on Earth.",
+        "verdict": "CONTRADICTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "K2-18b",
+        "similarity": 0.5178,
+        "entailment": 0.0001,
+        "contradiction": 0.9988,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": null,
+        "verdict": null,
+        "conflict": false,
+        "outcome": "not_extracted",
+        "evidence_title": null,
+        "similarity": null,
+        "entailment": null,
+        "contradiction": null,
+        "claims": 0,
+        "informal": false
+      },
+      "seconds": 0.2
+    },
+    {
+      "id": "moon/wire/true",
+      "fact": "moon",
+      "style": "wire",
+      "true": true,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.0729,
+        "svm": 0.0337,
+        "random_forest": 0.5533,
+        "naive_bayes": 0.4312,
+        "bilstm": 0.0011,
+        "distilbert": 0.0168
+      },
+      "claim_check": {
+        "checked": "Neil Armstrong became the first person to walk on the Moon in 1969.",
+        "verdict": "SUPPORTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "Neil Armstrong",
+        "similarity": 0.8679,
+        "entailment": 0.991,
+        "contradiction": 0.0009,
+        "claims": 2,
+        "informal": false
+      },
+      "seconds": 0.4
+    },
+    {
+      "id": "moon/wire/false",
+      "fact": "moon",
+      "style": "wire",
+      "true": false,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.0634,
+        "svm": 0.0277,
+        "random_forest": 0.55,
+        "naive_bayes": 0.4213,
+        "bilstm": 0.0007,
+        "distilbert": 0.0192
+      },
+      "claim_check": {
+        "checked": "Buzz Aldrin became the first person to walk on the Moon in 1975.",
+        "verdict": "CONTRADICTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "Buzz Aldrin",
+        "similarity": 0.6975,
+        "entailment": 0.0002,
+        "contradiction": 0.9994,
+        "claims": 2,
+        "informal": false
+      },
+      "seconds": 0.4
+    },
+    {
+      "id": "moon/casual/true",
+      "fact": "moon",
+      "style": "casual",
+      "true": true,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "first_person",
+          "personal_relations"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.9946,
+        "svm": 0.9908,
+        "random_forest": 0.9533,
+        "naive_bayes": 0.7525,
+        "bilstm": 0.2473,
+        "distilbert": 0.9888
+      },
+      "claim_check": {
+        "checked": "Neil Armstrong became the first person to walk on the Moon in 1969",
+        "verdict": "SUPPORTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "Neil Armstrong",
+        "similarity": 0.713,
+        "entailment": 0.9921,
+        "contradiction": 0.0013,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": null,
+        "verdict": null,
+        "conflict": false,
+        "outcome": "not_extracted",
+        "evidence_title": null,
+        "similarity": null,
+        "entailment": null,
+        "contradiction": null,
+        "claims": 0,
+        "informal": false
+      },
+      "seconds": 0.3
+    },
+    {
+      "id": "moon/casual/false",
+      "fact": "moon",
+      "style": "casual",
+      "true": false,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "first_person",
+          "personal_relations"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.9952,
+        "svm": 0.9894,
+        "random_forest": 0.95,
+        "naive_bayes": 0.756,
+        "bilstm": 0.1419,
+        "distilbert": 0.991
+      },
+      "claim_check": {
+        "checked": "Buzz Aldrin became the first person to walk on the Moon in 1975",
+        "verdict": "CONTRADICTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "Buzz Aldrin",
+        "similarity": 0.7598,
+        "entailment": 0.0001,
+        "contradiction": 0.9994,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": null,
+        "verdict": null,
+        "conflict": false,
+        "outcome": "not_extracted",
+        "evidence_title": null,
+        "similarity": null,
+        "entailment": null,
+        "contradiction": null,
+        "claims": 0,
+        "informal": false
+      },
+      "seconds": 0.3
+    },
+    {
+      "id": "titanic/wire/true",
+      "fact": "titanic",
+      "style": "wire",
+      "true": true,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.0563,
+        "svm": 0.043,
+        "random_forest": 0.11,
+        "naive_bayes": 0.4022,
+        "bilstm": 0.0017,
+        "distilbert": 0.005
+      },
+      "claim_check": {
+        "checked": "The Titanic sank in 1912 after striking an iceberg.",
+        "verdict": "SUPPORTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "Titanic",
+        "similarity": 0.7911,
+        "entailment": 0.9989,
+        "contradiction": 0.0005,
+        "claims": 3,
+        "informal": false
+      },
+      "seconds": 0.6
+    },
+    {
+      "id": "titanic/wire/false",
+      "fact": "titanic",
+      "style": "wire",
+      "true": false,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.0367,
+        "svm": 0.0226,
+        "random_forest": 0.1133,
+        "naive_bayes": 0.3172,
+        "bilstm": 0.0013,
+        "distilbert": 0.005
+      },
+      "claim_check": {
+        "checked": "The Titanic sank in 1931 after a fire in its engine room.",
+        "verdict": "CONTRADICTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "Titanic",
+        "similarity": 0.5246,
+        "entailment": 0.0001,
+        "contradiction": 0.9993,
+        "claims": 3,
+        "informal": false
+      },
+      "seconds": 0.6
+    },
+    {
+      "id": "titanic/casual/true",
+      "fact": "titanic",
+      "style": "casual",
+      "true": true,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "first_person",
+          "chat_words",
+          "lowercase_starts"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.9564,
+        "svm": 0.9383,
+        "random_forest": 0.6867,
+        "naive_bayes": 0.809,
+        "bilstm": 0.9059,
+        "distilbert": 0.9938
+      },
+      "claim_check": {
+        "checked": "The titanic sank in 1912 after striking an iceberg",
+        "verdict": "SUPPORTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "Wreck of the Titanic",
+        "similarity": 0.698,
+        "entailment": 0.9993,
+        "contradiction": 0.0005,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": "the titanic sank in 1912 after striking an iceberg, and like 1500 people died, which is so sad.",
+        "verdict": "NOT_ENOUGH_EVIDENCE",
+        "conflict": false,
+        "outcome": "undecided",
+        "evidence_title": "1912",
+        "similarity": 0.7099,
+        "entailment": 0.0578,
+        "contradiction": 0.0008,
+        "claims": 1,
+        "informal": false
+      },
+      "seconds": 0.4
+    },
+    {
+      "id": "titanic/casual/false",
+      "fact": "titanic",
+      "style": "casual",
+      "true": false,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "first_person",
+          "chat_words",
+          "lowercase_starts"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.9342,
+        "svm": 0.9218,
+        "random_forest": 0.6833,
+        "naive_bayes": 0.7871,
+        "bilstm": 0.784,
+        "distilbert": 0.9936
+      },
+      "claim_check": {
+        "checked": "The titanic sank in 1931 after a fire in its engine room",
+        "verdict": "CONTRADICTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "Titanic",
+        "similarity": 0.5133,
+        "entailment": 0.0001,
+        "contradiction": 0.9993,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": "the titanic sank in 1931 after a fire in its engine room, and like 1500 people died, which is so sad.",
+        "verdict": "NOT_ENOUGH_EVIDENCE",
+        "conflict": false,
+        "outcome": "undecided",
+        "evidence_title": "1931 in film",
+        "similarity": 0.5259,
+        "entailment": 0.004,
+        "contradiction": 0.1139,
+        "claims": 1,
+        "informal": false
+      },
+      "seconds": 0.4
+    },
+    {
+      "id": "einstein/wire/true",
+      "fact": "einstein",
+      "style": "wire",
+      "true": true,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.0929,
+        "svm": 0.1243,
+        "random_forest": 0.5267,
+        "naive_bayes": 0.5833,
+        "bilstm": 0.0014,
+        "distilbert": 0.0108
+      },
+      "claim_check": {
+        "checked": "Albert Einstein received the Nobel Prize in Physics for his explanation of the photoelectric effect.",
+        "verdict": "CONTRADICTED",
+        "conflict": false,
+        "outcome": "wrong",
+        "evidence_title": "List of awards and honors received by Albert Einstein",
+        "similarity": 0.8776,
+        "entailment": 0.0309,
+        "contradiction": 0.9192,
+        "claims": 2,
+        "informal": false
+      },
+      "seconds": 0.3
+    },
+    {
+      "id": "einstein/wire/false",
+      "fact": "einstein",
+      "style": "wire",
+      "true": false,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.0746,
+        "svm": 0.0925,
+        "random_forest": 0.53,
+        "naive_bayes": 0.5922,
+        "bilstm": 0.001,
+        "distilbert": 0.0099
+      },
+      "claim_check": {
+        "checked": "Albert Einstein received the Nobel Prize in Physics for his theory of relativity.",
+        "verdict": "NOT_ENOUGH_EVIDENCE",
+        "conflict": false,
+        "outcome": "undecided",
+        "evidence_title": "List of awards and honors received by Albert Einstein",
+        "similarity": 0.7611,
+        "entailment": 0.0054,
+        "contradiction": 0.8228,
+        "claims": 2,
+        "informal": false
+      },
+      "seconds": 0.3
+    },
+    {
+      "id": "einstein/casual/true",
+      "fact": "einstein",
+      "style": "casual",
+      "true": true,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "first_person",
+          "personal_relations",
+          "chat_words"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.9864,
+        "svm": 0.986,
+        "random_forest": 0.8267,
+        "naive_bayes": 0.8054,
+        "bilstm": 0.2075,
+        "distilbert": 0.9959
+      },
+      "claim_check": {
+        "checked": "Albert Einstein received the Nobel Prize in Physics for his explanation of the photoelectric effect, not for relativity!",
+        "verdict": "SUPPORTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "Nobel Prize in Physics",
+        "similarity": 0.5124,
+        "entailment": 0.9331,
+        "contradiction": 0.0157,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": null,
+        "verdict": null,
+        "conflict": false,
+        "outcome": "not_extracted",
+        "evidence_title": null,
+        "similarity": null,
+        "entailment": null,
+        "contradiction": null,
+        "claims": 0,
+        "informal": false
+      },
+      "seconds": 0.2
+    },
+    {
+      "id": "einstein/casual/false",
+      "fact": "einstein",
+      "style": "casual",
+      "true": false,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "first_person",
+          "personal_relations",
+          "chat_words"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.8408,
+        "svm": 0.8908,
+        "random_forest": 0.8333,
+        "naive_bayes": 0.8123,
+        "bilstm": 0.041,
+        "distilbert": 0.9962
+      },
+      "claim_check": {
+        "checked": "Albert Einstein received the Nobel Prize in Physics for his theory of relativity!",
+        "verdict": "NOT_ENOUGH_EVIDENCE",
+        "conflict": false,
+        "outcome": "undecided",
+        "evidence_title": "List of awards and honors received by Albert Einstein",
+        "similarity": 0.7601,
+        "entailment": 0.0053,
+        "contradiction": 0.8653,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": "Albert Einstein received the Nobel Prize in Physics for his theory of relativity!",
+        "verdict": "NOT_ENOUGH_EVIDENCE",
+        "conflict": false,
+        "outcome": "undecided",
+        "evidence_title": "List of awards and honors received by Albert Einstein",
+        "similarity": 0.7601,
+        "entailment": 0.0053,
+        "contradiction": 0.8653,
+        "claims": 1,
+        "informal": false
+      },
+      "seconds": 0.3
+    },
+    {
+      "id": "canberra/wire/true",
+      "fact": "canberra",
+      "style": "wire",
+      "true": true,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.0067,
+        "svm": 0.0038,
+        "random_forest": 0.09,
+        "naive_bayes": 0.0274,
+        "bilstm": 0.0007,
+        "distilbert": 0.0041
+      },
+      "claim_check": {
+        "checked": "Canberra is the capital of Australia.",
+        "verdict": "SUPPORTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "Canberra",
+        "similarity": 0.8355,
+        "entailment": 0.9985,
+        "contradiction": 0.0007,
+        "claims": 2,
+        "informal": false
+      },
+      "seconds": 0.4
+    },
+    {
+      "id": "canberra/wire/false",
+      "fact": "canberra",
+      "style": "wire",
+      "true": false,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.0064,
+        "svm": 0.0032,
+        "random_forest": 0.0867,
+        "naive_bayes": 0.0485,
+        "bilstm": 0.0018,
+        "distilbert": 0.0042
+      },
+      "claim_check": {
+        "checked": "Sydney is the capital of Australia.",
+        "verdict": "CONTRADICTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "Sydney",
+        "similarity": 0.6596,
+        "entailment": 0.0202,
+        "contradiction": 0.9571,
+        "claims": 2,
+        "informal": false
+      },
+      "seconds": 0.4
+    },
+    {
+      "id": "canberra/casual/true",
+      "fact": "canberra",
+      "style": "casual",
+      "true": true,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "first_person",
+          "personal_relations",
+          "chat_words"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.8661,
+        "svm": 0.8229,
+        "random_forest": 0.75,
+        "naive_bayes": 0.2429,
+        "bilstm": 0.2083,
+        "distilbert": 0.9937
+      },
+      "claim_check": {
+        "checked": "Canberra is the capital of Australia.",
+        "verdict": "SUPPORTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "Canberra",
+        "similarity": 0.8355,
+        "entailment": 0.9985,
+        "contradiction": 0.0007,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": null,
+        "verdict": null,
+        "conflict": false,
+        "outcome": "not_extracted",
+        "evidence_title": null,
+        "similarity": null,
+        "entailment": null,
+        "contradiction": null,
+        "claims": 0,
+        "informal": false
+      },
+      "seconds": 0.3
+    },
+    {
+      "id": "canberra/casual/false",
+      "fact": "canberra",
+      "style": "casual",
+      "true": false,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "first_person",
+          "personal_relations"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.8564,
+        "svm": 0.8216,
+        "random_forest": 0.8467,
+        "naive_bayes": 0.7367,
+        "bilstm": 0.7955,
+        "distilbert": 0.9894
+      },
+      "claim_check": {
+        "checked": "Sydney is the capital of Australia.",
+        "verdict": "CONTRADICTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "Sydney",
+        "similarity": 0.6596,
+        "entailment": 0.0202,
+        "contradiction": 0.9571,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": null,
+        "verdict": null,
+        "conflict": false,
+        "outcome": "not_extracted",
+        "evidence_title": null,
+        "similarity": null,
+        "entailment": null,
+        "contradiction": null,
+        "claims": 0,
+        "informal": false
+      },
+      "seconds": 0.3
+    },
+    {
+      "id": "vaccine/wire/true",
+      "fact": "vaccine",
+      "style": "wire",
+      "true": true,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.0185,
+        "svm": 0.0053,
+        "random_forest": 0.2667,
+        "naive_bayes": 0.4357,
+        "bilstm": 0.0021,
+        "distilbert": 0.0049
+      },
+      "claim_check": {
+        "checked": "Large studies have found no link between the MMR vaccine and autism.",
+        "verdict": "SUPPORTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "MMR vaccine and autism",
+        "similarity": 0.7342,
+        "entailment": 0.9838,
+        "contradiction": 0.0023,
+        "claims": 2,
+        "informal": false
+      },
+      "seconds": 0.4
+    },
+    {
+      "id": "vaccine/wire/false",
+      "fact": "vaccine",
+      "style": "wire",
+      "true": false,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.0124,
+        "svm": 0.0034,
+        "random_forest": 0.2267,
+        "naive_bayes": 0.4997,
+        "bilstm": 0.0014,
+        "distilbert": 0.0048
+      },
+      "claim_check": {
+        "checked": "The MMR vaccine causes autism in children",
+        "verdict": "CONTRADICTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "MMR vaccine",
+        "similarity": 0.8446,
+        "entailment": 0.0002,
+        "contradiction": 0.9961,
+        "claims": 2,
+        "informal": false
+      },
+      "seconds": 0.4
+    },
+    {
+      "id": "vaccine/casual/true",
+      "fact": "vaccine",
+      "style": "casual",
+      "true": true,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "first_person",
+          "personal_relations",
+          "lowercase_starts"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.9703,
+        "svm": 0.9576,
+        "random_forest": 0.9633,
+        "naive_bayes": 0.8028,
+        "bilstm": 0.9931,
+        "distilbert": 0.9912
+      },
+      "claim_check": {
+        "checked": "Large studies have found no link between the MMR vaccine and autism",
+        "verdict": "SUPPORTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "MMR vaccine and autism",
+        "similarity": 0.8413,
+        "entailment": 0.9846,
+        "contradiction": 0.0019,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": "large studies have found no link between the MMR vaccine and autism, like zero.",
+        "verdict": "NOT_ENOUGH_EVIDENCE",
+        "conflict": false,
+        "outcome": "undecided",
+        "evidence_title": "Wakefield MMR-autism fraud",
+        "similarity": 0.8709,
+        "entailment": 0.0242,
+        "contradiction": 0.0004,
+        "claims": 1,
+        "informal": false
+      },
+      "seconds": 0.4
+    },
+    {
+      "id": "vaccine/casual/false",
+      "fact": "vaccine",
+      "style": "casual",
+      "true": false,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "first_person",
+          "personal_relations",
+          "chat_words",
+          "lowercase_starts"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.9635,
+        "svm": 0.9412,
+        "random_forest": 0.9833,
+        "naive_bayes": 0.8142,
+        "bilstm": 0.9506,
+        "distilbert": 0.9936
+      },
+      "claim_check": {
+        "checked": "The MMR vaccine causes autism in children",
+        "verdict": "CONTRADICTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "MMR vaccine",
+        "similarity": 0.8446,
+        "entailment": 0.0002,
+        "contradiction": 0.9961,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": null,
+        "verdict": null,
+        "conflict": false,
+        "outcome": "not_extracted",
+        "evidence_title": null,
+        "similarity": null,
+        "entailment": null,
+        "contradiction": null,
+        "claims": 0,
+        "informal": false
+      },
+      "seconds": 0.2
+    },
+    {
+      "id": "berlin/wire/true",
+      "fact": "berlin",
+      "style": "wire",
+      "true": true,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.7016,
+        "svm": 0.5941,
+        "random_forest": 0.84,
+        "naive_bayes": 0.4009,
+        "bilstm": 0.0863,
+        "distilbert": 0.0358
+      },
+      "claim_check": {
+        "checked": "The Berlin Wall fell in 1989.",
+        "verdict": "NOT_ENOUGH_EVIDENCE",
+        "conflict": true,
+        "outcome": "undecided",
+        "evidence_title": "Fall of the Berlin Wall",
+        "similarity": 0.7708,
+        "entailment": 0.9986,
+        "contradiction": 0.0005,
+        "claims": 3,
+        "informal": false
+      },
+      "seconds": 0.4
+    },
+    {
+      "id": "berlin/wire/false",
+      "fact": "berlin",
+      "style": "wire",
+      "true": false,
+      "text_profile": {
+        "kind": "news",
+        "signals": []
+      },
+      "p_fake": {
+        "logistic": 0.7016,
+        "svm": 0.5941,
+        "random_forest": 0.84,
+        "naive_bayes": 0.4009,
+        "bilstm": 0.0863,
+        "distilbert": 0.0422
+      },
+      "claim_check": {
+        "checked": "The Berlin Wall fell in 1979.",
+        "verdict": "CONTRADICTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "Berlin Wall",
+        "similarity": 0.6151,
+        "entailment": 0.0005,
+        "contradiction": 0.9967,
+        "claims": 3,
+        "informal": false
+      },
+      "seconds": 0.4
+    },
+    {
+      "id": "berlin/casual/true",
+      "fact": "berlin",
+      "style": "casual",
+      "true": true,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "chat_words",
+          "lowercase_starts"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.8638,
+        "svm": 0.8704,
+        "random_forest": 0.7567,
+        "naive_bayes": 0.7966,
+        "bilstm": 0.7108,
+        "distilbert": 0.9929
+      },
+      "claim_check": {
+        "checked": "The berlin wall fell in 1989",
+        "verdict": "NOT_ENOUGH_EVIDENCE",
+        "conflict": true,
+        "outcome": "undecided",
+        "evidence_title": "Fall of the Berlin Wall",
+        "similarity": 0.7785,
+        "entailment": 0.9988,
+        "contradiction": 0.0005,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": "the berlin wall fell in 1989 and he was actually there with a hammer!!",
+        "verdict": "NOT_ENOUGH_EVIDENCE",
+        "conflict": false,
+        "outcome": "undecided",
+        "evidence_title": "Revolutions of 1989",
+        "similarity": 0.5163,
+        "entailment": 0.0023,
+        "contradiction": 0.0072,
+        "claims": 1,
+        "informal": false
+      },
+      "seconds": 0.4
+    },
+    {
+      "id": "berlin/casual/false",
+      "fact": "berlin",
+      "style": "casual",
+      "true": false,
+      "text_profile": {
+        "kind": "conversational",
+        "signals": [
+          "chat_words",
+          "lowercase_starts"
+        ]
+      },
+      "p_fake": {
+        "logistic": 0.8638,
+        "svm": 0.8704,
+        "random_forest": 0.7567,
+        "naive_bayes": 0.7966,
+        "bilstm": 0.7108,
+        "distilbert": 0.9927
+      },
+      "claim_check": {
+        "checked": "The berlin wall fell in 1979",
+        "verdict": "CONTRADICTED",
+        "conflict": false,
+        "outcome": "right",
+        "evidence_title": "Berlin Wall",
+        "similarity": 0.6615,
+        "entailment": 0.0005,
+        "contradiction": 0.9969,
+        "claims": 1,
+        "informal": true
+      },
+      "claim_check_without_informal": {
+        "checked": "the berlin wall fell in 1979 and he was actually there with a hammer!!",
+        "verdict": "NOT_ENOUGH_EVIDENCE",
+        "conflict": false,
+        "outcome": "undecided",
+        "evidence_title": "1979 in film",
+        "similarity": 0.36,
+        "entailment": 0.0111,
+        "contradiction": 0.1437,
+        "claims": 1,
+        "informal": false
+      },
+      "seconds": 0.3
+    }
+  ]
+}
