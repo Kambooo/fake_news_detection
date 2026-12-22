@@ -274,7 +274,7 @@ export const HEALTH = {
   },
 };
 
-// POST /verify-claims, shaped like the response captured in docs/API.md.
+// POST /verify-claims, shaped like a real response.
 export const CLAIM_ARTICLE =
   "Berlin is the capital of Germany, officials said on Monday. Mount Everest is the highest " +
   "mountain in Africa. The council approved 60 million euros on Tuesday. I think it is great.";
