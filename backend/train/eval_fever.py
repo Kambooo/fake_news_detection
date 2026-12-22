@@ -72,18 +72,20 @@ differences in accuracy and macro-F1 with paired bootstrap intervals, and how
 many verdicts changed for the better or the worse. --numbers replays both runs
 with the same number check (off, show or decide); else each run's own.
 
-**Sentences.** A wrong CONTRADICTED verdict can come from a passage of three
-sentences of which one is about something else (the Eiffel Tower's planned
-dismantling). The sentence gate lets a passage
+**Sentences.** The wrong CONTRADICTED verdicts on news and on the casual
+probe came from passages of three sentences of which one was about something
+else (the Eiffel Tower's planned dismantling). The sentence gate lets a passage
 contradict a claim only if one of its sentences does too: every stored passage
 whose P(contradiction) reaches T_CONTRADICT has its sentences scored alone, each
 as "<page title>: <sentence>" like the oracle's premises, and its contradiction
 becomes min(passage, best sentence). Offline, on a run's stored passages; the
 rule and the rule for adopting it (SENTENCE_GATE) were written before the first
-result, and test is scored only if dev adopts it.
+result, and test is scored only if dev adopts it. As context, not a choice,
+the dev part also scores the news review's CONTRADICTED verdicts sentence by
+sentence (news_review: which of them the gate would keep, by their mark).
 
-**Subject.** A wrong CONTRADICTED verdict can rest on a passage about another
-person or event, and 8 true dev claims end as conflicts between a
+**Subject.** Most wrong CONTRADICTED verdicts on news rest on a passage about
+another person or event, and 8 true dev claims end as conflicts between a
 passage that supports them and one that contradicts them. The subject gate lets
 a Wikipedia passage contradict a claim only if its page is about one of the
 claim's names (retrieve.title_match, the number check's "on the page" test);
@@ -110,10 +112,8 @@ from pathlib import Path
 import numpy as np
 
 from app.config import BASE_DIR, MODELS_DIR
-from app.services.claims import config
-from app.services.claims.cache import DiskCache
 from app.services.claims.extract import sentence_tokenizer
-from app.services.claims.retrieve import Evidence, Retriever, claim_subject, title_match
+from app.services.claims.retrieve import Evidence, claim_subject, title_match
 from app.services.claims.verify import (
     CONTRADICTED,
     NOT_ENOUGH_EVIDENCE,
@@ -121,7 +121,6 @@ from app.services.claims.verify import (
     MODULE_VERSION,
     VERDICTS,
     VERSION_1_0,
-    ClaimChecker,
     Scored,
     Thresholds,
     add_number_checks,
@@ -132,8 +131,6 @@ from app.services.claims.verify import (
 
 FEVER_DIR = BASE_DIR / "data" / "external" / "fever"
 RESULTS_PATH = MODELS_DIR / "fever_eval.json"
-CACHE_DIR = config.CACHE_DIR / "eval"
-CACHE_MAX_AGE_DAYS = 3650
 SEED = 42
 # The switches as module version 1.1 was first built, before the dev results
 # (the run key "1.1"; config.py's defaults now differ).
@@ -483,89 +480,6 @@ def evidence_rows(scored):
     ]
 
 
-# --- The served claim check, recorded ----------------------------------------------
-
-
-class CountingCache(DiskCache):
-    """DiskCache that counts the answers it stores, i.e. the requests sent."""
-
-    def __init__(self, directory, max_age_days):
-        super().__init__(directory, max_age_days)
-        self.stored = 0
-
-    def set(self, key, value):
-        self.stored += 1
-        super().set(key, value)
-
-
-class _Recorder:
-    """Stands in for retrieve.Wikipedia: passes every call on and records it."""
-
-    def __init__(self, wikipedia, retriever):
-        self.inner = wikipedia
-        self.retriever = retriever
-
-    def search(self, query, deadline=None):
-        pages, stale = self.inner.search(query, deadline)
-        trace = self.retriever.trace
-        trace["searches"].append({"query": query, "pages": [p["title"] for p in pages], "stale": stale})
-        trace["texts"] += [{"title": p["title"], "part": "introduction", "text": p["text"]} for p in pages]
-        return pages, stale
-
-    def page(self, title, deadline=None):
-        page, stale = self.inner.page(title, deadline)
-        trace = self.retriever.trace
-        trace["page_read"] = {"title": title, "found": page is not None, "stale": stale}
-        if page is not None:
-            trace["texts"].append({"title": page["title"], "part": "full page", "text": page["text"]})
-        return page, stale
-
-
-class TracingRetriever(Retriever):
-    """The served Retriever, plus a record of what it searched, read and ranked
-    for the last claim (self.trace)."""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.wikipedia = _Recorder(self.wikipedia, self)
-        self.trace = self._empty()
-
-    @staticmethod
-    def _empty():
-        return {"searches": [], "page_read": None, "texts": [], "candidates": []}
-
-    def retrieve(self, text, deadline=None, informal=False):
-        self.trace = self._empty()
-        return super().retrieve(text, deadline, informal)
-
-    def _wikipedia(self, text, plan, result, deadline):
-        passages = super()._wikipedia(text, plan, result, deadline)
-        self.trace["candidates"] = passages  # _rank sets their similarity
-        return passages
-
-
-def make_checker(budget_s, cache_dir=CACHE_DIR, cache_max_age_days=CACHE_MAX_AGE_DAYS):
-    """The served claim check with a recording retriever and a request-counting cache."""
-    import torch
-
-    from app.services.claims.nli import Embedder, NliModel
-
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    cache = CountingCache(cache_dir, cache_max_age_days)
-    retriever = TracingRetriever(Embedder.load(device=device), cache=cache)
-    checker = ClaimChecker(NliModel.load(config.NLI_DIR, device=device), retriever, budget_s=budget_s)
-    settings = {
-        "device": torch.cuda.get_device_name(0) if device == "cuda" else "cpu",
-        "wikipedia_interval_s": config.WIKIPEDIA_INTERVAL_S,
-        "user_agent_has_contact": config.USER_AGENT_HAS_CONTACT,
-        "factcheck": retriever.factcheck is not None,
-        "budget_s": budget_s,
-        "cache": Path(cache_dir).relative_to(config.BASE_DIR).as_posix(),
-        "cache_max_age_days": cache_max_age_days,
-    }
-    return checker, cache, settings
-
-
 def pipeline_record(row, checker, cache):
     """Check one FEVER claim end to end and keep what offline analysis needs."""
     started, before = time.perf_counter(), cache.stored
@@ -622,10 +536,13 @@ def summarize_pipeline(records, thresholds=None, numbers="off"):
 
 
 def run_pipeline(split, per_label=PIPELINE_PER_LABEL, directory=FEVER_DIR, limit=None):
+    from train.diagnose_claims import TracingRetriever
+    from train.eval_claims import make_checker
+
     sample = stratified_sample(load_split(split, directory), per_label)
     if limit:
         sample = sample[:limit]
-    checker, cache, settings = make_checker(3600)
+    checker, cache, settings = make_checker(3600, retriever_cls=TracingRetriever)
     records = []
     for i, row in enumerate(sample, 1):
         record = pipeline_record(row, checker, cache)
@@ -868,6 +785,56 @@ def subject_gate(run, thresholds, match="names"):
     return result
 
 
+def subject_review_context(path=None, match="names"):
+    """Context, not a choice: which of the news review's CONTRADICTED verdicts
+    the subject gate would keep, by their mark."""
+    import csv
+
+    path = path or REVIEW_SHEET
+    if not Path(path).exists():
+        return None
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = [r for r in csv.DictReader(f, delimiter=";") if r["verdict"] == CONTRADICTED]
+    out = [{"review_id": r["review_id"], "mark": r["mark"], "evidence_title": r["evidence_title"],
+            "subject_page": on_subject_page(r["evidence_title"], r["checked"], match),
+            "kept": on_subject_page(r["evidence_title"], r["checked"], match) is not False} for r in rows]
+    marks = sorted({r["mark"] for r in out})
+    return {
+        "by_mark": {m: {"verdicts": sum(r["mark"] == m for r in out),
+                        "kept": sum(r["mark"] == m and r["kept"] for r in out)} for m in marks},
+        "verdicts": out,
+    }
+
+
+REVIEW_SHEET = MODELS_DIR / "claim_check_review.csv"
+
+
+def review_context(nli, threshold, path=REVIEW_SHEET):
+    """Context, not a choice: which of the news review's CONTRADICTED verdicts
+    the sentence gate would keep, by their mark (the sheet keeps each deciding
+    passage in full)."""
+    import csv
+
+    if not Path(path).exists():
+        return None
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = [r for r in csv.DictReader(f, delimiter=";") if r["verdict"] == CONTRADICTED]
+    out = []
+    for r in rows:
+        sentences = passage_sentences(r["evidence_title"], r["evidence_text"])
+        scores = nli.score([(sentence, r["checked"]) for sentence in sentences]) if sentences else []
+        best = round(max((float(x[2]) for x in scores), default=0.0), 4)
+        out.append({"review_id": r["review_id"], "mark": r["mark"], "evidence_title": r["evidence_title"],
+                    "contradiction": float(r["p_contradicts"]), "sentence_contradiction": best,
+                    "kept": best >= threshold})
+    marks = sorted({r["mark"] for r in out})
+    return {
+        "by_mark": {m: {"verdicts": sum(r["mark"] == m for r in out),
+                        "kept": sum(r["mark"] == m and r["kept"] for r in out)} for m in marks},
+        "verdicts": out,
+    }
+
+
 def compare(base, run, numbers=None):
     """run minus base on the claims both scored: accuracy and macro-F1 with
     paired bootstrap intervals, and how many verdicts changed for the better or
@@ -1008,8 +975,12 @@ def main():
         if args.split == "test" and any(k.startswith("test") for k in done):
             raise SystemExit("The subject gate was already scored on test; it is scored once.")
         result = {"run_key": key, **subject_gate(run, Thresholds(), args.match)}
+        if args.split == "dev":
+            result["news_review"] = subject_review_context(match=args.match)
+            if result["news_review"]:
+                print("news review, CONTRADICTED kept by mark:", json.dumps(result["news_review"]["by_mark"]))
         print(json.dumps({k: v for k, v in result.items()
-                          if k not in ("served", "gated", "changes")}, indent=2))
+                          if k not in ("served", "gated", "changes", "news_review")}, indent=2))
         save_results({"subject_gate": {**SUBJECT_GATE, entry: result}})
     elif args.part == "sentences":
         report, key = load_results(), run_key(args.split)
@@ -1028,8 +999,12 @@ def main():
         device = "cuda" if torch.cuda.is_available() else "cpu"
         nli = NliModel.load(MODELS_DIR / NLI_MODELS["served"], device=device)
         result = {"run_key": key, **sentence_gate(run, nli, Thresholds())}
+        if args.split == "dev":
+            result["news_review"] = review_context(nli, Thresholds().contradict)
+            if result["news_review"]:
+                print("news review, CONTRADICTED kept by mark:", json.dumps(result["news_review"]["by_mark"]))
         print(json.dumps({k: v for k, v in result.items()
-                          if k not in ("served", "gated", "changes")}, indent=2))
+                          if k not in ("served", "gated", "changes", "news_review")}, indent=2))
         save_results({"sentence_gate": {**SENTENCE_GATE, args.split: result}})
     else:
         key = args.run or run_key(args.split)

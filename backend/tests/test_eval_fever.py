@@ -17,6 +17,7 @@ from app.services.claims.verify import (
 )
 from tests.claim_fakes import FakeEmbedder, FakeNli, mock_client, wikipedia_handler
 from train import eval_fever as ef
+from train.diagnose_claims import TracingRetriever
 
 
 def write_jsonl(path, rows):
@@ -201,7 +202,7 @@ class Counting(NoCache):
 def test_a_pipeline_record_keeps_what_the_offline_parts_need(monkeypatch):
     monkeypatch.setattr(config, "NUMBER_CHECK", "decide")
     pages = {"Mount Everest": "Mount Everest is Earth's highest mountain. " + EVEREST}
-    retriever = ef.TracingRetriever(FakeEmbedder(), client=mock_client(wikipedia_handler(pages)),
+    retriever = TracingRetriever(FakeEmbedder(), client=mock_client(wikipedia_handler(pages)),
                                  cache=NoCache(), factcheck_key="", wikipedia_interval=0)
     checker = ClaimChecker(FakeNli(), retriever, thresholds=Thresholds(0.5, 0.7, 0.1))
     fever_row = {"id": 5, "label": "REFUTES", "claim": "Mount Everest is 6,120 metres tall.",
@@ -274,6 +275,19 @@ def test_the_sentence_gate_keeps_only_contradictions_a_sentence_carries():
     assert GATE_RECORDS[0]["evidence"][0]["contradiction"] == 0.95  # the stored run is not changed
 
 
+def test_the_news_review_context_counts_kept_contradictions_by_mark(tmp_path):
+    sheet = tmp_path / "review.csv"
+    sheet.write_text(
+        "review_id;checked;verdict;evidence_title;evidence_text;p_contradicts;mark\n"
+        f"R1;{BUILT};CONTRADICTED;{TOWER};{OPENED} {DISMANTLING};0.95;wrong\n"
+        f"R2;{WRONG_YEAR};CONTRADICTED;{TOWER};{OPENED};0.98;correct\n"
+        f"R3;{BUILT};SUPPORTED;{TOWER};{OPENED};0.01;correct\n",
+        encoding="utf-8")
+    context = ef.review_context(FakeNli(SENTENCE_NLI.table), 0.9, sheet)
+    assert context["by_mark"] == {"correct": {"verdicts": 1, "kept": 1}, "wrong": {"verdicts": 1, "kept": 0}}
+    assert ef.review_context(FakeNli(), 0.9, tmp_path / "missing.csv") is None
+
+
 def test_the_sentence_gate_is_scored_on_test_only_after_dev_adopts_it(monkeypatch, tmp_path):
     path = tmp_path / "fever.json"
     ef.save_results({"pipeline": {ef.run_key("test"): run()},
@@ -341,6 +355,17 @@ def test_subject_adoption_rule():
     assert not ef.subject_adopted({"macro_f1_drop": -0.012, "fewer_wrong_contradicted": -1})
     assert ef.subject_adopted({"macro_f1_drop": 0.009, "fewer_wrong_contradicted": 5})
     assert not ef.subject_adopted({"macro_f1_drop": 0.005, "fewer_wrong_contradicted": 4})
+
+
+def test_the_subject_review_context_counts_kept_contradictions_by_mark(tmp_path):
+    sheet = tmp_path / "review.csv"
+    sheet.write_text(
+        "review_id;checked;verdict;evidence_title;evidence_text;p_contradicts;mark\n"
+        "R1;Nicholas Brody was born in 1971.;CONTRADICTED;Aaron L. Brody;x;0.97;irrelevant\n"
+        "R2;Mount Everest is 6,120 metres tall.;CONTRADICTED;Mount Everest;x;0.97;correct\n",
+        encoding="utf-8")
+    context = ef.subject_review_context(sheet, "title_words")
+    assert context["by_mark"] == {"correct": {"verdicts": 1, "kept": 1}, "irrelevant": {"verdicts": 1, "kept": 0}}
 
 
 def test_the_subject_gate_is_scored_on_test_only_after_dev_adopts_it(monkeypatch, tmp_path):
